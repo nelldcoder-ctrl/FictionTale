@@ -4578,11 +4578,13 @@ function renderDialogueStories(selectedId = '') {
 function renderDialogueDraftList() {
   const list = document.querySelector('#dialogue-draft-list');
   const empty = document.querySelector('#dialogue-drafts-empty');
+  const currentId = document.querySelector('#dialogue-draft-id').value;
   const entries = Object.values(dialogueDrafts).sort((first, second) => (second.updatedAt || '').localeCompare(first.updatedAt || ''));
   list.replaceChildren();
   entries.forEach((draft) => {
     const item = document.createElement('article');
     item.className = 'dialogue-draft-item';
+    item.classList.toggle('is-current', currentId === draft.id);
     const info = document.createElement('div');
     info.className = 'dialogue-draft-info';
     const title = document.createElement('strong');
@@ -4596,7 +4598,7 @@ function renderDialogueDraftList() {
     load.type = 'button';
     load.className = 'button button-quiet';
     load.dataset.loadDialogue = draft.id;
-    load.setAttribute('aria-current', document.querySelector('#dialogue-draft-id').value === draft.id ? 'true' : 'false');
+    load.setAttribute('aria-current', currentId === draft.id ? 'true' : 'false');
     load.textContent = 'Open';
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -13684,17 +13686,6 @@ function setActiveNavigation(sectionId) {
 function syncNavigationToScroll() {
   scrollSpyFrame = 0;
   setActiveNavigation(activeWorkspaceSectionId);
-  return;
-  const isBottomNavigation = window.matchMedia('(max-width: 780px)').matches;
-  if (!isBottomNavigation && pendingNavigationTarget) return;
-  const navigation = document.querySelector('.sidebar');
-  const navigationTop = navigation?.getBoundingClientRect().top || 0;
-  const topbarBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
-  const sectionThreshold = isBottomNavigation
-    ? Math.min(window.innerHeight * 0.45, navigationTop - 24)
-    : Math.max(topbarBottom + Math.min(120, window.innerHeight * 0.2), window.innerHeight * 0.4);
-  const activeSection = navSections.filter((section) => section.getBoundingClientRect().top <= sectionThreshold).at(-1);
-  setActiveNavigation(activeSection?.id || 'project-dashboard');
 }
 
 function scheduleNavigationSync() {

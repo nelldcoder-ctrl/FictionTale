@@ -993,34 +993,47 @@
         <div class="dialogue-workshop-layout">
           <form class="dialogue-editor-panel" id="dialogue-workshop-form">
             <input id="dialogue-draft-id" type="hidden">
-            <label class="dialogue-field" for="dialogue-title">Conversation title
-              <input id="dialogue-title" type="text" maxlength="100" placeholder="e.g. The truth at the station" required>
-            </label>
-            <fieldset class="dialogue-participants">
-              <legend>Participating characters <span>Optional</span></legend>
-              <div class="dialogue-character-list" id="dialogue-character-list"></div>
-            </fieldset>
-            <label class="dialogue-field" for="dialogue-context">Emotional context <span>Optional</span>
-              <textarea id="dialogue-context" maxlength="700" rows="3" placeholder="What are they feeling, hiding, or hoping for?"></textarea>
-            </label>
-            <label class="dialogue-field" for="dialogue-text">Dialogue
-              <textarea id="dialogue-text" maxlength="15000" rows="12" placeholder="Write the conversation here. Add speaker names and stage directions as you like." required></textarea>
-            </label>
-            <div class="dialogue-save-status" id="dialogue-save-status" role="status" aria-live="polite">A new conversation is ready.</div>
-            <div class="dialogue-workshop-actions">
-              <button class="button button-outline" id="dialogue-save-draft" type="button">Save draft</button>
-              <label class="dialogue-story-select" for="dialogue-story">
-                Add to story
-                <select id="dialogue-story"><option value="">Choose a story</option></select>
+            <section class="dialogue-editor-group dialogue-details-group" aria-labelledby="dialogue-details-heading">
+              <h3 class="dialogue-group-heading" id="dialogue-details-heading">Conversation details</h3>
+              <label class="dialogue-field" for="dialogue-title">Conversation title
+                <input id="dialogue-title" type="text" maxlength="100" placeholder="e.g. The truth at the station" required>
               </label>
-              <button class="button button-primary" id="dialogue-add-to-story" type="button" disabled>Add conversation</button>
+              <fieldset class="dialogue-participants">
+                <legend>Participating characters <span>Optional</span></legend>
+                <div class="dialogue-character-list" id="dialogue-character-list"></div>
+              </fieldset>
+            </section>
+            <fieldset class="dialogue-context-group">
+              <legend>Additional context</legend>
+              <label class="dialogue-field" for="dialogue-context">Emotional context <span>Optional</span>
+                <textarea id="dialogue-context" maxlength="700" rows="3" placeholder="What are they feeling, hiding, or hoping for?"></textarea>
+              </label>
+            </fieldset>
+            <section class="dialogue-editor-group dialogue-writing-group" aria-labelledby="dialogue-writing-heading">
+              <h3 class="dialogue-group-heading" id="dialogue-writing-heading">Write your conversation</h3>
+              <label class="dialogue-field" for="dialogue-text">Dialogue
+                <textarea id="dialogue-text" maxlength="15000" rows="12" placeholder="Write the conversation here. Add speaker names and stage directions as you like." required></textarea>
+              </label>
+            </section>
+            <div class="dialogue-workshop-actions">
+              <div class="dialogue-save-draft">
+                <button class="button button-outline" id="dialogue-save-draft" type="button">Save draft</button>
+                <div class="dialogue-save-status" id="dialogue-save-status" role="status" aria-live="polite">A new conversation is ready.</div>
+              </div>
+              <div class="dialogue-story-integration">
+                <label class="dialogue-story-select" for="dialogue-story">
+                  Add to story
+                  <select id="dialogue-story"><option value="">Choose a story</option></select>
+                </label>
+                <button class="button button-primary" id="dialogue-add-to-story" type="button" disabled>Add conversation</button>
+                <button class="button button-quiet dialogue-create-story hidden" id="dialogue-create-story" type="button">Create a story first</button>
+              </div>
             </div>
-            <button class="button button-quiet dialogue-create-story hidden" id="dialogue-create-story" type="button">Create a story first</button>
           </form>
           <aside class="dialogue-drafts-panel" aria-labelledby="dialogue-drafts-title">
             <div class="dialogue-drafts-heading"><h3 id="dialogue-drafts-title">Saved conversations</h3><span id="dialogue-draft-count">0</span></div>
             <div class="dialogue-draft-list" id="dialogue-draft-list" aria-live="polite"></div>
-            <p class="dialogue-drafts-empty" id="dialogue-drafts-empty">Your saved conversations will appear here.</p>
+            <p class="dialogue-drafts-empty" id="dialogue-drafts-empty">No saved conversations yet. Start writing above—your drafts save as you work.</p>
           </aside>
         </div>
       </section>
