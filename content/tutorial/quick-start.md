@@ -1,4 +1,4 @@
-1. **Choose a project.** A project keeps its stories, characters, places, and plans together. Try an editable sample project to see how they connect, or create your own.
+1. **Create a project.** A project keeps its stories, characters, places, and plans together. Try an editable sample project to see how they connect, or create your own.
 2. **Write a story.** Open **Writing → Stories**, choose **New story**, and start typing. Your draft saves on this device. Add chapters or notes whenever they help.
 3. **Organize your cast.** Start each character with a name and short description. Put them in a **Cast Group** such as Main or Supporting; use tags for details like “Mage” or “Merchant.”
 4. **Build your setting.** Use **Worldbuilding → Places** for locations. Use **World Entries** for things such as groups, objects, magic, species, languages, or terms you want to remember.
