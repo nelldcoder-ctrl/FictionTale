@@ -1,5 +1,17 @@
 # FictionTale Changelog
 
+## Version 1.6.2
+Release date: 2026/11/29
+
+### Changes made
+- Dialogue Workshop refinement
+
+### Fixed bugs
+- Autosave and Draft enhancement changes.
+
+### Known Issues
+- Story editor in the stories section, still need an improvement
+
 ## Version 1.6.1
 Release date: 2026/11/27
 

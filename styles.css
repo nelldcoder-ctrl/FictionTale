@@ -7706,23 +7706,40 @@ html.accessibility-reduced-motion *::after {
   font: italic 400 18px/1.5 var(--serif);
 }
 .dialogue-workshop-layout {
+  width: min(100%, 1440px);
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(240px, .75fr);
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 300px);
   align-items: start;
-  gap: 16px;
+  gap: clamp(16px, 2vw, 24px);
 }
 .dialogue-editor-panel,
 .dialogue-drafts-panel {
   min-width: 0;
-  padding: clamp(14px, 2.4vw, 22px);
+  padding: clamp(16px, 2vw, 24px);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 15px;
   color: var(--sheet-text);
   background: var(--sheet);
 }
 .dialogue-editor-panel {
   display: grid;
-  gap: 15px;
+  gap: 18px;
+}
+.dialogue-editor-group {
+  min-width: 0;
+  display: grid;
+  gap: 13px;
+}
+.dialogue-details-group {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: start;
+}
+.dialogue-group-heading {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--sheet-text);
+  font: 600 16px/1.35 var(--serif);
 }
 .dialogue-field {
   min-width: 0;
@@ -7753,6 +7770,35 @@ html.accessibility-reduced-motion *::after {
 }
 .dialogue-field textarea {
   resize: vertical;
+}
+.dialogue-writing-group {
+  gap: 10px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+}
+.dialogue-writing-group .dialogue-field {
+  gap: 8px;
+}
+.dialogue-writing-group textarea {
+  min-height: 340px;
+  padding: 15px 16px;
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--sheet-field) 82%, var(--sheet));
+  font-size: 15px;
+  line-height: 1.75;
+}
+.dialogue-context-group {
+  min-width: 0;
+  margin: 0;
+  padding: 11px 13px 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--sheet-field) 72%, var(--sheet));
+}
+.dialogue-context-group legend {
+  padding: 0 6px;
+  color: var(--muted);
+  font: 600 12px/1.4 var(--sans);
 }
 .dialogue-participants {
   min-width: 0;
@@ -7799,21 +7845,31 @@ html.accessibility-reduced-motion *::after {
   line-height: 1.5;
 }
 .dialogue-save-status {
-  min-height: 18px;
+  min-width: 0;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.4;
 }
 .dialogue-workshop-actions {
   display: grid;
-  grid-template-columns: auto minmax(150px, 1fr) auto;
-  align-items: end;
-  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
-.dialogue-workshop-actions > .button {
+.dialogue-save-draft {
   min-width: 0;
-  min-height: 42px;
-  padding-right: 12px;
-  padding-left: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
 }
 .dialogue-story-select {
   min-width: 0;
@@ -7827,12 +7883,29 @@ html.accessibility-reduced-motion *::after {
   min-height: 42px;
   padding: 0 10px;
 }
+.dialogue-story-integration {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--sheet-field) 72%, var(--sheet));
+}
+.dialogue-story-integration > .button {
+  min-height: 42px;
+  padding-right: 12px;
+  padding-left: 12px;
+}
 .dialogue-create-story {
+  grid-column: 1 / -1;
   justify-self: start;
 }
 .dialogue-drafts-panel {
   display: grid;
-  gap: 12px;
+  gap: 13px;
 }
 .dialogue-drafts-heading {
   display: flex;
@@ -7857,49 +7930,61 @@ html.accessibility-reduced-motion *::after {
 }
 .dialogue-draft-list {
   display: grid;
-  gap: 8px;
+  gap: 9px;
 }
 .dialogue-draft-item {
   min-width: 0;
-  padding: 10px;
-  display: flex;
-  align-items: center;
+  padding: 11px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 11px;
   background: var(--sheet-field);
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.dialogue-draft-item.is-current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--sheet-field));
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .dialogue-draft-info {
   min-width: 0;
   display: grid;
-  gap: 4px;
+  gap: 5px;
 }
 .dialogue-draft-info strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow-wrap: anywhere;
   color: var(--sheet-text);
-  font-size: 12px;
+  font: 600 13px/1.4 var(--serif);
 }
 .dialogue-draft-info > span {
   display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 .dialogue-draft-actions {
-  flex: 0 0 auto;
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 5px;
 }
 .dialogue-draft-actions .button {
-  min-height: 34px;
-  padding: 0 8px;
-  font-size: 11px;
+  min-height: 36px;
+  padding: 0 9px;
+  font-size: 12px;
 }
 .dialogue-draft-actions [aria-current="true"] {
   color: var(--accent);
@@ -7907,38 +7992,68 @@ html.accessibility-reduced-motion *::after {
   background: color-mix(in srgb, var(--accent) 10%, var(--sheet));
 }
 .dialogue-draft-remove {
-  min-width: 34px;
+  min-width: 36px;
   color: var(--danger);
 }
 .dialogue-drafts-empty {
   margin: 0;
-  padding: 14px 10px;
+  padding: 18px 14px;
   border: 1px dashed var(--line);
-  border-radius: 9px;
+  border-radius: 11px;
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
+  background: color-mix(in srgb, var(--sheet-field) 55%, var(--sheet));
+  font-size: 13px;
+  line-height: 1.6;
 }
 .dialogue-drafts-empty.hidden,
 .dialogue-create-story.hidden {
   display: none;
 }
-@media (max-width: 880px) {
+@media (min-width: 1101px) {
+  .dialogue-drafts-panel {
+    max-height: 620px;
+    overflow-y: auto;
+  }
+}
+@media (max-width: 1100px) {
   .dialogue-workshop-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 520px) {
+  .dialogue-editor-panel,
+  .dialogue-drafts-panel {
+    padding: 15px;
+  }
+  .dialogue-details-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dialogue-group-heading {
+    grid-column: auto;
+  }
+  .dialogue-writing-group textarea {
+    min-height: 280px;
+    padding: 12px;
+    font-size: 14px;
+  }
   .dialogue-workshop-actions {
     grid-template-columns: minmax(0, 1fr);
   }
-  .dialogue-workshop-actions > .button,
+  .dialogue-save-draft {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dialogue-save-draft > .button,
+  .dialogue-story-integration > .button,
   .dialogue-create-story {
     width: 100%;
     justify-self: stretch;
   }
-  .dialogue-draft-item {
-    align-items: flex-start;
+  .dialogue-story-integration {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dialogue-story-integration > .button,
+  .dialogue-create-story {
+    grid-column: 1;
   }
 }
 
