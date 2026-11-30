@@ -10,6 +10,8 @@ const CORE_FILES = [
   './storage.js',
   './script.js',
   './features.js',
+  './reader-experience.js',
+  './reader.js',
 ];
 const CORE_PATHS = new Set(CORE_FILES.map((file) => new URL(file, self.location).pathname));
 
@@ -19,6 +21,8 @@ const OPTIONAL_FILES = [
   './content/changelogs.md',
   './content/tutorial/quick-start.md',
   './content/tutorial/detailed-guide.md',
+  './content/tutorial/fictioncinema-quick-start.md',
+  './content/tutorial/fictioncinema-detailed-guide.md',
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
@@ -37,6 +41,8 @@ const DOCUMENTATION_PATHS = new Set([
   './content/changelogs.md',
   './content/tutorial/quick-start.md',
   './content/tutorial/detailed-guide.md',
+  './content/tutorial/fictioncinema-quick-start.md',
+  './content/tutorial/fictioncinema-detailed-guide.md',
 ].map((file) => new URL(file, self.location).pathname));
 
 async function cacheAll(cache, urls) {

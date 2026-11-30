@@ -78,16 +78,48 @@ function normalizeCinemaLibrarySettings(value) {
   const publishedStoryIds = [...new Set((Array.isArray(value?.publishedStoryIds) ? value.publishedStoryIds : [])
     .filter((id) => typeof id === 'string' && id.trim())
     .map((id) => id.trim().slice(0, 100)))].slice(0, 500);
-  const publishedIds = new Set(publishedStoryIds);
   const validStatuses = new Set(['not-started', 'in-progress', 'completed']);
   const readingStatuses = Object.fromEntries(
     Object.entries(value?.readingStatuses && typeof value.readingStatuses === 'object' && !Array.isArray(value.readingStatuses)
       ? value.readingStatuses
       : {})
-      .filter(([id, status]) => publishedIds.has(id) && validStatuses.has(status))
+      .filter(([id, status]) => id.trim() && validStatuses.has(status))
       .slice(0, 500),
   );
-  return { publishedStoryIds, readingStatuses };
+  const publishingUpdatedAt = Object.fromEntries(
+    Object.entries(value?.publishingUpdatedAt
+      && typeof value.publishingUpdatedAt === 'object'
+      && !Array.isArray(value.publishingUpdatedAt)
+      ? value.publishingUpdatedAt
+      : {})
+      .filter(([id, timestamp]) => id.trim() && typeof timestamp === 'string' && Number.isFinite(Date.parse(timestamp)))
+      .slice(0, 500),
+  );
+  const readingProgress = Object.fromEntries(
+    Object.entries(value?.readingProgress && typeof value.readingProgress === 'object' && !Array.isArray(value.readingProgress)
+      ? value.readingProgress
+      : {})
+      .filter(([id, progress]) => id.trim() && progress && typeof progress === 'object' && !Array.isArray(progress))
+      .slice(0, 500)
+      .map(([id, progress]) => {
+        const chapterIndex = progress.chapterIndex;
+        const entryIndex = progress.entryIndex;
+        const updatedAt = typeof progress.updatedAt === 'string' && Number.isFinite(Date.parse(progress.updatedAt))
+          ? progress.updatedAt
+          : '';
+        return [id, {
+          chapterIndex: Number.isInteger(chapterIndex) ? Math.min(10000, Math.max(0, chapterIndex)) : 0,
+          entryIndex: Number.isInteger(entryIndex) ? Math.min(10000, Math.max(0, entryIndex)) : 0,
+          chapterComplete: progress.chapterComplete === true
+            && Number.isInteger(chapterIndex)
+            && chapterIndex >= 0
+            && Number.isInteger(entryIndex)
+            && entryIndex >= 0,
+          updatedAt,
+        }];
+      }),
+  );
+  return { publishedStoryIds, readingStatuses, publishingUpdatedAt, readingProgress };
 }
 
 function readCinemaLibrarySettings(projectId) {
@@ -117,7 +149,7 @@ function getPublishedCinemaStories() {
     const rawById = new Map((Array.isArray(rawStories) ? rawStories : [])
       .filter((story) => story && typeof story.id === 'string')
       .map((story) => [story.id, story]));
-    return normalizeStories(rawStories)
+    return normalizeStories([...rawById.values()])
       .filter((story) => settings.publishedStoryIds.includes(story.id)
         && !rawById.get(story.id)?.isDraft
         && rawById.get(story.id)?.status !== 'draft'
@@ -128,6 +160,8 @@ function getPublishedCinemaStories() {
         projectName: project.name,
         story,
         status: settings.readingStatuses[story.id] || 'not-started',
+        publishingUpdatedAt: settings.publishingUpdatedAt[story.id] || '',
+        readingProgress: settings.readingProgress[story.id] || null,
       }));
   });
 }
@@ -714,7 +748,7 @@ function findCharacterMentions(text) {
   return matches.sort((a, b) => a.start - b.start);
 }
 
-function renderStoryMarkdown(container, rawText) {
+function renderStoryMarkdown(container, rawText, includeChapterNavigation = true) {
   container.replaceChildren();
   const lines = (rawText || '').replace(/\r\n/g, '\n').split('\n');
   const chapterHeadings = [];
@@ -808,7 +842,7 @@ function renderStoryMarkdown(container, rawText) {
     paragraph.push(line);
   });
   flushAll();
-  if (chapterHeadings.length >= 2) {
+  if (includeChapterNavigation && chapterHeadings.length >= 2) {
     const nav = document.createElement('nav');
     nav.className = 'story-toc';
     nav.setAttribute('aria-label', 'Chapters');
@@ -830,6 +864,7 @@ function renderStoryMarkdown(container, rawText) {
     nav.append(heading, ol);
     container.prepend(nav);
   }
+  return chapterHeadings;
 }
 
 function parseStoryImageLine(line) {
@@ -3186,8 +3221,11 @@ function updateStoryPreview(story) {
   const titleFont = STORY_FONTS[story?.titleFont] || STORY_FONTS.playfair;
   const bodyFont = STORY_FONTS[story?.bodyFont] || STORY_FONTS['dm-sans'];
   const backgroundColor = normalizeStoryBackground(story?.backgroundColor);
+  const usesThemeDefault = backgroundColor.toLowerCase() === DEFAULT_STORY_BACKGROUND;
   const textPalette = storyTextPalette(backgroundColor);
-  const inlineColorVariant = textPalette.body === '#ffffff' ? 'dark' : 'light';
+  const inlineColorVariant = usesThemeDefault
+    ? document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+    : textPalette.body === '#ffffff' ? 'dark' : 'light';
   const imageSource = story?.image?.trim() || '';
   document.querySelector('#story-preview-open').disabled = !hasContent;
   document.querySelector('#story-editor-preview').disabled = !hasContent;
@@ -3196,7 +3234,9 @@ function updateStoryPreview(story) {
   const readingCoverWrap = document.querySelector('#story-reading-cover-wrap');
   const readingCover = document.querySelector('#story-reading-cover');
   readingTitle.textContent = story?.title || 'Your story title';
-  renderStoryMarkdown(readingText, story?.text || '');
+  const renderedChapterHeadings = renderStoryMarkdown(readingText, story?.text || '', false);
+  renderStoryPreviewChapters(story, renderedChapterHeadings);
+  renderStoryPreviewAssociations(story);
   const readingSummary = document.querySelector('#story-reading-summary');
   const readingMeta = document.querySelector('#story-reading-meta');
   const castNames = storyCharacterNames(story);
@@ -3216,14 +3256,15 @@ function updateStoryPreview(story) {
   readingText.style.fontFamily = bodyFont;
   readingText.style.setProperty('--story-reader-font-size', `${storyReaderFontSize}px`);
   [document.querySelector('#story-reading-view'), document.querySelector('#story-form')].forEach((element) => {
-    element.style.setProperty('--story-background', backgroundColor);
-    element.style.setProperty('--story-heading-color', textPalette.heading);
-    element.style.setProperty('--story-body-color', textPalette.body);
-    element.style.setProperty('--story-muted-color', textPalette.muted);
-    element.style.setProperty('--story-action-color', textPalette.action);
-    element.style.setProperty('--story-action-text', textPalette.actionText);
+    element.style.setProperty('--story-background', usesThemeDefault ? 'var(--sheet)' : backgroundColor);
+    element.style.setProperty('--story-heading-color', usesThemeDefault ? 'var(--sheet-text)' : textPalette.heading);
+    element.style.setProperty('--story-body-color', usesThemeDefault ? 'var(--sheet-text)' : textPalette.body);
+    element.style.setProperty('--story-muted-color', usesThemeDefault ? 'var(--muted)' : textPalette.muted);
+    element.style.setProperty('--story-action-color', usesThemeDefault ? 'var(--accent)' : textPalette.action);
+    element.style.setProperty('--story-action-text', usesThemeDefault ? 'var(--btn-text)' : textPalette.actionText);
     Object.entries(STORY_INLINE_COLORS).forEach(([name, colors]) => {
-      element.style.setProperty(`--story-inline-${name}`, colors[inlineColorVariant]);
+      if (usesThemeDefault) element.style.removeProperty(`--story-inline-${name}`);
+      else element.style.setProperty(`--story-inline-${name}`, colors[inlineColorVariant]);
     });
   });
   document.querySelector('#story-title-font').style.fontFamily = titleFont;
@@ -3243,6 +3284,116 @@ function updateStoryPreview(story) {
   }
   updateStoryReaderFontSize();
   updateStoryReaderProgress();
+}
+
+function renderStoryPreviewChapters(story, renderedHeadings) {
+  const navigation = document.querySelector('#story-preview-chapters');
+  navigation.replaceChildren();
+  const chapters = parseStoryChapters(story?.text || '');
+  navigation.classList.toggle('hidden', chapters.length === 0);
+  if (!chapters.length) return;
+
+  const heading = document.createElement('h2');
+  heading.textContent = 'Chapters';
+  const list = document.createElement('ol');
+  chapters.forEach((chapter) => {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = chapter.title;
+    const normalizedTitle = storyPlainInlineText(chapter.title).toLowerCase();
+    const target = renderedHeadings.find((candidate) => (
+      storyPlainInlineText(candidate.title).toLowerCase() === normalizedTitle
+    ));
+    if (target) {
+      button.addEventListener('click', () => {
+        target.element.scrollIntoView({ behavior: getMotionScrollBehavior(), block: 'start' });
+      });
+    } else button.disabled = true;
+    item.append(button);
+    list.append(item);
+  });
+  navigation.append(heading, list);
+}
+
+function renderStoryPreviewAssociations(story) {
+  const section = document.querySelector('#story-preview-associations');
+  section.replaceChildren();
+  if (!story) {
+    section.classList.add('hidden');
+    return;
+  }
+
+  const addGroup = (label, records, imageForRecord, detailForRecord) => {
+    if (!records.length) return false;
+    const group = document.createElement('div');
+    group.className = 'story-preview-association-group';
+    const heading = document.createElement('h2');
+    heading.textContent = label;
+    const list = document.createElement('ul');
+    records.forEach((record) => {
+      const item = document.createElement('li');
+      item.className = 'story-preview-resource';
+      const imageSource = imageForRecord(record);
+      if (imageSource && validImageSource(imageSource)) {
+        const image = document.createElement('img');
+        image.alt = '';
+        setImageSource(image, imageSource, () => image.classList.add('hidden'));
+        item.append(image);
+      }
+      const copy = document.createElement('span');
+      const name = document.createElement('strong');
+      name.textContent = record.name;
+      copy.append(name);
+      const detail = detailForRecord(record);
+      if (detail) {
+        const description = document.createElement('small');
+        description.textContent = detail;
+        copy.append(description);
+      }
+      item.append(copy);
+      list.append(item);
+    });
+    group.append(heading, list);
+    section.append(group);
+    return true;
+  };
+
+  const linkedCharacters = (story.characterIds || [])
+    .map((id) => characters.find((character) => character.id === id))
+    .filter(Boolean);
+  const linkedPlaceIds = [...new Set([
+    ...(story.placeIds || []),
+    ...(story.chapterPlaces || []).map((item) => item.placeId),
+  ])];
+  const linkedPlaces = linkedPlaceIds
+    .map((id) => places.find((place) => place.id === id))
+    .filter(Boolean);
+
+  addGroup('Characters', linkedCharacters, (character) => character.avatar || character.cover,
+    (character) => [character.role, character.description].filter(Boolean).join(' · '));
+  addGroup('Locations', linkedPlaces, (place) => place.image,
+    (place) => [PLACE_KINDS[place.kind], place.summary].filter(Boolean).join(' · '));
+
+  const chapterLocations = (story.chapterPlaces || []).flatMap((entry) => {
+    const place = places.find((item) => item.id === entry.placeId);
+    return place && entry.chapter ? [{ chapter: entry.chapter, place }] : [];
+  });
+  if (chapterLocations.length) {
+    const group = document.createElement('div');
+    group.className = 'story-preview-association-group';
+    const heading = document.createElement('h2');
+    heading.textContent = 'Chapter locations';
+    const list = document.createElement('ul');
+    chapterLocations.forEach(({ chapter, place }) => {
+      const item = document.createElement('li');
+      item.textContent = `${chapter} · ${place.name}`;
+      list.append(item);
+    });
+    group.append(heading, list);
+    section.append(group);
+  }
+  section.classList.toggle('hidden', !section.childElementCount);
 }
 
 function setStoryDialogMode(mode) {
@@ -5186,7 +5337,8 @@ var dialogueDraftTimer = 0;
 function renderStories() {
   const library = document.querySelector('#story-library');
   library.replaceChildren();
-  const publishedStoryIds = new Set(readCinemaLibrarySettings(activeProjectId).publishedStoryIds);
+  const cinemaSettings = readCinemaLibrarySettings(activeProjectId);
+  const publishedStoryIds = new Set(cinemaSettings.publishedStoryIds);
   const savedById = new Map(savedStories.map((story) => [story.id, story]));
   const all = [...savedStories];
   Object.values(storyDrafts).forEach((draft) => {
@@ -5307,8 +5459,8 @@ function renderStories() {
     const preview = document.createElement('a');
     preview.className = 'story-card-action';
     preview.href = '#story-dialog';
-    preview.textContent = 'Open full preview ↗';
-    preview.setAttribute('aria-label', `Open full preview: ${story.title || 'Untitled story'}`);
+    preview.textContent = 'Preview for FictionCinema ↗';
+    preview.setAttribute('aria-label', `Preview for FictionCinema: ${story.title || 'Untitled story'}`);
     preview.addEventListener('click', (event) => {
       event.preventDefault();
       previewStoryId = story.id;
@@ -5316,29 +5468,47 @@ function renderStories() {
       openStoryPreview();
     });
     const canPublish = !story.isDraft && Boolean(story.title.trim() && story.text.trim());
+    const isPublished = publishedStoryIds.has(story.id);
     const publish = document.createElement('button');
     publish.className = 'story-card-action cinema-publish-toggle';
     publish.type = 'button';
-    publish.setAttribute('aria-pressed', String(publishedStoryIds.has(story.id)));
-    publish.disabled = !canPublish;
-    publish.textContent = publishedStoryIds.has(story.id)
-      ? 'Remove from FictionCinema'
-      : canPublish ? 'Publish to FictionCinema' : 'Save a title and story text to publish';
+    publish.setAttribute('aria-pressed', String(isPublished));
+    publish.disabled = !isPublished && !canPublish;
+    publish.textContent = isPublished
+      ? 'Unpublish'
+      : canPublish ? 'Publish to FictionCinema' : 'Save story before publishing';
+    publish.title = isPublished
+      ? 'Remove this story from FictionCinema without deleting its content or reading progress.'
+      : 'Make this saved story available in FictionCinema on this device.';
     publish.addEventListener('click', (event) => {
       event.stopPropagation();
-      if (!canPublish) return;
       const settings = readCinemaLibrarySettings(activeProjectId);
-      if (settings.publishedStoryIds.includes(story.id)) {
+      const wasPublished = settings.publishedStoryIds.includes(story.id);
+      if (wasPublished) {
         settings.publishedStoryIds = settings.publishedStoryIds.filter((id) => id !== story.id);
-        delete settings.readingStatuses[story.id];
-      } else settings.publishedStoryIds.push(story.id);
+      } else if (canPublish && !settings.publishedStoryIds.includes(story.id)) {
+        settings.publishedStoryIds.push(story.id);
+      } else return;
+      settings.publishingUpdatedAt[story.id] = new Date().toISOString();
       if (!writeCinemaLibrarySettings(activeProjectId, settings)) return;
       renderStories();
       renderCinemaLibrary();
-      showToast(publishedStoryIds.has(story.id)
-        ? 'Story removed from FictionCinema.'
-        : 'Story published to FictionCinema.');
+      showToast(wasPublished
+        ? 'Story unpublished. Its content and reading progress are unchanged.'
+        : 'Story published to FictionCinema on this device.');
     });
+    const publicationStatus = document.createElement('span');
+    publicationStatus.className = `story-publication-status${isPublished ? ' is-published' : ''}`;
+    publicationStatus.textContent = isPublished
+      ? story.isDraft ? 'Published · saved version' : 'Published'
+      : 'Draft / Unpublished';
+    const publishingUpdatedAt = cinemaSettings.publishingUpdatedAt[story.id];
+    if (publishingUpdatedAt) {
+      const update = document.createElement('span');
+      update.className = 'story-publication-updated';
+      update.textContent = `Last publishing update: ${new Date(publishingUpdatedAt).toLocaleDateString()}`;
+      publicationStatus.append(update);
+    }
     const remove = document.createElement('button');
     remove.className = 'card-delete-button story-delete-button';
     remove.type = 'button';
@@ -5349,7 +5519,7 @@ function renderStories() {
       event.stopPropagation();
       requestDeleteItem(story.id, 'story', story, remove);
     });
-    actions.append(openStory, preview, publish);
+    actions.append(publicationStatus, openStory, preview, publish);
     item.append(card, actions, remove);
     library.append(item);
   });
@@ -5423,9 +5593,10 @@ function createCinemaCover(story, className) {
   return cover;
 }
 
-function cinemaReadActionLabel(status) {
-  if (status === 'in-progress') return 'Continue Reading';
-  if (status === 'completed') return 'Read Again';
+function cinemaReadActionLabel(entry) {
+  if (entry.readingProgress && entry.status !== 'completed') return 'Continue Reading';
+  if (entry.status === 'in-progress') return 'Continue Reading';
+  if (entry.status === 'completed') return 'Read Again';
   return 'Start Reading';
 }
 
@@ -5433,7 +5604,7 @@ function createCinemaReadButton(entry) {
   const button = document.createElement('button');
   button.className = 'cinema-read-action';
   button.type = 'button';
-  button.textContent = cinemaReadActionLabel(entry.status);
+  button.textContent = cinemaReadActionLabel(entry);
   button.dataset.cinemaRead = 'true';
   button.dataset.projectId = entry.projectId;
   button.dataset.storyId = entry.story.id;
@@ -5549,9 +5720,15 @@ function renderCinemaLibrary() {
     !query || `${story.title} ${story.summary} ${STORY_KINDS[story.kind]} ${projectName}`
       .toLowerCase().includes(query)
   ));
+  const lastOpenedEntry = matchingEntries.reduce((latest, entry) => {
+    const updatedAt = entry.readingProgress?.updatedAt || '';
+    return updatedAt && (!latest || Date.parse(updatedAt) > Date.parse(latest.readingProgress.updatedAt))
+      ? entry
+      : latest;
+  }, null);
   const selectedEntry = matchingEntries.find((entry) => (
     cinemaStoryKey(entry.projectId, entry.story.id) === selectedCinemaStoryKey
-  )) || matchingEntries[0];
+  )) || lastOpenedEntry || matchingEntries[0];
   if (selectedEntry) selectedCinemaStoryKey = cinemaStoryKey(selectedEntry.projectId, selectedEntry.story.id);
   else selectedCinemaStoryKey = '';
 
@@ -5587,16 +5764,68 @@ function selectCinemaStory(projectId, storyId) {
   selected?.focus({ preventScroll: true });
 }
 
-function openCinemaReaderNotice(projectId, storyId) {
+function getCinemaStoryReaderResources(projectId, story) {
+  const characterIds = new Set([
+    ...(story.characterIds || []),
+    ...(story.chapterMeta || []).map((chapter) => chapter.povCharacterId).filter(Boolean),
+  ]);
+  const placeIds = new Set([
+    ...(story.placeIds || []),
+    ...(story.chapterPlaces || []).map((chapter) => chapter.placeId),
+  ]);
+  const rawCharacters = readUnscopedStorage(projectStorageKey(projectId, STORAGE_KEY), []);
+  const rawPlaces = readUnscopedStorage(projectStorageKey(projectId, PLACES_STORAGE_KEY), []);
+  return {
+    characters: (Array.isArray(rawCharacters) ? rawCharacters : [])
+      .filter((character) => character && characterIds.has(character.id))
+      .map(normalizeCharacter)
+      .filter(Boolean),
+    places: (Array.isArray(rawPlaces) ? rawPlaces : [])
+      .filter((place) => place && placeIds.has(place.id))
+      .map(normalizePlace)
+      .filter(Boolean),
+  };
+}
+
+window.FictionTaleStoryText = Object.freeze({
+  parseChapters: parseStoryChapters,
+  parseImageLine: parseStoryImageLine,
+  tokenizeInline: storyInlineTokens,
+  applyImageCrop,
+  validImageSource,
+});
+
+function openCinemaStoryReader(projectId, storyId) {
   const entry = getPublishedCinemaStories().find((item) => item.projectId === projectId && item.story.id === storyId);
   if (!entry) {
     showToast('This story is no longer available in FictionCinema.');
     renderCinemaLibrary();
     return;
   }
-  document.querySelector('#cinema-reader-title').textContent = entry.story.title;
-  document.querySelector('#cinema-reader-summary').textContent = cinemaStoryDescription(entry.story);
-  document.querySelector('#cinema-reader-dialog').showModal();
+  if (!window.FictionCinemaReader?.open) {
+    console.error('FictionCinema reader did not finish loading.');
+    showToast('The reader could not be opened. Reload FictionTale and try again.');
+    return;
+  }
+  selectedCinemaStoryKey = cinemaStoryKey(projectId, storyId);
+  const settings = readCinemaLibrarySettings(projectId);
+  const savedProgress = settings.readingProgress[storyId] || null;
+  const progress = entry.status === 'completed' ? null : savedProgress;
+  window.FictionCinemaReader.open({
+    entry,
+    progress,
+    saveProgress: (position) => {
+      const currentSettings = readCinemaLibrarySettings(projectId);
+      currentSettings.readingProgress[storyId] = {
+        chapterIndex: position.chapterIndex,
+        entryIndex: position.entryIndex,
+        chapterComplete: position.chapterComplete === true,
+        updatedAt: new Date().toISOString(),
+      };
+      return writeCinemaLibrarySettings(projectId, currentSettings);
+    },
+    ...getCinemaStoryReaderResources(projectId, entry.story),
+  });
 }
 
 document.querySelector('#cinema-library-search').addEventListener('input', renderCinemaLibrary);
@@ -5607,7 +5836,7 @@ document.querySelector('#cinema-story-grid').addEventListener('click', (event) =
     return;
   }
   const action = event.target.closest('[data-cinema-read]');
-  if (action) openCinemaReaderNotice(action.dataset.projectId, action.dataset.storyId);
+  if (action) openCinemaStoryReader(action.dataset.projectId, action.dataset.storyId);
 });
 document.querySelector('#cinema-story-grid').addEventListener('change', (event) => {
   const statusSelect = event.target.closest('[data-cinema-status]');
@@ -5627,11 +5856,9 @@ document.querySelector('#cinema-story-grid').addEventListener('change', (event) 
 });
 document.querySelector('#cinema-featured').addEventListener('click', (event) => {
   const action = event.target.closest('[data-cinema-read]');
-  if (action) openCinemaReaderNotice(action.dataset.projectId, action.dataset.storyId);
+  if (action) openCinemaStoryReader(action.dataset.projectId, action.dataset.storyId);
 });
-document.querySelector('#cinema-reader-close').addEventListener('click', () => {
-  document.querySelector('#cinema-reader-dialog').close();
-});
+document.querySelector('#cinema-reader-dialog').addEventListener('close', renderCinemaLibrary);
 
 function getProjectDashboardStories() {
   const all = [...savedStories];
@@ -8999,7 +9226,23 @@ const DOCUMENTATION_FILES = {
   changelog: './content/changelogs.md',
   quick: './content/tutorial/quick-start.md',
   detailed: './content/tutorial/detailed-guide.md',
+  cinemaQuick: './content/tutorial/fictioncinema-quick-start.md',
+  cinemaDetailed: './content/tutorial/fictioncinema-detailed-guide.md',
 };
+const TUTORIAL_TITLES = {
+  quick: 'Creative Studio Quick Start',
+  detailed: 'Creative Studio Detailed Guide',
+  cinemaQuick: 'FictionCinema Quick Start',
+  cinemaDetailed: 'FictionCinema Detailed Guide',
+};
+const TUTORIAL_PANELS = {
+  quick: { panel: 'studio-quick-panel', content: 'studio-quick-content' },
+  detailed: { panel: 'studio-detailed-panel', content: 'studio-detailed-content' },
+  cinemaQuick: { panel: 'cinema-quick-panel', content: 'cinema-quick-content' },
+  cinemaDetailed: { panel: 'cinema-detailed-panel', content: 'cinema-detailed-content' },
+};
+const QUICK_TUTORIAL_PATHS = new Set([DOCUMENTATION_FILES.quick, DOCUMENTATION_FILES.cinemaQuick]);
+const DETAILED_TUTORIAL_PATHS = new Set([DOCUMENTATION_FILES.detailed, DOCUMENTATION_FILES.cinemaDetailed]);
 let changelogEntries = [];
 let changelogLoadPromise = null;
 const tutorialLoadPromises = new Map();
@@ -9167,10 +9410,11 @@ function renderDocumentationMarkdown(markdown, path, mode = 'generic') {
     if (quote) {
       flushParagraph();
       flushList();
-      const element = document.createElement(mode === 'tutorial' && path === DOCUMENTATION_FILES.detailed ? 'aside' : 'blockquote');
+      const detailedTutorial = mode === 'tutorial' && DETAILED_TUTORIAL_PATHS.has(path);
+      const element = document.createElement(detailedTutorial ? 'aside' : 'blockquote');
       if (mode === 'tutorial') {
-        element.className = path === DOCUMENTATION_FILES.quick ? 'tutorial-privacy-note' : 'about-note';
-        if (path === DOCUMENTATION_FILES.detailed) {
+        element.className = QUICK_TUTORIAL_PATHS.has(path) ? 'tutorial-privacy-note' : 'about-note';
+        if (detailedTutorial) {
           const dot = document.createElement('span');
           dot.className = 'status-dot';
           dot.setAttribute('aria-hidden', 'true');
@@ -9189,7 +9433,7 @@ function renderDocumentationMarkdown(markdown, path, mode = 'generic') {
       if (!list || listType !== nextType) {
         list = document.createElement(nextType);
         listType = nextType;
-        if (mode === 'tutorial' && path === DOCUMENTATION_FILES.quick && numbered) list.className = 'tutorial-steps';
+        if (mode === 'tutorial' && QUICK_TUTORIAL_PATHS.has(path) && numbered) list.className = 'tutorial-steps';
         target().append(list);
       }
       const item = document.createElement('li');
@@ -9345,7 +9589,7 @@ function loadChangelog() {
 
 async function loadTutorial(key, container) {
   const path = DOCUMENTATION_FILES[key];
-  showDocumentationStatus(container, `Loading ${key === 'quick' ? 'Quick Start' : 'Detailed Guide'}…`);
+  showDocumentationStatus(container, `Loading ${TUTORIAL_TITLES[key]}…`);
   let load = tutorialLoadPromises.get(key);
   if (!load) {
     load = fetchDocumentation(path);
@@ -9359,7 +9603,7 @@ async function loadTutorial(key, container) {
     }
   } catch (error) {
     tutorialLoadPromises.delete(key);
-    console.error(`FictionTale could not load the ${key} tutorial.`, error);
+    console.error(`FictionTale could not load the ${TUTORIAL_TITLES[key]} tutorial.`, error);
     const message = location.protocol === 'file:'
       ? 'This guide needs the app to be opened through a local web server, such as VS Code Live Server. If Python is installed, run "python -m http.server 8000" in the FictionTale folder, then visit http://localhost:8000/.'
       : 'This guide could not be loaded. Please try again later.';
@@ -9415,44 +9659,41 @@ function openTutorial(returnFocus) {
   }
   aboutReturnFocus = returnFocus instanceof HTMLElement ? returnFocus : null;
   document.querySelector('#tutorial-choices').classList.remove('hidden');
-  document.querySelector('#simple-tutorial-panel').classList.add('hidden');
-  document.querySelector('#detailed-tutorial-panel').classList.add('hidden');
+  document.querySelectorAll('.tutorial-panel').forEach((panel) => panel.classList.add('hidden'));
   aboutDialog.classList.remove('is-closing');
   aboutDialog.showModal();
   syncModalScrollLock();
-  document.querySelector('#simple-tutorial-open').focus();
+  document.querySelector('[data-tutorial-guide]').focus();
 }
 document.querySelector('#about-website').addEventListener('click', (event) => openTutorial(event.currentTarget));
 document.querySelector('#workspace-help-open').addEventListener('click', (event) => openTutorial(event.currentTarget));
+document.querySelectorAll('[data-tutorial-home]').forEach((button) => {
+  button.addEventListener('click', () => openTutorial(button));
+});
 document.querySelectorAll('[data-tutorial-open]').forEach((button) => {
   button.addEventListener('click', () => {
     openTutorial(button);
-    document.querySelector(button.dataset.tutorialOpen === 'detailed' ? '#detailed-tutorial-open' : '#simple-tutorial-open').click();
+    document.querySelector(`[data-tutorial-guide="${button.dataset.tutorialOpen}"]`).click();
   });
 });
-document.querySelector('#simple-tutorial-open').addEventListener('click', () => {
-  document.querySelector('#tutorial-choices').classList.add('hidden');
-  document.querySelector('#detailed-tutorial-panel').classList.add('hidden');
-  const panel = document.querySelector('#simple-tutorial-panel');
-  panel.classList.remove('hidden');
-  panel.focus();
-  loadTutorial('quick', document.querySelector('#simple-tutorial-content'));
-});
-document.querySelector('#detailed-tutorial-open').addEventListener('click', () => {
-  document.querySelector('#tutorial-choices').classList.add('hidden');
-  document.querySelector('#simple-tutorial-panel').classList.add('hidden');
-  const panel = document.querySelector('#detailed-tutorial-panel');
-  panel.classList.remove('hidden');
-  panel.focus();
-  loadTutorial('detailed', document.querySelector('#detailed-tutorial-content'));
-});
-document.querySelectorAll('.tutorial-back').forEach((button) => {
+document.querySelectorAll('[data-tutorial-guide]').forEach((button) => {
   button.addEventListener('click', () => {
-    const fromDetailed = !document.querySelector('#detailed-tutorial-panel').classList.contains('hidden');
-    document.querySelector('#simple-tutorial-panel').classList.add('hidden');
-    document.querySelector('#detailed-tutorial-panel').classList.add('hidden');
+    const key = button.dataset.tutorialGuide;
+    const guide = TUTORIAL_PANELS[key];
+    document.querySelector('#tutorial-choices').classList.add('hidden');
+    document.querySelectorAll('.tutorial-panel').forEach((panel) => panel.classList.add('hidden'));
+    const panel = document.getElementById(guide.panel);
+    panel.classList.remove('hidden');
+    panel.focus();
+    loadTutorial(key, document.getElementById(guide.content));
+  });
+});
+document.querySelectorAll('[data-tutorial-back]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const key = button.dataset.tutorialBack;
+    document.querySelectorAll('.tutorial-panel').forEach((panel) => panel.classList.add('hidden'));
     document.querySelector('#tutorial-choices').classList.remove('hidden');
-    document.querySelector(fromDetailed ? '#detailed-tutorial-open' : '#simple-tutorial-open').focus();
+    document.querySelector(`[data-tutorial-guide="${key}"]`).focus();
   });
 });
 function requestAboutClose() {
