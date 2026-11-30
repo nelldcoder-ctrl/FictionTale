@@ -4,6 +4,7 @@ const LEGACY_STORAGE_PREFIX = 'fable.';
 const PROJECTS_STORAGE_KEY = 'FictionTales.projects.v1';
 const ACTIVE_PROJECT_STORAGE_KEY = 'FictionTales.active-project.v1';
 const PROJECT_COVER_STORAGE_KEY = 'FictionTales.project-cover.v1';
+const CINEMA_LIBRARY_STORAGE_KEY = 'FictionTales.cinema-library.v1';
 const PROJECT_DATA_STORAGE_KEYS = new Set([
   'FictionTales.characters.v1',
   'FictionTales.draft.v1',
@@ -21,6 +22,7 @@ const PROJECT_DATA_STORAGE_KEYS = new Set([
   'FictionTales.world-entries.v1',
   'FictionTales.planning.v1',
   'FictionTales.lore.v1',
+  CINEMA_LIBRARY_STORAGE_KEY,
   PROJECT_COVER_STORAGE_KEY,
 ]);
 const projectStorage = window.FictionTaleStorage;
@@ -29,6 +31,7 @@ const writeUnscopedStorage = projectStorage.write.bind(projectStorage);
 const removeUnscopedStorage = projectStorage.remove.bind(projectStorage);
 let projects = [];
 let activeProjectId = '';
+let selectedCinemaStoryKey = '';
 let projectInitializationError = '';
 let projectTouchTimer = 0;
 let projectNavigationPending = false;
@@ -69,6 +72,64 @@ function projectStorageKey(projectId, key) {
     : key;
   if (!projectId || !PROJECT_DATA_STORAGE_KEYS.has(canonicalKey)) return key;
   return `FictionTales.projects.${projectId}.${canonicalKey.slice(STORAGE_PREFIX.length)}`;
+}
+
+function normalizeCinemaLibrarySettings(value) {
+  const publishedStoryIds = [...new Set((Array.isArray(value?.publishedStoryIds) ? value.publishedStoryIds : [])
+    .filter((id) => typeof id === 'string' && id.trim())
+    .map((id) => id.trim().slice(0, 100)))].slice(0, 500);
+  const publishedIds = new Set(publishedStoryIds);
+  const validStatuses = new Set(['not-started', 'in-progress', 'completed']);
+  const readingStatuses = Object.fromEntries(
+    Object.entries(value?.readingStatuses && typeof value.readingStatuses === 'object' && !Array.isArray(value.readingStatuses)
+      ? value.readingStatuses
+      : {})
+      .filter(([id, status]) => publishedIds.has(id) && validStatuses.has(status))
+      .slice(0, 500),
+  );
+  return { publishedStoryIds, readingStatuses };
+}
+
+function readCinemaLibrarySettings(projectId) {
+  return normalizeCinemaLibrarySettings(readUnscopedStorage(
+    projectStorageKey(projectId, CINEMA_LIBRARY_STORAGE_KEY),
+    {},
+  ));
+}
+
+function writeCinemaLibrarySettings(projectId, settings) {
+  const normalized = normalizeCinemaLibrarySettings(settings);
+  const saved = projectId === activeProjectId
+    ? writeStorage(CINEMA_LIBRARY_STORAGE_KEY, normalized)
+    : writeUnscopedStorage(projectStorageKey(projectId, CINEMA_LIBRARY_STORAGE_KEY), normalized);
+  if (!saved) {
+    showToast('FictionCinema settings could not be saved. Check your browser storage and try again.');
+    return false;
+  }
+  return true;
+}
+
+function getPublishedCinemaStories() {
+  return projects.filter((project) => !project.archivedAt).flatMap((project) => {
+    const settings = readCinemaLibrarySettings(project.id);
+    if (!settings.publishedStoryIds.length) return [];
+    const rawStories = readUnscopedStorage(projectStorageKey(project.id, STORIES_STORAGE_KEY), []);
+    const rawById = new Map((Array.isArray(rawStories) ? rawStories : [])
+      .filter((story) => story && typeof story.id === 'string')
+      .map((story) => [story.id, story]));
+    return normalizeStories(rawStories)
+      .filter((story) => settings.publishedStoryIds.includes(story.id)
+        && !rawById.get(story.id)?.isDraft
+        && rawById.get(story.id)?.status !== 'draft'
+        && story.title.trim()
+        && story.text.trim())
+      .map((story) => ({
+        projectId: project.id,
+        projectName: project.name,
+        story,
+        status: settings.readingStatuses[story.id] || 'not-started',
+      }));
+  });
 }
 
 function normalizeProjects(value) {
@@ -196,6 +257,7 @@ const MAX_BACKUP_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_PROJECT_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_IMAGE_DATA_URL_LENGTH = Math.ceil(MAX_IMAGE_UPLOAD_BYTES * 4 / 3) + 1000;
 const MAX_GALLERY_VALUE_LENGTH = 20_000_000;
+const STORY_CHARACTER_LIMIT = 200_000;
 const FOLDER_DB_NAME = 'fable.character-data';
 const FOLDER_STORE = 'settings';
 const FOLDER_HANDLE_KEY = 'directory-handle';
@@ -543,7 +605,7 @@ function normalizeStoryVersions(value) {
       .map((item) => ({
         at: typeof item.at === 'string' ? item.at : '',
         title: typeof item.title === 'string' ? item.title.slice(0, 100) : '',
-        text: item.text.slice(0, 30000),
+        text: item.text,
         label: typeof item.label === 'string' ? item.label.slice(0, 40) : '',
       }))
       .slice(0, MAX_STORY_VERSIONS);
@@ -710,6 +772,8 @@ function renderStoryMarkdown(container, rawText) {
       }
       const figure = document.createElement('figure');
       figure.className = 'story-inline-image';
+      figure.dataset.storyImageSource = image.source;
+      figure.dataset.storyImageAlt = image.alt;
       const imageElement = document.createElement('img');
       imageElement.src = image.source;
       imageElement.alt = image.alt;
@@ -3167,6 +3231,7 @@ function updateStoryPreview(story) {
   document.querySelector('#story-editor-title').style.fontFamily = titleFont;
   document.querySelector('#story-title').style.fontFamily = titleFont;
   document.querySelector('#story-text').style.fontFamily = bodyFont;
+  document.querySelector('#story-rich-text').style.fontFamily = bodyFont;
   document.querySelector('#story-reading-view').classList.toggle('has-cover', Boolean(imageSource && validImageSource(imageSource)));
   if (imageSource && validImageSource(imageSource)) {
     readingCover.alt = story?.title ? `${story.title} cover` : 'Story cover';
@@ -3269,133 +3334,416 @@ function openStoryPreview() {
   updateBackToTopVisibility();
 }
 
-function replaceStoryTextRange(start, end, replacement, selectFrom = null, selectTo = null) {
-  const textarea = document.querySelector('#story-text');
-  textarea.focus();
-  textarea.setSelectionRange(start, end);
-  let done = false;
+let storyEditorSavedRange = null;
+let storyAutoFormatTypingBoundary = null;
+
+function renderStoryEditorContent(text) {
+  const editor = document.querySelector('#story-rich-text');
+  renderStoryMarkdown(editor, text || '');
+  editor.querySelector('.story-toc')?.remove();
+  editor.querySelectorAll('.story-character-mention').forEach((mention) => {
+    const textNode = document.createTextNode(mention.textContent || '');
+    mention.replaceWith(textNode);
+  });
+}
+
+let convertingStoryMarkdown = false;
+function convertStoryMarkdownAtCaret() {
+  if (convertingStoryMarkdown) return;
+  const editor = document.querySelector('#story-rich-text');
+  const selection = getSelection();
+  if (!selection?.rangeCount || !selection.isCollapsed || selection.anchorNode?.nodeType !== Node.TEXT_NODE
+    || !editor.contains(selection.anchorNode)) return;
+  const node = selection.anchorNode;
+  const caret = selection.anchorOffset;
+  const before = node.nodeValue.slice(0, caret);
+  const marker = ['***', '**', '*', '~~'].find((candidate) => before.endsWith(candidate));
+  if (!marker) return;
+  const closingStart = before.length - marker.length;
+  const start = before.lastIndexOf(marker, closingStart - 1);
+  if (start < 0) return;
+  const content = before.slice(start + marker.length, closingStart);
+  const previous = before[start - 1] || '';
+  const next = node.nodeValue[caret] || '';
+  const delimiterCharacter = marker[0];
+  if (!content.trim() || /[\r\n]/.test(content) || /[\w@]/.test(previous) || /[\w]/.test(next)
+    || previous === '\\'
+    || before[start + marker.length] === delimiterCharacter
+    || before[start - 1] === delimiterCharacter
+    || node.nodeValue[caret - marker.length - 1] === delimiterCharacter
+    || node.nodeValue[caret] === delimiterCharacter) return;
+  let html = escapeStoryEditorText(content);
+  if (marker === '***') html = `<strong><em>${html}</em></strong>`;
+  else if (marker === '**') html = `<strong>${html}</strong>`;
+  else if (marker === '*') html = `<em>${html}</em>`;
+  else html = `<s>${html}</s>`;
+  const range = document.createRange();
+  range.setStart(node, start);
+  range.setEnd(node, caret);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  convertingStoryMarkdown = true;
+  let converted = false;
   try {
-    done = typeof document.execCommand === 'function' && document.execCommand('insertText', false, replacement)
-      && textarea.value.slice(start, start + replacement.length) === replacement;
-  } catch { done = false; }
-  if (!done) {
-    textarea.setRangeText(replacement, start, end, 'end');
+    converted = document.execCommand('insertHTML', false, html);
+  } finally {
+    convertingStoryMarkdown = false;
   }
-  const from = selectFrom ?? start + replacement.length;
-  textarea.setSelectionRange(from, selectTo ?? from);
+  if (!converted) return;
+  const expectedTag = marker === '***' ? ['strong', 'b', 'em', 'i']
+    : marker === '**' ? ['strong', 'b'] : marker === '*' ? ['em', 'i'] : ['s', 'strike', 'del'];
+  let inserted = null;
+  let ancestor = selection.anchorNode?.nodeType === Node.ELEMENT_NODE
+    ? selection.anchorNode : selection.anchorNode?.parentElement;
+  while (ancestor && ancestor !== editor) {
+    if (expectedTag.includes(ancestor.tagName.toLowerCase()) && ancestor.textContent === content) {
+      inserted = ancestor;
+    }
+    ancestor = ancestor.parentElement;
+  }
+  if (inserted) {
+    const caretRange = document.createRange();
+    caretRange.setStartAfter(inserted);
+    caretRange.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(caretRange);
+    storyAutoFormatTypingBoundary = { node: selection.anchorNode, offset: selection.anchorOffset };
+  }
 }
 
-function stripStoryInlineStyleSpans(text, kind) {
-  const allowed = kind === 'size'
-    ? Object.keys(STORY_INLINE_SIZES).join('|')
-    : `default|${Object.keys(STORY_INLINE_COLORS).join('|')}`;
-  const pattern = new RegExp(`<span data-ft-format="1" data-ft-${kind}="(?:${allowed})">([\\s\\S]*?)<\\/span>`, 'gi');
-  let result = text;
-  let previous;
-  do {
-    previous = result;
-    result = result.replace(pattern, '$1');
-  } while (result !== previous);
-  return result;
+function escapeStoryEditorText(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function storyEnclosingStyleSpan(text, start, end, kind) {
-  const pattern = /<span data-ft-format="1" data-ft-(size|color)="([a-z]+)">|<\/span>/gi;
-  const stack = [];
-  const selectedText = storyPlainInlineText(text.slice(start, end));
-  const matches = [];
-  for (const match of text.matchAll(pattern)) {
-    if (match[0] === '</span>') {
-      const span = stack.pop();
-      if (span?.kind === kind && span.contentStart <= start && match.index >= end
-        && storyPlainInlineText(text.slice(span.contentStart, match.index)) === selectedText) {
-        matches.push({ ...span, closeStart: match.index, openEnd: span.contentStart });
-      }
-    } else {
-      stack.push({
-        kind: match[1].toLowerCase(),
-        value: match[2],
-        start: match.index,
-        contentStart: match.index + match[0].length,
-      });
+function encodeStoryEditorSourceText(text) {
+  return text.replace(/<span data-ft-format="1" data-ft-(?:size|color)="[a-z]+">|<\/span>|<\/?(?:strong|b|em|i|u|s|del)>|\*\*\*|\*\*|\*|~~/gi, '\\$&');
+}
+
+function serializeStoryEditorInline(node) {
+  if (node.nodeType === Node.TEXT_NODE) return encodeStoryEditorSourceText(node.nodeValue || '');
+  if (node.nodeType !== Node.ELEMENT_NODE) return '';
+  const content = [...node.childNodes].map(serializeStoryEditorInline).join('');
+  const tag = node.tagName.toLowerCase();
+  if (tag === 'br') return '\n';
+  if (tag === 'strong' || tag === 'b') return `<strong>${content}</strong>`;
+  if (tag === 'em' || tag === 'i') return `<em>${content}</em>`;
+  if (tag === 'u') return `<u>${content}</u>`;
+  if (['s', 'strike', 'del'].includes(tag)) return `<s>${content}</s>`;
+  if (tag === 'span') {
+    let result = content;
+    const size = node.dataset.ftSize;
+    const color = node.dataset.ftColor;
+    if (size && Object.prototype.hasOwnProperty.call(STORY_INLINE_SIZES, size)) {
+      result = `<span data-ft-format="1" data-ft-size="${size}">${result}</span>`;
+    }
+    if (color && (color === 'default' || Object.prototype.hasOwnProperty.call(STORY_INLINE_COLORS, color))) {
+      result = `<span data-ft-format="1" data-ft-color="${color}">${result}</span>`;
+    }
+    return result;
+  }
+  if (tag === 'img') {
+    const figure = node.closest('figure');
+    const source = figure?.dataset.storyImageSource || node.getAttribute('src') || '';
+    const alt = figure?.dataset.storyImageAlt || node.getAttribute('alt') || '';
+    return `![${alt}](${source})`;
+  }
+  return content;
+}
+
+function serializeStoryEditorBlock(node) {
+  const tag = node.nodeType === Node.ELEMENT_NODE ? node.tagName.toLowerCase() : '';
+  if (tag === 'hr') return '---';
+  if (tag === 'figure') {
+    const image = node.querySelector('img');
+    return image ? serializeStoryEditorInline(image) : '';
+  }
+  if (tag === 'blockquote') {
+    const content = [...node.childNodes].map(serializeStoryEditorInline).join('');
+    return content.split('\n').map((line) => `> ${line}`).join('\n');
+  }
+  if (/^h[1-6]$/.test(tag)) {
+    const level = tag === 'h1' ? 1 : tag === 'h3' ? 3 : 2;
+    return `${'#'.repeat(level)} ${[...node.childNodes].map(serializeStoryEditorInline).join('')}`;
+  }
+  if (tag === 'ul' || tag === 'ol') {
+    return [...node.children].map((item) => `- ${[...item.childNodes].map(serializeStoryEditorInline).join('')}`).join('\n');
+  }
+  if (tag === 'p' || tag === 'div') {
+    const content = [...node.childNodes].map(serializeStoryEditorInline).join('');
+    return content === '\n' ? '' : content;
+  }
+  return serializeStoryEditorInline(node);
+}
+
+function serializeStoryEditor() {
+  const editor = document.querySelector('#story-rich-text');
+  return [...editor.childNodes].map(serializeStoryEditorBlock).filter(Boolean).join('\n\n');
+}
+
+function saveStoryEditorSelection() {
+  const editor = document.querySelector('#story-rich-text');
+  const selection = getSelection();
+  if (selection?.rangeCount && editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)) {
+    storyEditorSavedRange = selection.getRangeAt(0).cloneRange();
+  }
+}
+
+function restoreStoryEditorSelection() {
+  const editor = document.querySelector('#story-rich-text');
+  editor.focus();
+  if (storyEditorSavedRange && editor.contains(storyEditorSavedRange.startContainer)
+    && editor.contains(storyEditorSavedRange.endContainer)) {
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(storyEditorSavedRange);
+  }
+}
+
+function executeStoryEditorCommand(command, value) {
+  const editor = document.querySelector('#story-rich-text');
+  let inputObserved = false;
+  const observeInput = () => { inputObserved = true; };
+  editor.addEventListener('input', observeInput, { once: true });
+  let executed = false;
+  try {
+    executed = document.execCommand(command, false, value);
+  } catch {
+    executed = false;
+  }
+  editor.removeEventListener('input', observeInput);
+  return { executed, inputObserved };
+}
+
+function storyEditorSelectionText() {
+  const editor = document.querySelector('#story-rich-text');
+  if (storyEditorSavedRange && editor.contains(storyEditorSavedRange.startContainer)
+    && editor.contains(storyEditorSavedRange.endContainer)) return storyEditorSavedRange.toString();
+  const selection = getSelection();
+  return selection?.rangeCount ? selection.toString() : '';
+}
+
+function storyEditorFormattedSelection(range, excludedStyle) {
+  const editor = document.querySelector('#story-rich-text');
+  let content = range.cloneContents();
+  let ancestor = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+    ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+  while (ancestor && ancestor !== editor) {
+    const tag = ancestor.tagName.toLowerCase();
+    const inline = ['strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del'].includes(tag)
+      || (tag === 'span' && (ancestor.dataset.ftSize || ancestor.dataset.ftColor));
+    const excluded = tag === 'span' && ancestor.hasAttribute(`data-ft-${excludedStyle}`);
+    if (inline && !excluded) {
+      const wrapper = ancestor.cloneNode(false);
+      wrapper.append(content);
+      content = document.createDocumentFragment();
+      content.append(wrapper);
+    }
+    ancestor = ancestor.parentElement;
+  }
+  return content;
+}
+
+function storyEditorSelectionFragment(range) {
+  const fragment = range.cloneContents();
+  let ancestor = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+    ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+  while (ancestor && ancestor.id !== 'story-rich-text') {
+    const tag = ancestor.tagName.toLowerCase();
+    const inline = ['strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'blockquote'].includes(tag)
+      || (tag === 'span' && (ancestor.dataset.ftSize || ancestor.dataset.ftColor));
+    if (inline) {
+      const wrapper = ancestor.cloneNode(false);
+      wrapper.append(fragment.cloneNode(true));
+      fragment.replaceChildren(wrapper);
+    }
+    ancestor = ancestor.parentElement;
+  }
+  return fragment;
+}
+
+function storyEditorFormatForNode(node, format) {
+  let element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  while (element && element.id !== 'story-rich-text') {
+    const tag = element.tagName.toLowerCase();
+    if (format === 'bold' && ['strong', 'b'].includes(tag)) return true;
+    if (format === 'italic' && ['em', 'i'].includes(tag)) return true;
+    if (format === 'underline' && tag === 'u') return true;
+    if (format === 'strikethrough' && ['s', 'strike', 'del'].includes(tag)) return true;
+    if (format === 'quote' && tag === 'blockquote') return true;
+    if ((format === 'size' || format === 'color') && element.tagName === 'SPAN') {
+      const value = format === 'size' ? element.dataset.ftSize : element.dataset.ftColor;
+      if (value) return value;
+    }
+    element = element.parentElement;
+  }
+  return format === 'size' ? 'normal' : format === 'color' ? 'default' : false;
+}
+
+function storyEditorRangeState(range, format) {
+  if (range.collapsed) {
+    const state = storyEditorFormatForNode(range.startContainer, format);
+    if (state !== false || !['bold', 'italic', 'underline', 'strikethrough'].includes(format)) return state;
+    try {
+      const command = format === 'strikethrough' ? 'strikeThrough' : format;
+      return document.queryCommandState(command);
+    } catch {
+      return state;
     }
   }
-  return matches.sort((a, b) => (a.closeStart - a.start) - (b.closeStart - b.start))[0] || null;
+  const fragment = storyEditorSelectionFragment(range);
+  const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+  const values = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    if (!node.nodeValue.trim()) continue;
+    values.push(storyEditorFormatForNode(node, format));
+  }
+  if (!values.length) return format === 'size' ? 'normal' : format === 'color' ? 'default' : false;
+  return values.every((value) => value === values[0]) ? values[0] : null;
+}
+
+function updateStoryFormatToolbar() {
+  const editor = document.querySelector('#story-rich-text');
+  const toolbar = document.querySelector('#story-format-bar');
+  const activeSelection = getSelection();
+  const range = activeSelection?.rangeCount && editor.contains(activeSelection.anchorNode)
+    && editor.contains(activeSelection.focusNode)
+    ? activeSelection.getRangeAt(0) : storyEditorSavedRange;
+  const states = {};
+  ['bold', 'italic', 'underline', 'strikethrough', 'quote'].forEach((format) => {
+    states[format] = range && editor.contains(range.startContainer) && editor.contains(range.endContainer)
+      ? storyEditorRangeState(range, format) : false;
+    const button = toolbar.querySelector(`[data-format="${format}"]`);
+    button?.setAttribute('aria-pressed', String(states[format] === true));
+  });
+  ['size', 'color'].forEach((format) => {
+    const value = range && editor.contains(range.startContainer) && editor.contains(range.endContainer)
+      ? storyEditorRangeState(range, format) : null;
+    const select = document.querySelector(format === 'size' ? '#story-text-size' : '#story-text-color');
+    const supported = [...select.options].some((option) => option.value === value);
+    select.value = supported ? value : '';
+  });
+}
+
+function replaceStoryEditorSelection(text) {
+  restoreStoryEditorSelection();
+  document.execCommand('insertText', false, text);
+  handleStoryEditorInput({ target: document.querySelector('#story-rich-text') });
+  saveStoryEditorSelection();
 }
 
 function applyStoryTextAppearance(kind, value) {
-  const textarea = document.querySelector('#story-text');
-  const { selectionStart: start, selectionEnd: end, value: text } = textarea;
-  if (start === end) {
+  const editor = document.querySelector('#story-rich-text');
+  restoreStoryEditorSelection();
+  const selection = getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) {
     showToast(`Select text to change its ${kind === 'size' ? 'size' : 'color'}.`);
-    textarea.focus();
     return;
   }
-  const enclosingSpan = storyEnclosingStyleSpan(text, start, end, kind);
-  if (enclosingSpan) {
-    if (enclosingSpan.value === value) {
-      textarea.focus();
-      textarea.setSelectionRange(start, end);
-      return;
+  const range = selection.getRangeAt(0);
+  const container = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+    ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+  const attribute = kind === 'size' ? 'ftSize' : 'ftColor';
+  const existing = container?.closest(`span[data-ft-${kind}]`);
+  if (existing?.dataset[attribute] === value && existing.contains(range.startContainer) && existing.contains(range.endContainer)) return;
+  const pendingId = createId();
+  const selector = `span[data-ft-${kind}]`;
+  const fragment = storyEditorFormattedSelection(range, kind);
+  const styleSpans = [...fragment.querySelectorAll(selector)];
+  const topLevelStyleSpans = styleSpans.filter((span) => (
+    !styleSpans.some((other) => other !== span && other.contains(span))
+  ));
+  topLevelStyleSpans.forEach((span) => {
+    span.dataset[attribute] = value;
+    span.dataset.ftPendingFormat = pendingId;
+    span.querySelectorAll(selector).forEach((nested) => {
+      delete nested.dataset[attribute];
+      if (!nested.dataset.ftSize && !nested.dataset.ftColor && nested.attributes.length === 0) {
+        nested.replaceWith(...nested.childNodes);
+      }
+    });
+  });
+  const textWalker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  let textNode;
+  while ((textNode = textWalker.nextNode())) textNodes.push(textNode);
+  textNodes.forEach((textNode) => {
+    let ancestor = textNode.parentElement;
+    while (ancestor && ancestor !== fragment && !ancestor.matches(selector)) {
+      ancestor = ancestor.parentElement;
     }
-    const opening = `<span data-ft-format="1" data-ft-${kind}="${value}">`;
-    const selectionOffset = opening.length - enclosingSpan.openEnd + enclosingSpan.start;
-    replaceStoryTextRange(enclosingSpan.start, enclosingSpan.openEnd, opening, start + selectionOffset, end + selectionOffset);
-    handleStoryEditorInput();
+    if (ancestor) return;
+    const wrapper = document.createElement('span');
+    wrapper.dataset[attribute] = value;
+    wrapper.dataset.ftPendingFormat = pendingId;
+    textNode.replaceWith(wrapper);
+    wrapper.append(textNode);
+  });
+  const content = document.createElement('div');
+  content.append(fragment);
+  const html = content.innerHTML;
+  const command = executeStoryEditorCommand('insertHTML', html);
+  let inserted = [...editor.querySelectorAll('span[data-ft-pending-format]')]
+    .filter((span) => span.dataset.ftPendingFormat === pendingId);
+  if (!command.executed) {
+    range.deleteContents();
+    range.insertNode(document.createRange().createContextualFragment(html));
+    inserted = [...editor.querySelectorAll('span[data-ft-pending-format]')]
+      .filter((span) => span.dataset.ftPendingFormat === pendingId);
+  }
+  if (!inserted.length) {
+    console.error(`Could not apply the selected story ${kind} formatting.`);
+    showToast(`Could not apply text ${kind}. Try selecting the text again.`);
     return;
   }
-  const selected = stripStoryInlineStyleSpans(text.slice(start, end), kind);
-  const prefix = `<span data-ft-format="1" data-ft-${kind}="${value}">`;
-  const replacement = `${prefix}${selected}</span>`;
-  replaceStoryTextRange(start, end, replacement, start + prefix.length, start + prefix.length + selected.length);
-  handleStoryEditorInput();
+  inserted.forEach((span) => span.removeAttribute('data-ft-pending-format'));
+  selection.removeAllRanges();
+  const nextRange = document.createRange();
+  nextRange.setStart(inserted[0], 0);
+  const last = inserted[inserted.length - 1];
+  nextRange.setEnd(last, last.childNodes.length);
+  selection.addRange(nextRange);
+  storyEditorSavedRange = nextRange.cloneRange();
+  if (!command.inputObserved) handleStoryEditorInput({ target: editor });
 }
 
 function applyStoryFormat(kind) {
-  const textarea = document.querySelector('#story-text');
+  const editor = document.querySelector('#story-rich-text');
+  restoreStoryEditorSelection();
+  let inputObserved = false;
   if (kind === 'undo' || kind === 'redo') {
-    textarea.focus();
-    try { document.execCommand(kind); } catch { /* browser without execCommand */ }
-    handleStoryEditorInput();
-    return;
-  }
-  const { selectionStart: start, selectionEnd: end, value } = textarea;
-  const selected = value.slice(start, end);
-  if (kind === 'bold' || kind === 'italic') {
-    const mark = kind === 'bold' ? '**' : '*';
-    const inner = selected || (kind === 'bold' ? 'bold text' : 'italic text');
-    replaceStoryTextRange(start, end, `${mark}${inner}${mark}`, start + mark.length, start + mark.length + inner.length);
-  } else if (kind === 'underline' || kind === 'strikethrough') {
-    const tag = kind === 'underline' ? 'u' : 's';
-    const inner = selected || (kind === 'underline' ? 'underlined text' : 'strikethrough text');
-    const replacement = `<${tag}>${inner}</${tag}>`;
-    replaceStoryTextRange(start, end, replacement, start + tag.length + 2, start + tag.length + 2 + inner.length);
+    inputObserved = executeStoryEditorCommand(kind).inputObserved;
+  } else if (kind === 'bold' || kind === 'italic' || kind === 'underline' || kind === 'strikethrough') {
+    inputObserved = executeStoryEditorCommand(kind === 'strikethrough' ? 'strikeThrough' : kind).inputObserved;
   } else if (kind === 'quote') {
-    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
-    const block = value.slice(lineStart, end) || 'A line worth remembering';
-    replaceStoryTextRange(lineStart, end, block.split('\n').map((line) => (line.startsWith('> ') ? line : `> ${line}`)).join('\n'));
+    inputObserved = executeStoryEditorCommand('formatBlock', 'blockquote').inputObserved;
   } else if (kind === 'break') {
-    const before = start === 0 ? '' : value.slice(0, start).endsWith('\n\n') ? '' : value.slice(0, start).endsWith('\n') ? '\n' : '\n\n';
-    replaceStoryTextRange(start, end, `${before}---\n\n`);
+    inputObserved = executeStoryEditorCommand('insertHTML', '<hr><p><br></p>').inputObserved;
   } else if (kind === 'chapter') {
-    const number = parseStoryChapters(value).length + 1;
-    const title = `Chapter ${number}`;
-    const before = start === 0 ? '' : value.slice(0, start).endsWith('\n\n') ? '' : value.slice(0, start).endsWith('\n') ? '\n' : '\n\n';
-    const prefix = writingPreferences.chapterFormat === 'markdown-h1' ? '# '
-      : writingPreferences.chapterFormat === 'plain' ? '' : '## ';
-    const heading = `${before}${prefix}${title}\n\n`;
-    const titleStart = start + before.length + prefix.length;
-    replaceStoryTextRange(start, end, heading, titleStart, titleStart + title.length);
+    const number = parseStoryChapters(document.querySelector('#story-text').value).length + 1;
+    inputObserved = executeStoryEditorCommand('insertHTML', `<h2>Chapter ${number}</h2><p><br></p>`).inputObserved;
   }
-  handleStoryEditorInput();
+  if (!inputObserved) handleStoryEditorInput({ target: editor });
+  saveStoryEditorSelection();
 }
 
 function jumpToStoryPosition(position, length) {
-  const textarea = document.querySelector('#story-text');
-  const total = Math.max(1, textarea.value.length);
-  textarea.scrollTop = Math.max(0, (position / total) * (textarea.scrollHeight - textarea.clientHeight) - 24);
-  textarea.focus();
-  textarea.setSelectionRange(position, position + length);
+  const editor = document.querySelector('#story-rich-text');
+  const chapters = parseStoryChapters(document.querySelector('#story-text').value);
+  const index = chapters.findIndex((chapter) => position >= chapter.start && position <= chapter.end);
+  const heading = [...editor.querySelectorAll('h1, h2, h3')].filter((node) => CHAPTER_PATTERN.test(node.textContent || ''))[index];
+  if (!heading) {
+    editor.focus();
+    return;
+  }
+  editor.focus();
+  const range = document.createRange();
+  range.selectNodeContents(heading);
+  const selection = getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  heading.scrollIntoView({ block: 'center' });
+  storyEditorSavedRange = range.cloneRange();
 }
 
 function moveStoryChapter(index, targetIndex) {
@@ -3411,16 +3759,13 @@ function moveStoryChapter(index, targetIndex) {
   if (activeStoryChapterIndex === index) activeStoryChapterIndex = targetIndex;
   else if (index < activeStoryChapterIndex && targetIndex >= activeStoryChapterIndex) activeStoryChapterIndex -= 1;
   else if (index > activeStoryChapterIndex && targetIndex <= activeStoryChapterIndex) activeStoryChapterIndex += 1;
-  textarea.focus();
-  textarea.setSelectionRange(0, text.length);
-  let done = false;
-  try { done = document.execCommand('insertText', false, next) && textarea.value === next; } catch { done = false; }
-  if (!done) { textarea.value = next; }
+  textarea.value = next;
+  renderStoryEditorContent(next);
   activeStoryChapterIndex = targetIndex;
   updateStoryChapterMetadata(targetIndex, {});
   const selected = parseStoryChapters(textarea.value)[activeStoryChapterIndex];
   if (selected) jumpToStoryPosition(selected.start, selected.headingLength);
-  handleStoryEditorInput();
+  handleStoryEditorInput({ target: document.querySelector('#story-rich-text') });
 }
 
 function storyChapterMetadata(chapters) {
@@ -3908,7 +4253,8 @@ function restoreStoryVersion(index) {
   }
   document.querySelector('#story-title').value = version.title;
   document.querySelector('#story-text').value = version.text;
-  handleStoryEditorInput();
+  renderStoryEditorContent(version.text);
+  handleStoryEditorInput({ target: document.querySelector('#story-rich-text') });
   renderStoryHistory();
   showToast('Version restored in the editor. Save to keep it, or Discard changes to go back.');
 }
@@ -3926,14 +4272,14 @@ function updateStoryCounter(text = '') {
     `Story total: ${totalCount.toLocaleString()} word${totalCount === 1 ? '' : 's'}`;
   const extras = [];
   if (writingPreferences.wordCount === 'words-characters' || writingPreferences.wordCount === 'all') {
-    extras.push(`${text.length.toLocaleString()} / 30,000 characters`);
+    extras.push(`${text.length.toLocaleString()} / ${STORY_CHARACTER_LIMIT.toLocaleString()} characters`);
   }
   if (writingPreferences.wordCount === 'words-reading-time' || writingPreferences.wordCount === 'all') {
     const minutes = totalCount ? Math.max(1, Math.ceil(totalCount / 220)) : 0;
     extras.push(`${minutes} min read`);
   }
   document.querySelector('#story-word-count-extras').textContent = extras.join(' · ');
-  counter.classList.toggle('is-near-limit', text.length >= 27000);
+  counter.classList.toggle('is-near-limit', text.length >= Math.floor(STORY_CHARACTER_LIMIT * .9));
   const hasText = Boolean(text.trim());
   document.querySelectorAll('#story-starters [data-starter]').forEach((button) => {
     button.disabled = hasText;
@@ -3950,13 +4296,17 @@ function renderStoryNoteChapterOptions(chapters) {
 }
 
 function syncStoryChapterFromCaret() {
-  const textarea = document.querySelector('#story-text');
-  const chapterIndex = parseStoryChapters(textarea.value)
-    .findIndex((chapter) => textarea.selectionStart >= chapter.start && textarea.selectionStart <= chapter.end);
+  const editor = document.querySelector('#story-rich-text');
+  const selection = getSelection();
+  if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return;
+  const chapterIndex = [...editor.querySelectorAll('h1, h2, h3')]
+    .filter((heading) => CHAPTER_PATTERN.test(heading.textContent || ''))
+    .filter((heading) => heading.contains(selection.anchorNode) || heading === selection.anchorNode
+      || Boolean(heading.compareDocumentPosition(selection.anchorNode) & Node.DOCUMENT_POSITION_FOLLOWING)).length - 1;
   if (chapterIndex < 0 || chapterIndex === activeStoryChapterIndex) return;
   activeStoryChapterIndex = chapterIndex;
   renderStoryChapters();
-  updateStoryCounter(textarea.value);
+  updateStoryCounter(document.querySelector('#story-text').value);
 }
 
 function normalizeWritingGoals(value) {
@@ -4182,9 +4532,9 @@ function insertStoryStarter(key) {
   const textarea = document.querySelector('#story-text');
   if (!STORY_STARTERS[key] || textarea.value.trim()) return;
   textarea.value = STORY_STARTERS[key];
-  handleStoryEditorInput();
-  textarea.focus();
-  textarea.setSelectionRange(0, 0);
+  renderStoryEditorContent(textarea.value);
+  handleStoryEditorInput({ target: document.querySelector('#story-rich-text') });
+  document.querySelector('#story-rich-text').focus();
 }
 
 function renderStoryTemplatePreview(templateId) {
@@ -4223,10 +4573,10 @@ function applyStoryTemplate() {
   const headingPrefix = writingPreferences.chapterFormat === 'markdown-h1' ? '# '
     : writingPreferences.chapterFormat === 'plain' ? '' : '## ';
   textarea.value = template.chapters.map((chapter, index) => `${headingPrefix}Chapter ${index + 1} · ${chapter}`).join('\n\n');
-  handleStoryEditorInput();
+  renderStoryEditorContent(textarea.value);
+  handleStoryEditorInput({ target: document.querySelector('#story-rich-text') });
   document.querySelector('#story-chapters-panel').open = true;
-  textarea.focus();
-  textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  document.querySelector('#story-rich-text').focus();
   showToast(`${select.selectedOptions[0].textContent} outline added. Add your title and start writing.`);
 }
 
@@ -4286,14 +4636,22 @@ let storyPeekKind = 'character';
 let storyCompareSelection = [];
 
 function renderStoryMentionSuggestions() {
-  const textarea = document.querySelector('#story-text');
+  const editor = document.querySelector('#story-rich-text');
   const suggestions = document.querySelector('#story-mention-suggestions');
   if (storyMentionDismissed) {
     storyMentionMatches = [];
     suggestions.classList.add('hidden');
     return;
   }
-  const beforeCaret = textarea.value.slice(0, textarea.selectionStart);
+  const selection = getSelection();
+  if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) {
+    suggestions.classList.add('hidden');
+    return;
+  }
+  const beforeRange = selection.getRangeAt(0).cloneRange();
+  beforeRange.selectNodeContents(editor);
+  beforeRange.setEnd(selection.anchorNode, selection.anchorOffset);
+  const beforeCaret = beforeRange.toString();
   const mentionStart = beforeCaret.lastIndexOf('@');
   if (mentionStart < 0 || (mentionStart > 0 && /[\w@]/.test(beforeCaret[mentionStart - 1]))) {
     storyMentionMatches = [];
@@ -4333,18 +4691,31 @@ function renderStoryMentionSuggestions() {
 }
 
 function insertStoryMention(character) {
-  const textarea = document.querySelector('#story-text');
-  const caret = textarea.selectionStart;
-  const beforeCaret = textarea.value.slice(0, caret);
+  const editor = document.querySelector('#story-rich-text');
+  restoreStoryEditorSelection();
+  const selection = getSelection();
+  if (!selection?.rangeCount) return;
+  const caretRange = selection.getRangeAt(0);
+  const beforeRange = caretRange.cloneRange();
+  beforeRange.selectNodeContents(editor);
+  beforeRange.setEnd(caretRange.startContainer, caretRange.startOffset);
+  const beforeCaret = beforeRange.toString();
   const mentionStart = beforeCaret.lastIndexOf('@');
   if (mentionStart < 0) return;
-  const nextText = `${textarea.value.slice(0, mentionStart)}@${character.name} ${textarea.value.slice(caret)}`;
-  const nextCaret = mentionStart + character.name.length + 2;
-  textarea.value = nextText;
+  const query = beforeCaret.slice(mentionStart);
+  const range = caretRange.cloneRange();
+  if (range.startContainer.nodeType !== Node.TEXT_NODE
+    || range.startOffset < query.length) return;
+  range.setStart(range.startContainer, range.startOffset - query.length);
+  range.deleteContents();
+  const inserted = document.createTextNode(`@${character.name} `);
+  range.insertNode(inserted);
+  range.setStartAfter(inserted);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
   storyMentionDismissed = true;
-  handleStoryEditorInput();
-  textarea.focus();
-  textarea.setSelectionRange(nextCaret, nextCaret);
+  handleStoryEditorInput({ target: editor });
 }
 
 function renderStoryPeekList() {
@@ -4436,12 +4807,29 @@ function renderStoryEditorViews() {
 }
 
 function handleStoryEditorInput(event) {
-  const storyText = document.querySelector('#story-text').value;
-  if (event?.target?.id === 'story-text') {
+  if (convertingStoryMarkdown && event?.target?.id === 'story-rich-text') return;
+  const storyTextInput = document.querySelector('#story-text');
+  if (event?.target?.id === 'story-rich-text') storyTextInput.value = serializeStoryEditor();
+  const storyText = storyTextInput.value;
+  const overLimit = storyText.length > STORY_CHARACTER_LIMIT;
+  storyTextInput.setCustomValidity('');
+  if (overLimit) {
+    showToast(`This story exceeds the ${STORY_CHARACTER_LIMIT.toLocaleString()}-character limit. The extra text was not removed.`);
+  }
+  if (event?.target?.id === 'story-rich-text') {
     storyMentionDismissed = false;
-    const caret = event.target.selectionStart;
-    const chapterIndex = parseStoryChapters(storyText).findIndex((chapter) => caret >= chapter.start && caret <= chapter.end);
-    if (chapterIndex >= 0) {
+    const editor = event.target;
+    const selection = getSelection();
+    const headings = [...editor.querySelectorAll('h1, h2, h3')].filter((heading) => CHAPTER_PATTERN.test(heading.textContent || ''));
+    let chapterIndex = -1;
+    if (selection?.rangeCount && editor.contains(selection.anchorNode)) {
+      chapterIndex = headings.filter((heading) => {
+        const relation = heading.compareDocumentPosition(selection.anchorNode);
+        return heading.contains(selection.anchorNode) || heading === selection.anchorNode
+          || Boolean(relation & Node.DOCUMENT_POSITION_FOLLOWING);
+      }).length - 1;
+    }
+    if (chapterIndex >= 0 && chapterIndex < parseStoryChapters(storyText).length) {
       activeStoryChapterIndex = chapterIndex;
       updateStoryChapterMetadata(chapterIndex, {});
     }
@@ -4453,7 +4841,7 @@ function handleStoryEditorInput(event) {
   renderStoryMentionSuggestions();
   window.clearTimeout(storyViewTimer);
   storyViewTimer = window.setTimeout(renderStoryEditorViews, 160);
-  saveStoryDraft();
+  if (!overLimit) saveStoryDraft();
 }
 
 function handleStoryImageUpload(event) {
@@ -4739,8 +5127,8 @@ function saveDialogueToStory() {
   }
   const separator = story.text.trim() ? '\n\n---\n\n' : '';
   const text = `${story.text.trimEnd()}${separator}${passage}`;
-  if (text.length > 30000) {
-    showToast('This story is at its 30,000-character limit. Shorten it before adding the conversation.');
+  if (text.length > STORY_CHARACTER_LIMIT) {
+    showToast(`This story is at its ${STORY_CHARACTER_LIMIT.toLocaleString()}-character limit. Shorten it before adding the conversation.`);
     return;
   }
   const participantIds = new Set(characters.map((character) => character.id));
@@ -4798,6 +5186,7 @@ var dialogueDraftTimer = 0;
 function renderStories() {
   const library = document.querySelector('#story-library');
   library.replaceChildren();
+  const publishedStoryIds = new Set(readCinemaLibrarySettings(activeProjectId).publishedStoryIds);
   const savedById = new Map(savedStories.map((story) => [story.id, story]));
   const all = [...savedStories];
   Object.values(storyDrafts).forEach((draft) => {
@@ -4926,6 +5315,30 @@ function renderStories() {
       updateStoryPreview(story);
       openStoryPreview();
     });
+    const canPublish = !story.isDraft && Boolean(story.title.trim() && story.text.trim());
+    const publish = document.createElement('button');
+    publish.className = 'story-card-action cinema-publish-toggle';
+    publish.type = 'button';
+    publish.setAttribute('aria-pressed', String(publishedStoryIds.has(story.id)));
+    publish.disabled = !canPublish;
+    publish.textContent = publishedStoryIds.has(story.id)
+      ? 'Remove from FictionCinema'
+      : canPublish ? 'Publish to FictionCinema' : 'Save a title and story text to publish';
+    publish.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (!canPublish) return;
+      const settings = readCinemaLibrarySettings(activeProjectId);
+      if (settings.publishedStoryIds.includes(story.id)) {
+        settings.publishedStoryIds = settings.publishedStoryIds.filter((id) => id !== story.id);
+        delete settings.readingStatuses[story.id];
+      } else settings.publishedStoryIds.push(story.id);
+      if (!writeCinemaLibrarySettings(activeProjectId, settings)) return;
+      renderStories();
+      renderCinemaLibrary();
+      showToast(publishedStoryIds.has(story.id)
+        ? 'Story removed from FictionCinema.'
+        : 'Story published to FictionCinema.');
+    });
     const remove = document.createElement('button');
     remove.className = 'card-delete-button story-delete-button';
     remove.type = 'button';
@@ -4936,7 +5349,7 @@ function renderStories() {
       event.stopPropagation();
       requestDeleteItem(story.id, 'story', story, remove);
     });
-    actions.append(openStory, preview);
+    actions.append(openStory, preview, publish);
     item.append(card, actions, remove);
     library.append(item);
   });
@@ -4966,6 +5379,259 @@ function renderStories() {
   renderSeriesLibrary();
   renderProjectDashboard();
 }
+
+const CINEMA_READING_STATUS_LABELS = {
+  'not-started': 'Not Started',
+  'in-progress': 'In Progress',
+  completed: 'Completed',
+};
+
+function cinemaStoryKey(projectId, storyId) {
+  return JSON.stringify([projectId, storyId]);
+}
+
+function cinemaStoryDescription(story) {
+  const firstTextLine = story.text.split(/\r?\n/)
+    .find((line) => line.trim() && !/^\s{0,3}#{1,6}\s/.test(line));
+  const source = story.summary || firstTextLine || '';
+  const compact = source.replace(/\s+/g, ' ').trim();
+  return compact.length > 220 ? `${compact.slice(0, 217).trimEnd()}…` : compact;
+}
+
+function cinemaStoryChapterInfo(story) {
+  const chapters = parseStoryChapters(story.text);
+  return {
+    chapters,
+    label: chapters.length
+      ? `${chapters.length} chapter${chapters.length === 1 ? '' : 's'}`
+      : 'Single story',
+  };
+}
+
+function createCinemaCover(story, className) {
+  const cover = document.createElement('div');
+  cover.className = className;
+  if (story.image && validImageSource(story.image)) {
+    const image = document.createElement('img');
+    image.alt = '';
+    setImageSource(image, story.image, () => {
+      image.remove();
+      cover.classList.add('cinema-cover-no-image');
+    });
+    cover.append(image);
+  } else cover.classList.add('cinema-cover-no-image');
+  return cover;
+}
+
+function cinemaReadActionLabel(status) {
+  if (status === 'in-progress') return 'Continue Reading';
+  if (status === 'completed') return 'Read Again';
+  return 'Start Reading';
+}
+
+function createCinemaReadButton(entry) {
+  const button = document.createElement('button');
+  button.className = 'cinema-read-action';
+  button.type = 'button';
+  button.textContent = cinemaReadActionLabel(entry.status);
+  button.dataset.cinemaRead = 'true';
+  button.dataset.projectId = entry.projectId;
+  button.dataset.storyId = entry.story.id;
+  return button;
+}
+
+function createCinemaStoryCard(entry, selected, statusIndex) {
+  const { projectId, story, status } = entry;
+  const chapterInfo = cinemaStoryChapterInfo(story);
+  const card = document.createElement('article');
+  card.className = `cinema-story-card${selected ? ' is-selected' : ''}`;
+  card.setAttribute('role', 'listitem');
+  const selectStory = document.createElement('button');
+  selectStory.className = 'cinema-story-select';
+  selectStory.type = 'button';
+  selectStory.setAttribute('aria-pressed', String(selected));
+  selectStory.setAttribute('aria-label', `Select ${story.title}`);
+  selectStory.dataset.cinemaSelect = 'true';
+  selectStory.dataset.projectId = projectId;
+  selectStory.dataset.storyId = story.id;
+  selectStory.append(createCinemaCover(story, 'cinema-story-cover'));
+  const details = document.createElement('span');
+  details.className = 'cinema-story-card-copy';
+  const category = document.createElement('span');
+  category.className = 'cinema-story-category';
+  category.textContent = `${STORY_KINDS[story.kind] || 'Story'} · ${chapterInfo.label}`;
+  const title = document.createElement('strong');
+  title.textContent = story.title;
+  const summary = document.createElement('span');
+  summary.className = 'cinema-story-description';
+  summary.textContent = cinemaStoryDescription(story);
+  const projectName = document.createElement('span');
+  projectName.className = 'cinema-story-project';
+  projectName.textContent = projectNameForCinemaEntry(entry);
+  details.append(category, title, summary, projectName);
+  selectStory.append(details);
+
+  const actions = document.createElement('div');
+  actions.className = 'cinema-story-actions';
+  const statusLabel = document.createElement('label');
+  statusLabel.className = 'cinema-status-control';
+  statusLabel.htmlFor = `cinema-reading-status-${statusIndex}`;
+  const statusCopy = document.createElement('span');
+  statusCopy.textContent = 'Reading status';
+  const statusSelect = document.createElement('select');
+  statusSelect.id = statusLabel.htmlFor;
+  statusSelect.className = 'cinema-status-select';
+  statusSelect.dataset.cinemaStatus = 'true';
+  statusSelect.dataset.projectId = projectId;
+  statusSelect.dataset.storyId = story.id;
+  Object.entries(CINEMA_READING_STATUS_LABELS).forEach(([value, label]) => {
+    const option = new Option(label, value, false, value === status);
+    statusSelect.add(option);
+  });
+  statusLabel.append(statusCopy, statusSelect);
+  actions.append(statusLabel, createCinemaReadButton(entry));
+  card.append(selectStory, actions);
+  return card;
+}
+
+function projectNameForCinemaEntry(entry) {
+  return `From ${entry.projectName}`;
+}
+
+function createCinemaFeaturedStory(entry) {
+  const { story, status } = entry;
+  const chapterInfo = cinemaStoryChapterInfo(story);
+  const featured = document.querySelector('#cinema-featured');
+  featured.replaceChildren();
+  const cover = createCinemaCover(story, 'cinema-featured-cover');
+  const copy = document.createElement('div');
+  copy.className = 'cinema-featured-copy';
+  const kicker = document.createElement('p');
+  kicker.className = 'cinema-eyebrow';
+  kicker.textContent = 'FEATURED STORY';
+  const category = document.createElement('p');
+  category.className = 'cinema-story-category';
+  category.textContent = `${STORY_KINDS[story.kind] || 'Story'} · ${chapterInfo.label}`;
+  const title = document.createElement('h3');
+  title.textContent = story.title;
+  const description = document.createElement('p');
+  description.className = 'cinema-featured-description';
+  description.textContent = cinemaStoryDescription(story);
+  const source = document.createElement('p');
+  source.className = 'cinema-featured-project';
+  source.textContent = projectNameForCinemaEntry(entry);
+  const chapterList = document.createElement('ul');
+  chapterList.className = 'cinema-featured-chapters';
+  const chapterNames = chapterInfo.chapters.length
+    ? chapterInfo.chapters.slice(0, 3).map((chapter) => chapter.title)
+    : ['Story text available'];
+  chapterNames.forEach((name) => {
+    const item = document.createElement('li');
+    item.textContent = name;
+    chapterList.append(item);
+  });
+  const meta = document.createElement('div');
+  meta.className = 'cinema-featured-meta';
+  const statusText = document.createElement('span');
+  statusText.className = 'cinema-featured-status';
+  statusText.textContent = `Reading status · ${CINEMA_READING_STATUS_LABELS[status] || 'Not Started'}`;
+  meta.append(statusText, createCinemaReadButton(entry));
+  copy.append(kicker, category, title, description, source, chapterList, meta);
+  featured.append(cover, copy);
+  featured.classList.remove('hidden');
+}
+
+function renderCinemaLibrary() {
+  const settingsError = window.FictionTaleStorage.hasUnavailableIndexedData();
+  const entries = getPublishedCinemaStories();
+  const query = document.querySelector('#cinema-library-search').value.trim().toLowerCase();
+  const matchingEntries = entries.filter(({ story, projectName }) => (
+    !query || `${story.title} ${story.summary} ${STORY_KINDS[story.kind]} ${projectName}`
+      .toLowerCase().includes(query)
+  ));
+  const selectedEntry = matchingEntries.find((entry) => (
+    cinemaStoryKey(entry.projectId, entry.story.id) === selectedCinemaStoryKey
+  )) || matchingEntries[0];
+  if (selectedEntry) selectedCinemaStoryKey = cinemaStoryKey(selectedEntry.projectId, selectedEntry.story.id);
+  else selectedCinemaStoryKey = '';
+
+  const search = document.querySelector('.cinema-search');
+  const featured = document.querySelector('#cinema-featured');
+  const grid = document.querySelector('#cinema-story-grid');
+  const empty = document.querySelector('#cinema-library-empty');
+  const noResults = document.querySelector('#cinema-library-no-results');
+  const error = document.querySelector('#cinema-library-error');
+  error.classList.toggle('hidden', !settingsError);
+  search.classList.toggle('hidden', entries.length === 0);
+  empty.classList.toggle('hidden', entries.length > 0 || settingsError);
+  noResults.classList.toggle('hidden', entries.length === 0 || matchingEntries.length > 0);
+  grid.replaceChildren();
+  if (selectedEntry) createCinemaFeaturedStory(selectedEntry);
+  else {
+    featured.replaceChildren();
+    featured.classList.add('hidden');
+  }
+  matchingEntries.forEach((entry, index) => {
+    const selected = selectedEntry
+      && cinemaStoryKey(entry.projectId, entry.story.id) === selectedCinemaStoryKey;
+    grid.append(createCinemaStoryCard(entry, selected, index));
+  });
+}
+
+function selectCinemaStory(projectId, storyId) {
+  selectedCinemaStoryKey = cinemaStoryKey(projectId, storyId);
+  renderCinemaLibrary();
+  const selected = [...document.querySelectorAll('[data-cinema-select]')].find((button) => (
+    button.dataset.projectId === projectId && button.dataset.storyId === storyId
+  ));
+  selected?.focus({ preventScroll: true });
+}
+
+function openCinemaReaderNotice(projectId, storyId) {
+  const entry = getPublishedCinemaStories().find((item) => item.projectId === projectId && item.story.id === storyId);
+  if (!entry) {
+    showToast('This story is no longer available in FictionCinema.');
+    renderCinemaLibrary();
+    return;
+  }
+  document.querySelector('#cinema-reader-title').textContent = entry.story.title;
+  document.querySelector('#cinema-reader-summary').textContent = cinemaStoryDescription(entry.story);
+  document.querySelector('#cinema-reader-dialog').showModal();
+}
+
+document.querySelector('#cinema-library-search').addEventListener('input', renderCinemaLibrary);
+document.querySelector('#cinema-story-grid').addEventListener('click', (event) => {
+  const select = event.target.closest('[data-cinema-select]');
+  if (select) {
+    selectCinemaStory(select.dataset.projectId, select.dataset.storyId);
+    return;
+  }
+  const action = event.target.closest('[data-cinema-read]');
+  if (action) openCinemaReaderNotice(action.dataset.projectId, action.dataset.storyId);
+});
+document.querySelector('#cinema-story-grid').addEventListener('change', (event) => {
+  const statusSelect = event.target.closest('[data-cinema-status]');
+  if (!statusSelect) return;
+  const { projectId, storyId } = statusSelect.dataset;
+  const settings = readCinemaLibrarySettings(projectId);
+  settings.readingStatuses[storyId] = statusSelect.value;
+  if (!writeCinemaLibrarySettings(projectId, settings)) {
+    statusSelect.value = getPublishedCinemaStories()
+      .find((entry) => entry.projectId === projectId && entry.story.id === storyId)?.status || 'not-started';
+    return;
+  }
+  renderCinemaLibrary();
+  [...document.querySelectorAll('[data-cinema-status]')]
+    .find((control) => control.dataset.projectId === projectId && control.dataset.storyId === storyId)
+    ?.focus();
+});
+document.querySelector('#cinema-featured').addEventListener('click', (event) => {
+  const action = event.target.closest('[data-cinema-read]');
+  if (action) openCinemaReaderNotice(action.dataset.projectId, action.dataset.storyId);
+});
+document.querySelector('#cinema-reader-close').addEventListener('click', () => {
+  document.querySelector('#cinema-reader-dialog').close();
+});
 
 function getProjectDashboardStories() {
   const all = [...savedStories];
@@ -5514,6 +6180,7 @@ function deleteBookSeries() {
 
 function openStoryEditor(storyId = '', returnFocus = document.activeElement) {
   flushStoryDraft();
+  storyEditorSavedRange = null;
   activeStoryId = storyId || createId();
   storyReturnFocus = returnFocus;
   const saved = savedStories.find((story) => story.id === activeStoryId);
@@ -5533,6 +6200,7 @@ function openStoryEditor(storyId = '', returnFocus = document.activeElement) {
   };
   document.querySelector('#story-title').value = story.title;
   document.querySelector('#story-text').value = story.text;
+  renderStoryEditorContent(story.text);
   document.querySelector('#story-title-font').value = story.titleFont || 'playfair';
   document.querySelector('#story-body-font').value = story.bodyFont || 'dm-sans';
   document.querySelector('#story-background').value = normalizeStoryBackground(story.backgroundColor);
@@ -5581,6 +6249,7 @@ function openStoryEditor(storyId = '', returnFocus = document.activeElement) {
     || story.titleFont !== 'playfair' || story.bodyFont !== 'dm-sans'
     || story.backgroundColor !== DEFAULT_STORY_BACKGROUND);
   updateStoryPreview(story);
+  updateStoryFormatToolbar();
   syncModalScrollLock();
   updateBackToTopVisibility();
   document.querySelector('#story-title').focus();
@@ -5627,6 +6296,11 @@ function saveProjectWordGoal() {
 
 function saveCurrentStory() {
   const story = currentStoryDraft();
+  if (story.text.length > STORY_CHARACTER_LIMIT) {
+    showToast(`Shorten this story to ${STORY_CHARACTER_LIMIT.toLocaleString()} characters or fewer before saving.`);
+    document.querySelector('#story-rich-text').focus();
+    return false;
+  }
   if (!story.title) {
     showToast('Add a title so you can find this story later.');
     document.querySelector('#story-title').focus();
@@ -5696,8 +6370,14 @@ function flushPendingDrafts() {
 
 function flushStoryDraft() {
   if (!storyDraftPending) return true;
-  cancelStoryDraftSave();
   const draft = currentStoryDraft();
+  if (draft.text.length > STORY_CHARACTER_LIMIT) {
+    cancelStoryDraftSave();
+    updateStorySaveStatus('unsaved');
+    showToast(`Autosave paused: shorten this story to ${STORY_CHARACTER_LIMIT.toLocaleString()} characters or fewer.`);
+    return false;
+  }
+  cancelStoryDraftSave();
   const saved = savedStories.find((story) => story.id === draft.id);
   const unchanged = saved && saved.title === draft.title && saved.text === draft.text
     && saved.titleFont === draft.titleFont && saved.bodyFont === draft.bodyFont
@@ -9126,6 +9806,12 @@ function storyInlineTokens(text) {
   for (const match of text.matchAll(pattern)) {
     const index = match.index;
     const marker = match[0];
+    if (text[index - 1] === '\\') {
+      append(text.slice(offset, index - 1));
+      append(marker);
+      offset = index + marker.length;
+      continue;
+    }
     if (marker === '*' && !markdownStyles.italic
       && (!/\S/.test(text[index + 1] || '') || /[\w]/.test(text[index - 1] || '')
         || !hasClosingMarker('*', index + 1))) continue;
@@ -10079,7 +10765,7 @@ function normalizeImportedStory(record, forceDraft = false) {
   const story = {
     id: typeof record.id === 'string' && record.id.trim() ? record.id.trim().slice(0, 100) : createId(),
     title: typeof record.title === 'string' ? record.title.trim().slice(0, 100) : '',
-    text: typeof record.text === 'string' ? record.text.slice(0, 30000) : '',
+    text: typeof record.text === 'string' ? record.text : '',
     titleFont: STORY_FONTS[record.titleFont] ? record.titleFont : 'playfair',
     bodyFont: STORY_FONTS[record.bodyFont] ? record.bodyFont : 'dm-sans',
     backgroundColor: normalizeStoryBackground(record.backgroundColor),
@@ -11955,7 +12641,7 @@ document.querySelector('#story-back-to-draft').addEventListener('click', () => {
   previewFromEditor = false;
   setStoryDialogMode('edit');
   updateStorySaveStatus(storyDraftPending ? 'unsaved' : 'saved');
-  document.querySelector('#story-text').focus();
+  document.querySelector('#story-rich-text').focus();
 });
 document.querySelector('#story-editor-preview').addEventListener('click', openStoryPreview);
 document.querySelector('#story-form').addEventListener('input', handleStoryEditorInput);
@@ -12006,12 +12692,10 @@ document.querySelector('#story-note-add').addEventListener('click', () => {
     showToast('A story can have up to 100 margin notes.');
     return;
   }
-  const textarea = document.querySelector('#story-text');
-  const selection = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd).trim();
-  const caret = textarea.selectionStart;
+  const selection = storyEditorSelectionText().trim();
   const selectedChapter = document.querySelector('#story-note-chapter').value;
   const chapter = selectedChapter === '__general__' ? ''
-    : selectedChapter || parseStoryChapters(textarea.value).filter((entry) => entry.start <= caret).at(-1)?.title || '';
+    : selectedChapter || parseStoryChapters(document.querySelector('#story-text').value)[activeStoryChapterIndex]?.title || '';
   notes.push({ id: createId(), text: noteText, quote: selection.slice(0, 240), chapter, createdAt: new Date().toISOString() });
   document.querySelector('#story-notes-data').value = JSON.stringify(notes);
   input.value = '';
@@ -12049,7 +12733,20 @@ document.querySelector('#story-todo-input').addEventListener('keydown', (event) 
     document.querySelector('#story-todo-add').click();
   }
 });
-document.querySelector('#story-text').addEventListener('keydown', (event) => {
+document.querySelector('#story-rich-text').addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing) {
+    const key = event.key.toLowerCase();
+    let shortcut = '';
+    if (key === 'z') shortcut = event.shiftKey ? 'redo' : 'undo';
+    else if (event.shiftKey && key === 'x') shortcut = 'strikethrough';
+    else if (!event.shiftKey) shortcut = { b: 'bold', i: 'italic', u: 'underline' }[key] || '';
+    if (shortcut) {
+      event.preventDefault();
+      saveStoryEditorSelection();
+      applyStoryFormat(shortcut);
+      return;
+    }
+  }
   const suggestions = document.querySelector('#story-mention-suggestions');
   if (suggestions.classList.contains('hidden') || !storyMentionMatches.length) return;
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -12068,13 +12765,77 @@ document.querySelector('#story-text').addEventListener('keydown', (event) => {
     storyMentionDismissed = true;
   }
 });
-document.querySelector('#story-text').addEventListener('keyup', (event) => {
+document.querySelector('#story-rich-text').addEventListener('keyup', (event) => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
     syncStoryChapterFromCaret();
     renderStoryMentionSuggestions();
   }
 });
-document.querySelector('#story-text').addEventListener('click', syncStoryChapterFromCaret);
+document.querySelector('#story-rich-text').addEventListener('click', () => {
+  syncStoryChapterFromCaret();
+  updateStoryFormatToolbar();
+});
+document.querySelector('#story-rich-text').addEventListener('keyup', () => {
+  saveStoryEditorSelection();
+  updateStoryFormatToolbar();
+});
+document.querySelector('#story-rich-text').addEventListener('mouseup', () => {
+  saveStoryEditorSelection();
+  updateStoryFormatToolbar();
+});
+document.querySelector('#story-rich-text').addEventListener('input', (event) => {
+  convertStoryMarkdownAtCaret();
+  saveStoryEditorSelection();
+  updateStoryFormatToolbar();
+});
+document.querySelector('#story-rich-text').addEventListener('beforeinput', (event) => {
+  const boundary = storyAutoFormatTypingBoundary;
+  if (!boundary) return;
+  const selection = getSelection();
+  if (!selection?.isCollapsed || selection.anchorNode !== boundary.node || selection.anchorOffset !== boundary.offset) {
+    storyAutoFormatTypingBoundary = null;
+    return;
+  }
+  if (event.inputType !== 'insertText' || typeof event.data !== 'string' || !event.data) return;
+  event.preventDefault();
+  storyAutoFormatTypingBoundary = null;
+  const editor = document.querySelector('#story-rich-text');
+  const command = executeStoryEditorCommand('insertHTML', escapeStoryEditorText(event.data));
+  if (!command.executed) {
+    console.error('Could not clear the story editor typing style after automatic formatting.');
+    showToast('Could not reset text formatting. Text was inserted, but may inherit the previous style.');
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const text = document.createTextNode(event.data);
+    range.insertNode(text);
+    range.setStartAfter(text);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    handleStoryEditorInput({ target: editor });
+    saveStoryEditorSelection();
+    return;
+  }
+  if (!command.inputObserved) handleStoryEditorInput({ target: editor });
+  saveStoryEditorSelection();
+});
+document.addEventListener('selectionchange', () => {
+const editor = document.querySelector('#story-rich-text');
+const toolbar = document.querySelector('#story-format-bar');
+const selection = getSelection();
+if (storyAutoFormatTypingBoundary
+  && (!selection?.isCollapsed || selection.anchorNode !== storyAutoFormatTypingBoundary.node
+    || selection.anchorOffset !== storyAutoFormatTypingBoundary.offset)) {
+  storyAutoFormatTypingBoundary = null;
+}
+if (document.activeElement === editor) saveStoryEditorSelection();
+if (document.activeElement === editor || toolbar.contains(document.activeElement)) updateStoryFormatToolbar();
+});
+document.querySelector('#story-rich-text').addEventListener('paste', (event) => {
+  event.preventDefault();
+  const text = event.clipboardData?.getData('text/plain') || '';
+  document.execCommand('insertText', false, text.replace(/\r\n?/g, '\n'));
+});
 document.addEventListener('pointerdown', (event) => {
   const suggestions = document.querySelector('#story-mention-suggestions');
   if (suggestions.classList.contains('hidden') || suggestions.contains(event.target)) return;
@@ -12124,15 +12885,27 @@ document.querySelector('#story-save-close').addEventListener('click', () => {
 document.querySelector('#story-discard').addEventListener('click', discardStoryChanges);
 document.querySelector('#story-format-bar').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-format]');
-  if (button) applyStoryFormat(button.dataset.format);
+  if (button) {
+    applyStoryFormat(button.dataset.format);
+    updateStoryFormatToolbar();
+  }
+});
+document.querySelector('#story-format-bar').addEventListener('mousedown', (event) => {
+  if (event.target.closest('button, select')) saveStoryEditorSelection();
+  if (event.target.closest('button')) event.preventDefault();
+});
+document.querySelector('#story-format-bar').addEventListener('pointerdown', (event) => {
+  if (event.target.closest('button, select')) saveStoryEditorSelection();
 });
 document.querySelector('#story-text-size').addEventListener('change', (event) => {
+  restoreStoryEditorSelection();
   if (event.currentTarget.value) applyStoryTextAppearance('size', event.currentTarget.value);
-  event.currentTarget.value = '';
+  updateStoryFormatToolbar();
 });
 document.querySelector('#story-text-color').addEventListener('change', (event) => {
+  restoreStoryEditorSelection();
   if (event.currentTarget.value) applyStoryTextAppearance('color', event.currentTarget.value);
-  event.currentTarget.value = '';
+  updateStoryFormatToolbar();
 });
 document.querySelector('#story-starters').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-starter]');
@@ -13043,20 +13816,45 @@ function openProjectLibrary() {
   flushPendingDrafts();
   if (location.hash !== '#projects') window.history.pushState(null, '', '#projects');
   document.body.classList.remove('workspace-active');
+  document.body.classList.remove('experience-home-active', 'studio-landing-active', 'fictioncinema-active');
   document.body.classList.add('project-library-active');
   document.querySelector('.project-library-page').scrollTo({ top: 0 });
   window.scrollTo({ top: 0, behavior: getMotionScrollBehavior() });
   setMobileNavigationOpen(false);
   renderProjectLibrary();
   focusViewHeading(document.querySelector('#project-library-title'));
+  syncExperienceSwitcherState();
 }
 
 function openLandingPage() {
   flushPendingDrafts();
   if (location.hash !== '#landing-page') window.history.pushState(null, '', '#landing-page');
-  document.body.classList.remove('workspace-active', 'project-library-active');
+  document.body.classList.remove('workspace-active', 'project-library-active', 'experience-home-active', 'fictioncinema-active');
+  document.body.classList.add('studio-landing-active');
   window.scrollTo({ top: 0, behavior: getMotionScrollBehavior() });
   focusViewHeading(document.querySelector('#landing-start-title'));
+  syncExperienceSwitcherState();
+}
+
+function openFictionCinema() {
+  flushPendingDrafts();
+  if (location.hash !== '#fictioncinema') window.history.pushState(null, '', '#fictioncinema');
+  document.body.classList.remove('workspace-active', 'project-library-active', 'experience-home-active', 'studio-landing-active');
+  document.body.classList.add('fictioncinema-active');
+  window.scrollTo({ top: 0, behavior: getMotionScrollBehavior() });
+  renderCinemaLibrary();
+  focusViewHeading(document.querySelector('#fictioncinema-title'));
+  syncExperienceSwitcherState();
+}
+
+function openExperienceHome() {
+  flushPendingDrafts();
+  if (location.hash !== '#home') window.history.pushState(null, '', '#home');
+  document.body.classList.remove('workspace-active', 'project-library-active', 'studio-landing-active', 'fictioncinema-active');
+  document.body.classList.add('experience-home-active');
+  window.scrollTo({ top: 0, behavior: getMotionScrollBehavior() });
+  focusViewHeading(document.querySelector('#experience-home-title'));
+  syncExperienceSwitcherState();
 }
 
 function openProjectOverviewOnEntry() {
@@ -13224,18 +14022,47 @@ function syncEntryRoute() {
   if (route === 'studio' && activeProjectId
     && projects.some((project) => project.id === activeProjectId && !project.archivedAt)) {
     document.body.classList.add('workspace-active');
-    document.body.classList.remove('project-library-active');
+    document.body.classList.remove('project-library-active', 'experience-home-active', 'studio-landing-active', 'fictioncinema-active');
     activateWorkspaceSection('project-dashboard', { updateHistory: false });
   } else if (route === 'projects' || route === 'studio') {
-    document.body.classList.remove('workspace-active');
+    document.body.classList.remove('workspace-active', 'experience-home-active', 'studio-landing-active', 'fictioncinema-active');
     document.body.classList.add('project-library-active');
     if (route === 'studio') window.history.replaceState(null, '', '#projects');
     renderProjectLibrary();
     focusViewHeading(document.querySelector('#project-library-title'));
+  } else if (route === 'fictioncinema') {
+    document.body.classList.remove('workspace-active', 'project-library-active', 'experience-home-active', 'studio-landing-active');
+    document.body.classList.add('fictioncinema-active');
+    renderCinemaLibrary();
+    focusViewHeading(document.querySelector('#fictioncinema-title'));
+  } else if (!route || route === 'home') {
+    document.body.classList.remove('workspace-active', 'project-library-active', 'studio-landing-active', 'fictioncinema-active');
+    document.body.classList.add('experience-home-active');
+    focusViewHeading(document.querySelector('#experience-home-title'));
+  } else if (navSections.some((section) => section.id === route)) {
+    document.body.classList.remove('project-library-active', 'experience-home-active', 'studio-landing-active', 'fictioncinema-active');
+    document.body.classList.add('workspace-active');
+    activateWorkspaceSection(route, { updateHistory: false });
   } else {
-    document.body.classList.remove('workspace-active', 'project-library-active');
+    document.body.classList.remove('workspace-active', 'project-library-active', 'experience-home-active', 'fictioncinema-active');
+    document.body.classList.add('studio-landing-active');
     focusViewHeading(document.getElementById(route) || document.querySelector('#landing-start-title'));
   }
+  syncExperienceSwitcherState();
+}
+
+function syncExperienceSwitcherState() {
+  const activeExperience = document.body.classList.contains('fictioncinema-active')
+    ? 'cinema'
+    : document.body.classList.contains('workspace-active')
+      || document.body.classList.contains('project-library-active')
+      || document.body.classList.contains('studio-landing-active')
+      ? 'studio'
+      : '';
+  document.querySelectorAll('[data-experience]').forEach((link) => {
+    if (link.dataset.experience === activeExperience) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
 }
 
 const navLinks = [...document.querySelectorAll('.nav-link[href], .nav-sublink[href], .project-navigation-link[href], .breadcrumb-project-link[href]')];
@@ -13301,6 +14128,15 @@ document.querySelectorAll('.workspace-home-link, .landing-footer-brand, [data-go
   link.addEventListener('click', (event) => {
     event.preventDefault();
     openLandingPage();
+  });
+});
+
+document.querySelectorAll('[data-experience]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (link.dataset.experience === 'cinema') openFictionCinema();
+    else if (link.dataset.experience === 'studio') openLandingPage();
+    else openExperienceHome();
   });
 });
 
@@ -13381,6 +14217,7 @@ document.querySelector('.project-library-main').addEventListener('click', (event
 window.addEventListener('popstate', syncEntryRoute);
 renderProjectLibrary();
 renderProjectDashboard();
+renderCinemaLibrary();
 
 function setMobileNavigationOpen(isOpen) {
   sidebar.classList.toggle('is-open', isOpen);
@@ -13740,7 +14577,7 @@ window.addEventListener('hashchange', () => {
   const sectionId = location.hash.slice(1);
   if (navSections.some((section) => section.id === sectionId)) {
     activateWorkspaceSection(sectionId, { updateHistory: false });
-  }
+  } else syncEntryRoute();
 });
 const initialWorkspaceHash = location.hash.slice(1);
 activateWorkspaceSection(
@@ -13751,6 +14588,7 @@ activateWorkspaceSection(
     : 'project-dashboard',
   { updateHistory: false }
 );
+syncExperienceSwitcherState();
 syncNavigationToScroll();
 
 const savedDraft = readStorage(DRAFT_KEY, null);
@@ -13820,6 +14658,36 @@ if (window.FictionTaleStorage.hasUnavailableIndexedData()) {
 } else if (!window.FictionTaleStorage.isAvailable()) {
   showToast('IndexedDB is unavailable. Large saves may be limited by browser storage.');
 }
+
+function initializeMultiTabWarning() {
+  const warning = document.querySelector('#multi-tab-warning');
+  const dismiss = document.querySelector('#multi-tab-warning-dismiss');
+  if (!warning || !dismiss || !('BroadcastChannel' in window)) return;
+  const tabId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const channel = new BroadcastChannel('FictionTale-tabs-v1');
+  let dismissed = false;
+
+  const showWarning = () => {
+    if (!dismissed) warning.classList.remove('hidden');
+  };
+  dismiss.addEventListener('click', () => {
+    dismissed = true;
+    warning.classList.add('hidden');
+  });
+  channel.addEventListener('message', (event) => {
+    const message = event.data;
+    if (!message || message.tabId === tabId || message.app !== 'FictionTale') return;
+    if (message.type === 'hello' || message.type === 'presence') showWarning();
+    if (message.type === 'hello') channel.postMessage({ app: 'FictionTale', type: 'presence', tabId });
+  });
+  channel.postMessage({ app: 'FictionTale', type: 'hello', tabId });
+  window.addEventListener('pagehide', () => {
+    channel.postMessage({ app: 'FictionTale', type: 'bye', tabId });
+    channel.close();
+  }, { once: true });
+}
+
+initializeMultiTabWarning();
 
 const shortcutUrl = new URL(window.location.href);
 if (shortcutUrl.searchParams.get('action') === 'new-story') {

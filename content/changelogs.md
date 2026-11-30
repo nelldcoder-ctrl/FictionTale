@@ -1,5 +1,37 @@
 # FictionTale Changelog
 
+## Version 1.7.0
+Release date: 2026/11/30
+
+### Changes made
+- Added a dual-experience landing page for choosing between Creative Studio and FictionCinema, with a consistent experience switcher.
+- Added the FictionCinema welcome page and a reader-facing Story Library with featured stories, covers, descriptions, categories, chapter information, search, and an empty state.
+- Added explicit project-level publishing to FictionCinema, plus persistent Not Started, In Progress, and Completed reading statuses. Existing story records remain unchanged, and drafts are not published automatically.
+- Added Start Reading and Continue Reading actions with a placeholder notice until the visual-novel reader is available.
+- Included FictionCinema publication and reading-status metadata in project data handling, while preserving the existing offline-first app shell.
+
+### Fixed bugs
+- Preserved Creative Studio workspace sections when navigating to them through browser history or reloading a section URL.
+
+### Known issues
+- The FictionCinema visual-novel reader is not implemented yet; reading actions show an informational placeholder.
+
+## Version 1.6.3
+Release date: 2026/11/30
+
+### Changes made
+- Replaced the Story Editor's plain-text writing surface with inline rich-text editing for bold, italic, underline, strikethrough, font size, and color.
+- Added live Markdown shortcuts for emphasis while preserving the existing story storage format, chapter structure, previews, and document exports.
+- New big feature coming soon
+
+### Fixed bugs
+- Corrected Version displays: **Currently Version 1.6.3**
+- Performance stability improvements
+- Bug fixes
+
+### Known Issues
+- 30,000 character limit increased to **200,000** in stories and other text related.
+
 ## Version 1.6.2
 Release date: 2026/11/29
 

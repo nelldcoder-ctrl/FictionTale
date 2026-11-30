@@ -21,6 +21,10 @@
     return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
   }
 
+  function normalizeMoodboardColor(value) {
+    return /^#[\da-f]{6}$/i.test(value) ? value : '#7193ad';
+  }
+
   function normalizeList(value, normalizeItem) {
     return Array.isArray(value) ? value.slice(0, maxRecords).map(normalizeItem).filter(Boolean) : [];
   }
@@ -47,7 +51,7 @@
         const scope = ['character', 'story', 'place'].includes(item.scope) ? item.scope : '';
         const entityId = text(item.entityId, 100);
         if (!scope || !entityId) return null;
-        const color = /^#[\da-f]{6}$/i.test(item.color) ? item.color : '#7193ad';
+        const color = normalizeMoodboardColor(item.color);
         return {
           id: text(item.id, 100) || makeId(),
           scope,
@@ -568,12 +572,13 @@
     });
     const grid = document.querySelector('#moodboard-grid');
     grid.innerHTML = entries.map((entry) => {
+      const color = normalizeMoodboardColor(entry.color);
       const image = safeImageUrl(entry.image);
       const imageBlock = image
         ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">`
-        : `<div class="moodboard-placeholder" style="--board-accent:${escapeHtml(entry.color)}"><span>✦</span></div>`;
+        : `<div class="moodboard-placeholder" style="--board-accent:${escapeHtml(color)}"><span>✦</span></div>`;
       const tags = entry.tags.split(',').map((tag) => tag.trim()).filter(Boolean);
-      return `<article class="moodboard-card" style="--board-accent:${escapeHtml(entry.color)}">${imageBlock}<div class="moodboard-card-content"><span class="moodboard-entity">${escapeHtml(entry.scope)} · ${escapeHtml(entityName(entry.scope, entry.entityId) || 'Removed item')}</span>${tags.length ? `<div class="moodboard-tags">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>` : ''}${entry.quote ? `<blockquote>${escapeHtml(entry.quote)}</blockquote>` : ''}<button type="button" class="planning-remove" data-remove-moodboard="${escapeHtml(entry.id)}" aria-label="Remove inspiration card">Remove</button></div></article>`;
+      return `<article class="moodboard-card" style="--board-accent:${escapeHtml(color)}">${imageBlock}<div class="moodboard-card-content"><span class="moodboard-entity">${escapeHtml(entry.scope)} · ${escapeHtml(entityName(entry.scope, entry.entityId) || 'Removed item')}</span>${tags.length ? `<div class="moodboard-tags">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>` : ''}${entry.quote ? `<blockquote>${escapeHtml(entry.quote)}</blockquote>` : ''}<button type="button" class="planning-remove" data-remove-moodboard="${escapeHtml(entry.id)}" aria-label="Remove inspiration card">Remove</button></div></article>`;
     }).join('');
     document.querySelector('#moodboard-empty').classList.toggle('hidden', entries.length > 0);
     grid.classList.toggle('hidden', entries.length === 0);
@@ -836,7 +841,7 @@
       image,
       tags: text(values.get('tags'), 120),
       quote: text(values.get('quote'), 400),
-      color: text(values.get('color'), 7),
+      color: normalizeMoodboardColor(text(values.get('color'), 7)),
       createdAt: new Date().toISOString(),
     };
     if (!item.entityId) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c8d6e2">
   <meta name="description" content="A private, offline-friendly home for your characters and stories.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-EZjWGnf3UAQV55Hp+69AqniKM1NRDM7pRGxhpZEn6cc=' 'sha256-vzx4LjZkvVRKAO1wckQPYn5w8clohes/rIQ8a1ID7bE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-nozwHkDHrUVwxgIKLyCen9EogJhmoPRuZ2+2LtLQ+uE=' 'sha256-vzx4LjZkvVRKAO1wckQPYn5w8clohes/rIQ8a1ID7bE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
   <script>
     (() => {
       let theme;
@@ -35,10 +35,122 @@
     const route = location.hash.slice(1);
     if (route === 'projects') {
       document.body.classList.add('project-library-active');
+    } else if (route === 'fictioncinema') {
+      document.body.classList.add('fictioncinema-active');
     } else if (['studio', 'characters', 'cast', 'cast-groups', 'lore', 'book-series', 'project-dashboard', 'dialogue-workshop', 'places', 'world-entries', 'planning'].includes(route)) {
       document.body.classList.add('workspace-active');
+    } else if (!route || route === 'home') {
+      document.body.classList.add('experience-home-active');
+    } else {
+      document.body.classList.add('studio-landing-active');
     }
   </script>
+  <div class="experience-home" id="experience-home">
+    <header class="experience-header">
+      <a class="brand experience-brand" href="#home" data-experience="home" aria-label="FictionTale experience chooser">
+        <span class="brand-mark" aria-hidden="true">f.</span>
+        <span class="brand-wordmark">FictionTale</span>
+      </a>
+      <p class="experience-header-note">YOUR STORIES. YOUR WORLDS. YOUR EXPERIENCE.</p>
+    </header>
+    <main class="experience-main">
+      <section class="experience-intro" aria-labelledby="experience-home-title">
+        <p class="experience-eyebrow">ONE STORY WORLD, TWO WAYS IN</p>
+        <h1 id="experience-home-title">Where would you like to go?</h1>
+        <p>Create your worlds, or settle in and experience a story.</p>
+      </section>
+      <div class="experience-card-grid">
+        <article class="experience-card experience-card-studio">
+          <div class="experience-art studio-art" aria-hidden="true">
+            <span class="studio-art-window"></span>
+            <span class="studio-art-page"><i></i><i></i><i></i><i></i></span>
+            <span class="studio-art-quill">✎</span>
+            <span class="studio-art-spark">✦</span>
+          </div>
+          <div class="experience-card-copy">
+            <p class="experience-card-kicker">CREATE &amp; DEVELOP</p>
+            <h2>Creative Studio</h2>
+            <p>Write stories, shape characters, and bring your worlds to life.</p>
+            <a class="experience-enter experience-enter-studio" href="#landing-page" data-experience="studio">Enter Studio <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+        <article class="experience-card experience-card-cinema">
+          <div class="experience-art cinema-art" aria-hidden="true">
+            <span class="cinema-art-moon"></span>
+            <span class="cinema-art-star cinema-art-star-one"></span>
+            <span class="cinema-art-star cinema-art-star-two"></span>
+            <span class="cinema-art-ridge cinema-art-ridge-back"></span>
+            <span class="cinema-art-ridge cinema-art-ridge-front"></span>
+            <span class="cinema-art-reader"></span>
+          </div>
+          <div class="experience-card-copy">
+            <p class="experience-card-kicker">READ &amp; EXPERIENCE</p>
+            <h2>FictionCinema</h2>
+            <p>Step into stories through an atmospheric, visual-novel-inspired experience.</p>
+            <a class="experience-enter experience-enter-cinema" href="#fictioncinema" data-experience="cinema">Enter FictionCinema <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+      </div>
+      <p class="experience-shared-note"><span aria-hidden="true">✦</span> Two experiences, connected by your imagination.</p>
+    </main>
+    <footer class="experience-footer">FictionTale <span aria-hidden="true">·</span> Your stories stay yours.</footer>
+  </div>
+  <div class="fictioncinema-page" id="fictioncinema">
+    <header class="cinema-header">
+      <a class="brand cinema-brand" href="#home" data-experience="home" aria-label="Return to the FictionTale experience chooser">
+        <span class="brand-mark" aria-hidden="true">f.</span>
+        <span class="brand-wordmark">FictionTale</span>
+      </a>
+      <nav class="experience-switcher" aria-label="Switch experience">
+        <a href="#landing-page" data-experience="studio">Creative Studio</a>
+        <a href="#fictioncinema" data-experience="cinema">FictionCinema</a>
+      </nav>
+    </header>
+    <main class="cinema-main">
+      <section class="cinema-welcome" aria-labelledby="fictioncinema-title">
+        <p class="cinema-eyebrow">A STORY WORLD, ON SCREEN</p>
+        <h1 id="fictioncinema-title">Fiction<span>Cinema</span></h1>
+        <p class="cinema-lede">Find a quiet moment. Step into another world.</p>
+        <p class="cinema-intro">FictionCinema is a home for stories made to be experienced. Your next chapter is just beyond the horizon.</p>
+        <a class="cinema-studio-link" href="#landing-page" data-experience="studio">Explore Creative Studio <span aria-hidden="true">→</span></a>
+      </section>
+      <section class="cinema-library" aria-labelledby="cinema-library-title">
+        <div class="cinema-library-heading">
+          <div>
+            <p class="cinema-eyebrow">YOUR NEXT ADVENTURE</p>
+            <h2 id="cinema-library-title">Story Library</h2>
+          </div>
+          <span class="cinema-library-mark" aria-hidden="true">✧</span>
+        </div>
+        <label class="cinema-search" for="cinema-library-search">
+          <span>Find a story</span>
+          <input id="cinema-library-search" type="search" placeholder="Search published stories" autocomplete="off">
+        </label>
+        <p class="cinema-library-error hidden" id="cinema-library-error" role="alert">Some FictionTale data could not be read from browser storage. Restore browser storage or a backup before continuing.</p>
+        <section class="cinema-featured hidden" id="cinema-featured" aria-label="Featured story" aria-live="polite"></section>
+        <div class="cinema-story-grid" id="cinema-story-grid" role="list" aria-label="Published stories"></div>
+        <p class="cinema-library-empty hidden" id="cinema-library-empty">
+          <span class="cinema-library-orbit" aria-hidden="true">✦</span>
+          <span><strong>The stories are gathering.</strong><small>Stories chosen for readers in Creative Studio will appear here.</small></span>
+          <a href="#landing-page" data-experience="studio">Choose a story for FictionCinema <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="cinema-library-no-results hidden" id="cinema-library-no-results" role="status">No published stories match your search.</p>
+      </section>
+    </main>
+    <footer class="cinema-footer">
+      <a href="#landing-page" data-experience="studio">← Back to Creative Studio</a>
+      <span>FictionTale <span aria-hidden="true">·</span> FictionCinema</span>
+    </footer>
+  </div>
+  <dialog class="cinema-reader-dialog" id="cinema-reader-dialog" aria-labelledby="cinema-reader-title">
+    <div class="cinema-reader-content">
+      <p class="cinema-eyebrow">A NEW WAY TO READ</p>
+      <h2 id="cinema-reader-title"></h2>
+      <p id="cinema-reader-summary"></p>
+      <p class="cinema-reader-coming-soon">The FictionCinema reader is coming in a future update. Your story and reading status are unchanged.</p>
+      <button class="cinema-reader-close" id="cinema-reader-close" type="button">Back to the library</button>
+    </div>
+  </dialog>
   <div class="landing-page" id="landing-page">
     <header class="landing-header">
       <a class="brand landing-brand" href="#landing-page" aria-label="FictionTale home">
@@ -50,6 +162,10 @@
         <a href="#how-it-works">How it works</a>
         <a href="#getting-started">Getting started</a>
         <a href="#changelog">Changelog</a>
+      </nav>
+      <nav class="experience-switcher" aria-label="Switch experience">
+        <a href="#landing-page" data-experience="studio">Creative Studio</a>
+        <a href="#fictioncinema" data-experience="cinema">FictionCinema</a>
       </nav>
       <a class="button landing-header-cta" href="#projects" data-open-workspace>My Projects <span aria-hidden="true">→</span></a>
     </header>
@@ -210,6 +326,10 @@
         <span class="brand-wordmark">FictionTale</span>
       </a>
       <span class="project-library-breadcrumb">YOUR WORKSPACE <span>/</span> <strong>PROJECT LIBRARY</strong></span>
+      <nav class="experience-switcher" aria-label="Switch experience">
+        <a href="#landing-page" data-experience="studio">Creative Studio</a>
+        <a href="#fictioncinema" data-experience="cinema">FictionCinema</a>
+      </nav>
       <button class="button project-create-open project-sample-open" id="project-sample-open" type="button" aria-expanded="false" aria-controls="sample-project-picker">Explore sample projects</button>
       <button class="button project-create-open project-import-open" id="project-import-open" type="button">Import project file</button>
       <button class="button project-create-open" id="project-create-open" type="button" aria-expanded="false" aria-controls="project-create-panel">＋ New project</button>
@@ -362,6 +482,10 @@
             <span class="workspace-storage-dot" aria-hidden="true"></span>
             <span class="workspace-storage-copy"><strong id="workspace-storage-label">Checking storage</strong><small id="workspace-storage-detail">Waiting for save confirmation</small></span>
           </button>
+          <nav class="experience-switcher" aria-label="Switch experience">
+            <a href="#landing-page" data-experience="studio">Creative Studio</a>
+            <a href="#fictioncinema" data-experience="cinema">FictionCinema</a>
+          </nav>
           <button class="button button-quiet project-library-top-link" type="button" data-open-project-library>Project Library</button>
           <button class="button button-quiet hidden" id="install-app" type="button">Install app</button>
         </div>
@@ -1791,10 +1915,10 @@
                   <button type="button" data-format="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
                 </div>
                 <div class="story-format-group" role="group" aria-label="Text formatting">
-                  <button type="button" data-format="bold" title="Bold" aria-label="Bold"><b>B</b></button>
-                  <button type="button" data-format="italic" title="Italic" aria-label="Italic"><i>I</i></button>
-                  <button type="button" data-format="underline" title="Underline" aria-label="Underline"><u>U</u></button>
-                  <button type="button" data-format="strikethrough" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+                  <button type="button" data-format="bold" title="Bold" aria-label="Bold" aria-pressed="false"><b>B</b></button>
+                  <button type="button" data-format="italic" title="Italic" aria-label="Italic" aria-pressed="false"><i>I</i></button>
+                  <button type="button" data-format="underline" title="Underline" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+                  <button type="button" data-format="strikethrough" title="Strikethrough" aria-label="Strikethrough" aria-pressed="false"><s>S</s></button>
                 </div>
                 <div class="story-format-group story-format-appearance" role="group" aria-label="Text appearance">
                   <label for="story-text-size">Size
@@ -1820,14 +1944,15 @@
                   </label>
                 </div>
                 <div class="story-format-group" role="group" aria-label="Chapter tools">
-                  <button type="button" data-format="quote" title="Format selected lines as a quotation" aria-label="Quote">❝</button>
+                  <button type="button" data-format="quote" title="Format selected lines as a quotation" aria-label="Quote" aria-pressed="false">❝</button>
                   <button type="button" data-format="break" title="Insert a decorative scene separator" aria-label="Insert scene break">⁂</button>
                   <button type="button" data-format="chapter" title="Add a chapter at the cursor" aria-label="Add chapter">＋ Chapter</button>
                 </div>
               </div>
             </details>
             <p class="story-mention-hint">Type <code>@</code> followed by a character name to link them in a chapter.</p>
-            <textarea class="story-text-input" id="story-text" name="text" maxlength="30000" placeholder="Write anything you like. Type @ to mention a character." aria-label="Story text"></textarea>
+            <textarea id="story-text" name="text" maxlength="200000" hidden aria-hidden="true" tabindex="-1"></textarea>
+            <div class="story-text-input story-rich-text" id="story-rich-text" contenteditable="true" tabindex="0" role="textbox" aria-multiline="true" aria-label="Story text" data-placeholder="Write anything you like. Type @ to mention a character."></div>
             <div class="story-mention-suggestions hidden" id="story-mention-suggestions" role="listbox" aria-label="Character mentions"></div>
           </div>
           <div class="story-editor-sidebars">
@@ -2188,6 +2313,13 @@
     </form>
   </dialog>
   <div class="visually-hidden" id="route-announcement" role="status" aria-live="polite" aria-atomic="true"></div>
+  <aside class="multi-tab-warning hidden" id="multi-tab-warning" role="alert" aria-live="polite">
+    <div>
+      <strong>Another FictionTale tab is open</strong>
+      <span>Changes in separate tabs are not synchronized. Keep one tab open to avoid overwriting work.</span>
+    </div>
+    <button type="button" id="multi-tab-warning-dismiss" aria-label="Dismiss multiple tabs warning">Dismiss</button>
+  </aside>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script>
     const loadAppScript = (source) => new Promise((resolve, reject) => {

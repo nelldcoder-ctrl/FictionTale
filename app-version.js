@@ -1,1 +1,1 @@
-self.FICTION_TALE_VERSION = '1.6.2';
+self.FICTION_TALE_VERSION = '1.7.0';
