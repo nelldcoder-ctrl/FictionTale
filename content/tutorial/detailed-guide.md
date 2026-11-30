@@ -32,4 +32,8 @@ Choose a light or dark theme in **Settings → Appearance**. When opened from a 
 
 Use **Dialogue** to try out a conversation before adding it to your story. Choose who is speaking and note how the conversation feels. Add it to a story when you are ready.
 
+### 09 · Publish for FictionCinema
+
+In **Writing → Stories**, save a story with a title and text. Choose **Publish to FictionCinema** on its story card to make it appear in the Story Library in this browser on this device. Publishing does not upload or share the story online. Choose **Unpublish** to hide it from the library; the original story and its reading progress remain intact.
+
 > **Keep your work safe:** your writing is not backed up online. Export a full backup regularly and keep a copy somewhere separate from this browser and device.

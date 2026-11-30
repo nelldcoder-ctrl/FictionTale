@@ -1,5 +1,50 @@
 # FictionTale Changelog
 
+## Version 1.9.1
+Release date: 2026/11/30
+
+### Changes made
+- Added a session-only FictionCinema dialogue history with narration, speaker labels, chronological ordering, and a bounded entry count.
+- Added device-wide reader preferences for text size, dialogue panel appearance, and reading delay.
+- Added optional Auto-Advance with a configurable delay, longer waits for longer entries, and stops before chapter endings or reader choices.
+
+### Known issues
+- FictionCinema's current story format does not represent interactive reader choices, so Auto-Advance choice protection applies to explicit choice controls if such content is added.
+
+## Version 1.9.0
+Release date: 2026/11/30
+
+### Changes made
+- Added chapter selection, previous/next content navigation, and chapter/story completion presentations to FictionCinema.
+- Saved the last opened story and reader position in project-scoped FictionCinema settings, without copying or changing story content.
+- Added resume behavior, chapter-location presentation, and keyboard navigation with controls-aware key handling.
+
+### Known issues
+- Location changes are supported at chapter boundaries where existing chapter-to-location mappings are available; paragraph-level scene transitions are not represented in the current data.
+- Structured dialogue and character expressions remain unsupported by the current story data.
+
+## Version 1.8.0
+Release date: 2026/11/30
+
+### Changes made
+- Replaced FictionCinema's reader notice with an immersive, scrollable visual-novel presentation for published stories.
+- Added location-backed scene backgrounds, linked character portraits, named-speaker dialogue, and formatted narration.
+- Kept story content read-only; chapter progression and reading-progress tracking are not part of this release.
+
+### Known issues
+- Character expressions and structured dialogue records are not supported by the current story data. Named dialogue is recognized only when the speaker is explicitly linked to the story.
+
+## Version 1.7.1
+Release date: 2026/11/30
+
+### Changes made
+- Added a FictionCinema reader-layout preview with story chapters, images, characters, and locations.
+- Added clear Published and Draft / Unpublished status, last-update dates, and publish/unpublish controls to story cards.
+- Preserved FictionCinema reading progress when a story is unpublished; publication remains local to this device.
+
+### Known issues
+- The FictionCinema visual-novel reader is not implemented yet; publishing only adds stories to this device’s Story Library.
+
 ## Version 1.7.0
 Release date: 2026/11/30
 

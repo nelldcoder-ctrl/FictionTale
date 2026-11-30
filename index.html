@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c8d6e2">
   <meta name="description" content="A private, offline-friendly home for your characters and stories.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-nozwHkDHrUVwxgIKLyCen9EogJhmoPRuZ2+2LtLQ+uE=' 'sha256-vzx4LjZkvVRKAO1wckQPYn5w8clohes/rIQ8a1ID7bE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-nozwHkDHrUVwxgIKLyCen9EogJhmoPRuZ2+2LtLQ+uE=' 'sha256-vzx4LjZkvVRKAO1wckQPYn5w8clohes/rIQ8a1ID7bE=' 'sha256-4+uHdFSTCC/rhb7a1opnl4g6rqJU66xy5VvF19nsO88='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
   <script>
     (() => {
       let theme;
@@ -101,9 +101,10 @@
         <span class="brand-mark" aria-hidden="true">f.</span>
         <span class="brand-wordmark">FictionTale</span>
       </a>
-      <nav class="experience-switcher" aria-label="Switch experience">
+      <nav class="experience-switcher" aria-label="Experience navigation and tutorials">
         <a href="#landing-page" data-experience="studio">Creative Studio</a>
         <a href="#fictioncinema" data-experience="cinema">FictionCinema</a>
+        <button type="button" class="cinema-tutorial-open" data-tutorial-home aria-haspopup="dialog">Tutorials</button>
       </nav>
     </header>
     <main class="cinema-main">
@@ -143,13 +144,91 @@
     </footer>
   </div>
   <dialog class="cinema-reader-dialog" id="cinema-reader-dialog" aria-labelledby="cinema-reader-title">
-    <div class="cinema-reader-content">
-      <p class="cinema-eyebrow">A NEW WAY TO READ</p>
-      <h2 id="cinema-reader-title"></h2>
-      <p id="cinema-reader-summary"></p>
-      <p class="cinema-reader-coming-soon">The FictionCinema reader is coming in a future update. Your story and reading status are unchanged.</p>
-      <button class="cinema-reader-close" id="cinema-reader-close" type="button">Back to the library</button>
+    <div class="cinema-reader-shell">
+      <header class="cinema-reader-header">
+        <div class="cinema-reader-heading">
+          <p class="cinema-reader-kicker">FICTIONCINEMA · STORY READER</p>
+          <h2 id="cinema-reader-title"></h2>
+          <p class="cinema-reader-context" id="cinema-reader-context"></p>
+        </div>
+        <button class="cinema-reader-close" id="cinema-reader-close" type="button">Back to library</button>
+      </header>
+      <nav class="cinema-reader-controls" aria-label="Reader controls">
+        <button class="cinema-reader-control" id="cinema-reader-previous" type="button" aria-label="Previous entry">Previous</button>
+        <label class="cinema-reader-chapter-picker">
+          <span>Chapter</span>
+          <select id="cinema-reader-chapter-select" aria-label="Select chapter"></select>
+        </label>
+        <p class="cinema-reader-position" id="cinema-reader-position" role="status" aria-live="polite" aria-atomic="true"></p>
+        <button class="cinema-reader-control cinema-reader-next" id="cinema-reader-next" type="button" aria-label="Next entry">Next</button>
+        <details class="cinema-reader-menu" id="cinema-reader-menu">
+          <summary class="cinema-reader-menu-trigger" aria-label="Reader menu">
+            <span>Reader menu</span>
+            <span class="cinema-reader-auto-indicator" id="cinema-reader-auto-indicator">Auto off</span>
+          </summary>
+          <div class="cinema-reader-menu-panel">
+            <button class="cinema-reader-menu-action" id="cinema-reader-history-open" type="button" aria-haspopup="dialog" aria-controls="cinema-reader-history-dialog">Dialogue history</button>
+            <button class="cinema-reader-menu-action" id="cinema-reader-settings-open" type="button" aria-haspopup="dialog" aria-controls="cinema-reader-settings-dialog">Reader settings</button>
+            <label class="cinema-reader-auto-toggle">
+              <input id="cinema-reader-auto-toggle" type="checkbox">
+              <span>Auto-Advance</span>
+            </label>
+            <label class="cinema-reader-delay-label" for="cinema-reader-auto-delay">Reading delay</label>
+            <select class="cinema-reader-menu-select" id="cinema-reader-auto-delay" aria-label="Auto-Advance minimum delay">
+              <option value="3000">3 seconds</option>
+              <option value="5000" selected>5 seconds</option>
+              <option value="8000">8 seconds</option>
+            </select>
+            <p class="cinema-reader-auto-status" id="cinema-reader-auto-status" role="status" aria-live="polite">Auto-Advance is off.</p>
+          </div>
+        </details>
+      </nav>
+      <main class="cinema-reader-scenes" id="cinema-reader-scenes" tabindex="0" aria-label="Story scenes"></main>
     </div>
+    <dialog class="cinema-reader-overlay cinema-reader-history-dialog" id="cinema-reader-history-dialog" aria-labelledby="cinema-reader-history-title">
+      <div class="cinema-reader-overlay-shell">
+        <header class="cinema-reader-overlay-header">
+          <div>
+            <p class="cinema-reader-kicker">FICTIONCINEMA · STORY BACKLOG</p>
+            <h3 id="cinema-reader-history-title">Dialogue History</h3>
+          </div>
+          <button class="cinema-reader-overlay-close" id="cinema-reader-history-close" type="button">Close history</button>
+        </header>
+        <p class="cinema-reader-history-empty" id="cinema-reader-history-empty">Displayed narration and dialogue will appear here.</p>
+        <ol class="cinema-reader-history-list" id="cinema-reader-history-list" aria-label="Previously displayed story entries"></ol>
+      </div>
+    </dialog>
+    <dialog class="cinema-reader-overlay cinema-reader-settings-dialog" id="cinema-reader-settings-dialog" aria-labelledby="cinema-reader-settings-title">
+      <div class="cinema-reader-overlay-shell">
+        <header class="cinema-reader-overlay-header">
+          <div>
+            <p class="cinema-reader-kicker">FICTIONCINEMA · READER PREFERENCES</p>
+            <h3 id="cinema-reader-settings-title">Reader Settings</h3>
+          </div>
+          <button class="cinema-reader-overlay-close" id="cinema-reader-settings-close" type="button">Close settings</button>
+        </header>
+        <div class="cinema-reader-settings-fields">
+          <label for="cinema-reader-text-size">
+            <span>Text size</span>
+            <select id="cinema-reader-text-size">
+              <option value="small">Small</option>
+              <option value="normal">Normal</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label for="cinema-reader-panel-appearance">
+            <span>Dialogue panel</span>
+            <select id="cinema-reader-panel-appearance">
+              <option value="default">Default</option>
+              <option value="translucent">More transparent</option>
+              <option value="opaque">More opaque</option>
+            </select>
+          </label>
+        </div>
+        <p class="cinema-reader-settings-note">Changes apply immediately and are saved on this device. Your story stays unchanged.</p>
+        <p class="cinema-reader-settings-status" id="cinema-reader-settings-status" role="status" aria-live="polite"></p>
+      </div>
+    </dialog>
   </dialog>
   <div class="landing-page" id="landing-page">
     <header class="landing-header">
@@ -195,11 +274,11 @@
             <a href="#feature-planning">Planning</a>
           </nav>
           <div class="landing-resource-links" aria-label="Helpful resources">
-            <button type="button" data-tutorial-open="quick">Learn the basics</button>
+            <button type="button" data-tutorial-open="quick">Creative Studio Quick Start</button>
             <span aria-hidden="true">·</span>
             <button type="button" data-open-sample-project>Sample projects</button>
             <span aria-hidden="true">·</span>
-            <button type="button" data-tutorial-open="detailed">Guides</button>
+            <button type="button" data-tutorial-open="detailed">Creative Studio Guide</button>
             <span aria-hidden="true">·</span>
             <a href="#changelog">What’s new</a>
           </div>
@@ -288,18 +367,18 @@
           <p class="landing-kicker">A FRIENDLY FIRST STEP</p>
           <h2 id="getting-started-title">Ready when<br><em>you are.</em></h2>
           <p>Whether you like to dive right in or explore every tool first, there’s a guide to help you settle in.</p>
-          <button class="button landing-outline-cta" id="about-website" type="button">Open the tutorial <span aria-hidden="true">↗</span></button>
+          <button class="button landing-outline-cta" id="about-website" type="button">Choose a tutorial <span aria-hidden="true">↗</span></button>
         </div>
         <div class="landing-guide-cards">
           <article class="landing-guide-card">
             <span class="landing-guide-icon" aria-hidden="true">✦</span>
             <div><p class="landing-card-number">A QUICK START</p><h3>Make your first story</h3><p>Follow a short walkthrough to create a character, write a story, and keep your work safe.</p></div>
-            <button type="button" class="landing-guide-link" data-tutorial-open="quick">Read the quick start <span aria-hidden="true">→</span></button>
+            <button type="button" class="landing-guide-link" data-tutorial-open="quick">Read the Creative Studio Quick Start <span aria-hidden="true">→</span></button>
           </article>
           <article class="landing-guide-card">
             <span class="landing-guide-icon" aria-hidden="true">✧</span>
             <div><p class="landing-card-number">HELPFUL GUIDES</p><h3>Explore every corner</h3><p>Learn about stories, series, planning, worldbuilding, backups, and more.</p></div>
-            <button type="button" class="landing-guide-link" data-tutorial-open="detailed">Browse the detailed guide <span aria-hidden="true">→</span></button>
+            <button type="button" class="landing-guide-link" data-tutorial-open="detailed">Browse the Creative Studio Detailed Guide <span aria-hidden="true">→</span></button>
           </article>
         </div>
       </section>
@@ -2036,7 +2115,7 @@
       <div class="story-reading-view hidden" id="story-reading-view">
         <div class="story-reading-toolbar" id="story-reading-toolbar">
           <div class="story-preview-toolbar" id="story-preview-toolbar">
-            <span>Finished presentation</span>
+            <span>FictionCinema preview · Publishing is local to this device</span>
             <button class="button button-outline" id="story-reading-mode-open" type="button">Start reading <span aria-hidden="true">→</span></button>
           </div>
           <div class="story-reader-toolbar hidden" id="story-reader-toolbar">
@@ -2058,10 +2137,13 @@
           <img id="story-reading-cover" alt="">
         </div>
         <article class="story-reading-copy">
-          <p class="eyebrow">STORY PREVIEW</p>
+          <p class="eyebrow">FICTIONCINEMA PREVIEW</p>
+          <p class="story-preview-notice">Preview only. Publishing makes this story available in FictionCinema on this device for readers to explore.</p>
           <h1 id="story-reading-title">Your story title</h1>
           <p class="story-reading-summary hidden" id="story-reading-summary"></p>
           <p class="story-reading-meta hidden" id="story-reading-meta"></p>
+          <section class="story-preview-associations hidden" id="story-preview-associations" aria-label="Story characters and locations"></section>
+          <nav class="story-preview-chapters hidden" id="story-preview-chapters" aria-label="Story chapters"></nav>
           <div class="story-reading-body" id="story-reading-text"></div>
           <button class="button button-primary" id="story-preview-edit" type="button">Edit this story</button>
           <button class="button button-outline story-print-button" id="story-print" type="button">Print / Save PDF</button>
@@ -2073,40 +2155,58 @@
       </div>
     </div>
   </dialog>
-  <dialog class="character-dialog about-dialog" id="about-dialog" aria-labelledby="about-title">
+  <dialog class="character-dialog about-dialog tutorial-dialog" id="about-dialog" aria-labelledby="about-title">
     <div class="profile-window">
       <div class="profile-window-toolbar">
-        <span class="about-toolbar-label">FictionTale · Tutorial</span>
-        <button class="profile-close" id="about-close" type="button" aria-label="Close FictionTale tutorial">×</button>
+        <span class="about-toolbar-label">FictionTale · Tutorials</span>
+        <button class="profile-close" id="about-close" type="button" aria-label="Close FictionTale tutorials">×</button>
       </div>
       <div class="profile-scroll">
         <header class="about-hero">
-          <p class="eyebrow"><span class="eyebrow-line"></span> YOUR WRITING WORKSPACE</p>
-          <h1 id="about-title">Welcome to <em>FictionTale</em></h1>
-          <p>Choose a quick start or explore a guide. FictionTale saves your work in this browser on this device.</p>
+          <p class="eyebrow"><span class="eyebrow-line"></span> TUTORIALS</p>
+          <h1 id="about-title">FictionTale Tutorials</h1>
+          <p>Choose an experience to learn. Your work stays in this browser on this device.</p>
         </header>
         <div class="about-guide-content">
-          <div class="tutorial-choices" id="tutorial-choices" aria-label="Choose a guide">
-            <button class="tutorial-choice-card" id="simple-tutorial-open" type="button" aria-controls="simple-tutorial-panel">
-              <span class="tutorial-choice-icon" aria-hidden="true">✦</span>
-              <span class="tutorial-choice-title">Quick start <span aria-hidden="true">→</span></span>
-              <span class="tutorial-choice-copy">Start a story, organize your cast, and keep a backup.</span>
-            </button>
-            <button class="tutorial-choice-card" id="detailed-tutorial-open" type="button" aria-controls="detailed-tutorial-panel">
-              <span class="tutorial-choice-icon" aria-hidden="true">✧</span>
-              <span class="tutorial-choice-title">Detailed guide <span aria-hidden="true">→</span></span>
-              <span class="tutorial-choice-copy">See how characters, stories, timelines, series, and backups fit together.</span>
-            </button>
+          <div class="tutorial-choices" id="tutorial-choices" aria-label="Choose an experience tutorial">
+            <section class="tutorial-destination tutorial-destination-studio" aria-labelledby="tutorial-studio-title">
+              <span class="tutorial-destination-icon" aria-hidden="true">✎</span>
+              <h2 id="tutorial-studio-title">Creative Studio</h2>
+              <p>Learn how to write, organize, and develop your fictional worlds.</p>
+              <div class="tutorial-guide-links" aria-label="Creative Studio tutorials">
+                <button class="tutorial-guide-link" type="button" data-tutorial-guide="quick" aria-controls="studio-quick-panel">Quick Start <span aria-hidden="true">↗</span></button>
+                <button class="tutorial-guide-link" type="button" data-tutorial-guide="detailed" aria-controls="studio-detailed-panel">Detailed Guide <span aria-hidden="true">↗</span></button>
+              </div>
+            </section>
+            <section class="tutorial-destination tutorial-destination-cinema" aria-labelledby="tutorial-cinema-title">
+              <span class="tutorial-destination-icon" aria-hidden="true">▣</span>
+              <h2 id="tutorial-cinema-title">FictionCinema</h2>
+              <p>Learn how to browse, read, and experience published stories.</p>
+              <div class="tutorial-guide-links" aria-label="FictionCinema tutorials">
+                <button class="tutorial-guide-link" type="button" data-tutorial-guide="cinemaQuick" aria-controls="cinema-quick-panel">FictionCinema Quick Start <span aria-hidden="true">↗</span></button>
+                <button class="tutorial-guide-link" type="button" data-tutorial-guide="cinemaDetailed" aria-controls="cinema-detailed-panel">FictionCinema Detailed Guide <span aria-hidden="true">↗</span></button>
+              </div>
+            </section>
           </div>
-          <section class="tutorial-panel hidden" id="simple-tutorial-panel" aria-labelledby="simple-tutorial-title" tabindex="-1">
-            <button class="tutorial-back button button-quiet" type="button">← All guides</button>
-            <h2 id="simple-tutorial-title">Quick start</h2>
-            <div class="tutorial-document" id="simple-tutorial-content" aria-live="polite"></div>
+          <section class="tutorial-panel hidden" id="studio-quick-panel" aria-labelledby="studio-quick-title" tabindex="-1">
+            <button class="tutorial-back button button-quiet" type="button" data-tutorial-back="quick">← All tutorials</button>
+            <h2 id="studio-quick-title">Creative Studio Quick Start</h2>
+            <div class="tutorial-document" id="studio-quick-content" aria-live="polite"></div>
           </section>
-          <section class="tutorial-panel hidden" id="detailed-tutorial-panel" aria-labelledby="detailed-tutorial-title" tabindex="-1">
-            <button class="tutorial-back button button-quiet" type="button">← All guides</button>
-            <h2 id="detailed-tutorial-title">Detailed guide</h2>
-            <div class="tutorial-document" id="detailed-tutorial-content" aria-live="polite"></div>
+          <section class="tutorial-panel hidden" id="studio-detailed-panel" aria-labelledby="studio-detailed-title" tabindex="-1">
+            <button class="tutorial-back button button-quiet" type="button" data-tutorial-back="detailed">← All tutorials</button>
+            <h2 id="studio-detailed-title">Creative Studio Detailed Guide</h2>
+            <div class="tutorial-document" id="studio-detailed-content" aria-live="polite"></div>
+          </section>
+          <section class="tutorial-panel hidden" id="cinema-quick-panel" aria-labelledby="cinema-quick-title" tabindex="-1">
+            <button class="tutorial-back button button-quiet" type="button" data-tutorial-back="cinemaQuick">← All tutorials</button>
+            <h2 id="cinema-quick-title">FictionCinema Quick Start</h2>
+            <div class="tutorial-document" id="cinema-quick-content" aria-live="polite"></div>
+          </section>
+          <section class="tutorial-panel hidden" id="cinema-detailed-panel" aria-labelledby="cinema-detailed-title" tabindex="-1">
+            <button class="tutorial-back button button-quiet" type="button" data-tutorial-back="cinemaDetailed">← All tutorials</button>
+            <h2 id="cinema-detailed-title">FictionCinema Detailed Guide</h2>
+            <div class="tutorial-document" id="cinema-detailed-content" aria-live="polite"></div>
           </section>
         </div>
       </div>
@@ -2321,6 +2421,7 @@
     <button type="button" id="multi-tab-warning-dismiss" aria-label="Dismiss multiple tabs warning">Dismiss</button>
   </aside>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="reader-experience.js"></script>
   <script>
     const loadAppScript = (source) => new Promise((resolve, reject) => {
       const script = document.createElement('script');
@@ -2334,6 +2435,7 @@
       try {
         await loadAppScript('script.js');
         await loadAppScript('features.js');
+        await loadAppScript('reader.js');
       } catch (error) {
         console.error('Fiction Tale could not finish loading.', error);
         document.querySelector('#autosave-status').textContent = 'App failed to load';
