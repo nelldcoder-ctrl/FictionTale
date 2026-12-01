@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#c8d6e2">
   <meta name="description" content="A private, offline-friendly home for your characters and stories.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-nozwHkDHrUVwxgIKLyCen9EogJhmoPRuZ2+2LtLQ+uE=' 'sha256-vzx4LjZkvVRKAO1wckQPYn5w8clohes/rIQ8a1ID7bE=' 'sha256-4+uHdFSTCC/rhb7a1opnl4g6rqJU66xy5VvF19nsO88='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
@@ -165,17 +166,6 @@
           <div class="cinema-reader-menu-panel">
             <button class="cinema-reader-menu-action" id="cinema-reader-history-open" type="button" aria-haspopup="dialog" aria-controls="cinema-reader-history-dialog">Dialogue history</button>
             <button class="cinema-reader-menu-action" id="cinema-reader-settings-open" type="button" aria-haspopup="dialog" aria-controls="cinema-reader-settings-dialog">Reader settings</button>
-            <label class="cinema-reader-auto-toggle">
-              <input id="cinema-reader-auto-toggle" type="checkbox">
-              <span>Auto-Advance</span>
-            </label>
-            <label class="cinema-reader-delay-label" for="cinema-reader-auto-delay">Reading delay</label>
-            <select class="cinema-reader-menu-select" id="cinema-reader-auto-delay" aria-label="Auto-Advance minimum delay">
-              <option value="3000">3 seconds</option>
-              <option value="5000" selected>5 seconds</option>
-              <option value="8000">8 seconds</option>
-            </select>
-            <p class="cinema-reader-auto-status" id="cinema-reader-auto-status" role="status" aria-live="polite">Auto-Advance is off.</p>
           </div>
         </details>
       </nav>
@@ -204,25 +194,66 @@
           <button class="cinema-reader-overlay-close" id="cinema-reader-settings-close" type="button">Close settings</button>
         </header>
         <div class="cinema-reader-settings-fields">
-          <label for="cinema-reader-text-size">
-            <span>Text size</span>
-            <select id="cinema-reader-text-size">
-              <option value="small">Small</option>
-              <option value="normal">Normal</option>
-              <option value="large">Large</option>
-            </select>
-          </label>
-          <label for="cinema-reader-panel-appearance">
-            <span>Dialogue panel</span>
-            <select id="cinema-reader-panel-appearance">
-              <option value="default">Default</option>
-              <option value="translucent">More transparent</option>
-              <option value="opaque">More opaque</option>
-            </select>
-          </label>
+          <section class="cinema-reader-settings-group" aria-labelledby="cinema-reader-font-preference-title">
+            <h4 id="cinema-reader-font-preference-title">Font preference</h4>
+            <label for="cinema-reader-font-family">
+              <span>Font family</span>
+              <select id="cinema-reader-font-family">
+                <option value="default">FictionCinema default</option>
+              </select>
+            </label>
+            <label for="cinema-reader-line-spacing">
+              <span>Line spacing</span>
+              <select id="cinema-reader-line-spacing">
+                <option value="default">FictionCinema default</option>
+                <option value="1.4">Compact</option>
+                <option value="1.6">Comfortable</option>
+                <option value="1.75">Relaxed</option>
+                <option value="2">Double</option>
+              </select>
+            </label>
+          </section>
+          <section class="cinema-reader-settings-group" aria-labelledby="cinema-reader-presentation-title">
+            <h4 id="cinema-reader-presentation-title">Presentation</h4>
+            <label for="cinema-reader-text-size">
+              <span>Dialogue and narration text size</span>
+              <select id="cinema-reader-text-size">
+                <option value="small">Small</option>
+                <option value="normal">Normal</option>
+                <option value="large">Large</option>
+              </select>
+            </label>
+            <label for="cinema-reader-panel-appearance">
+              <span>Dialogue box opacity</span>
+              <select id="cinema-reader-panel-appearance">
+                <option value="default">Default</option>
+                <option value="translucent">More transparent</option>
+                <option value="opaque">More opaque</option>
+              </select>
+            </label>
+          </section>
+          <section class="cinema-reader-settings-group" aria-labelledby="cinema-reader-reading-flow-title">
+            <h4 id="cinema-reader-reading-flow-title">Reading flow</h4>
+            <label class="cinema-reader-auto-toggle" for="cinema-reader-auto-toggle">
+              <input id="cinema-reader-auto-toggle" type="checkbox">
+              <span>Enable Auto-Advance</span>
+            </label>
+            <label for="cinema-reader-auto-delay">
+              <span>Auto-Advance minimum time</span>
+              <select id="cinema-reader-auto-delay" aria-describedby="cinema-reader-auto-status">
+                <option value="3000">3 seconds</option>
+                <option value="5000" selected>5 seconds</option>
+                <option value="8000">8 seconds</option>
+              </select>
+            </label>
+            <p class="cinema-reader-auto-status" id="cinema-reader-auto-status" role="status" aria-live="polite">Auto-Advance is off.</p>
+          </section>
         </div>
-        <p class="cinema-reader-settings-note">Changes apply immediately and are saved on this device. Your story stays unchanged.</p>
-        <p class="cinema-reader-settings-status" id="cinema-reader-settings-status" role="status" aria-live="polite"></p>
+        <p class="cinema-reader-settings-note">Font, appearance, and delay preferences are saved on this device. Auto-Advance is for this reading session; story content and progress are unchanged.</p>
+        <div class="cinema-reader-settings-actions">
+          <button class="cinema-reader-settings-reset" id="cinema-reader-settings-reset" type="button">Reset to defaults</button>
+          <p class="cinema-reader-settings-status" id="cinema-reader-settings-status" role="status" aria-live="polite"></p>
+        </div>
       </div>
     </dialog>
   </dialog>
@@ -368,12 +399,12 @@
         <div class="landing-guide-cards">
           <article class="landing-guide-card">
             <span class="landing-guide-icon" aria-hidden="true">✦</span>
-            <div><p class="landing-card-number">A QUICK START</p><h3>Make your first story</h3><p>Follow a short walkthrough to create a character, write a story, and keep your work safe.</p></div>
+            <div><p class="landing-card-number">A QUICK START</p><h3>Make your first story</h3><p>Open a project, write a story, connect characters and places, and find the planning tools.</p></div>
             <button type="button" class="landing-guide-link" data-tutorial-open="quick">Read the Creative Studio Quick Start <span aria-hidden="true">→</span></button>
           </article>
           <article class="landing-guide-card">
             <span class="landing-guide-icon" aria-hidden="true">✧</span>
-            <div><p class="landing-card-number">HELPFUL GUIDES</p><h3>Explore every corner</h3><p>Learn about stories, series, planning, worldbuilding, backups, and more.</p></div>
+            <div><p class="landing-card-number">HELPFUL GUIDES</p><h3>Explore every corner</h3><p>Follow practical steps for Project Overview, stories, characters, worldbuilding, series, and planning.</p></div>
             <button type="button" class="landing-guide-link" data-tutorial-open="detailed">Browse the Creative Studio Detailed Guide <span aria-hidden="true">→</span></button>
           </article>
         </div>
@@ -599,16 +630,16 @@
         <div class="panel editor-panel">
           <div class="panel-heading">
             <div><p class="eyebrow">CHARACTER EDITOR</p><h2>Tell us about them</h2></div>
-            <span class="autosave-label"><span class="status-dot"></span> <span id="autosave-status">Draft autosaves here</span></span>
+            <span class="autosave-label"><span class="status-dot"></span> <span id="autosave-status">Your draft saves automatically</span></span>
           </div>
 
           <form id="character-form">
             <input id="character-id" type="hidden">
             <details class="progressive-group" id="character-essentials" open>
-              <summary><span class="progressive-icon" aria-hidden="true">01</span><span><strong>Essentials</strong><small>Name, role, personality, and a short description</small></span></summary>
+              <summary><span class="progressive-icon" aria-hidden="true">01</span><span><strong>Basic Information</strong><small>Name, story role, identity, and affiliations</small></span></summary>
               <div class="progressive-group-content">
             <fieldset class="form-section" id="basic-details">
-              <legend><span class="section-number">1</span> The basics</legend>
+              <legend>The basics</legend>
               <p class="section-help">Only a name is required. Add a description now, or save just the name and come back later.</p>
               <div class="form-row two-columns">
                 <label class="field">Character name <span class="required">*</span>
@@ -627,25 +658,8 @@
               </div>
             </fieldset>
 
-            <fieldset class="form-section" id="personality-details">
-              <legend><span class="section-number">2</span> Personality</legend>
-              <p class="section-help">Describe who they are in everyday life. A sentence or two is plenty.</p>
-              <label class="field">Quick description
-                <textarea id="description" name="description" rows="3" maxlength="360" placeholder="What are they like? What might someone notice when they first meet?"></textarea>
-                <span class="field-hint"><span id="description-count">0</span> / 360</span>
-              </label>
-              <label class="field">A few traits <span class="field-hint inline-hint">Use commas between traits</span>
-                <input id="traits" name="traits" type="text" placeholder="e.g. curious, brave, a little stubborn" maxlength="160">
-              </label>
-            </fieldset>
-              </div>
-            </details>
-
-            <details class="progressive-group" id="character-depth">
-              <summary><span class="progressive-icon" aria-hidden="true">02</span><span><strong>Character depth</strong><small>Backstory, goals, fears, secrets, voice, and arc</small></span></summary>
-              <div class="progressive-group-content">
             <details class="optional-section" id="character-context-details">
-              <summary><span><strong>Identity &amp; context</strong><small>Pronouns, age, species, groups, and tags.</small></span><span class="optional-label">Optional</span></summary>
+              <summary><span><strong>Identity &amp; affiliations</strong><small>Pronouns, age, species, groups, and tags.</small></span><span class="optional-label">Optional</span></summary>
               <div class="profile-extra-fields">
                 <div class="form-row three-columns">
                   <label class="field">Pronouns
@@ -668,28 +682,27 @@
                 </div>
               </div>
             </details>
-            <fieldset class="form-section" id="background-details">
-              <legend><span class="section-number">3</span> Their background</legend>
-              <p class="section-help">This is their past: where they came from, what happened, and what matters to them.</p>
-              <label class="field">Backstory <span class="optional-label">Optional</span>
-                <textarea id="story" name="story" rows="5" maxlength="4000" placeholder="Where did they grow up? What shaped them? Is there a moment that changed everything?"></textarea>
-                <span class="field-hint"><span id="backstory-count">0</span> / 4000</span>
+
+              </div>
+            </details>
+
+            <details class="progressive-group" id="character-depth">
+              <summary><span class="progressive-icon" aria-hidden="true">02</span><span><strong>Personality &amp; Inner World</strong><small>Traits, motivations, fears, voice, and character growth</small></span></summary>
+              <div class="progressive-group-content">
+            <fieldset class="form-section" id="personality-details">
+              <legend>First impression</legend>
+              <p class="section-help">Describe who they are in everyday life. A sentence or two is plenty.</p>
+              <label class="field">Quick description
+                <textarea id="description" name="description" rows="3" maxlength="360" placeholder="What are they like? What might someone notice when they first meet?"></textarea>
+                <span class="field-hint"><span id="description-count">0</span> / 360</span>
+              </label>
+              <label class="field">A few traits <span class="field-hint inline-hint">Use commas between traits</span>
+                <input id="traits" name="traits" type="text" placeholder="e.g. curious, brave, a little stubborn" maxlength="160">
               </label>
             </fieldset>
 
-            <div class="prompt-box" id="prompt-box">
-              <button class="button button-quiet" id="prompt-spark" type="button">✦ Need a nudge?</button>
-              <div class="prompt-card hidden" id="prompt-card">
-                <p id="prompt-text"></p>
-                <div class="prompt-actions">
-                  <button class="button button-outline" id="prompt-use" type="button">Answer it</button>
-                  <button class="button button-quiet" id="prompt-next" type="button">Another one</button>
-                </div>
-              </div>
-            </div>
-
             <details class="optional-section" id="depth-details">
-              <summary><span><strong>Go deeper</strong><small>Goals, fears, secrets, and how they look and sound.</small></span><span class="optional-label">Optional</span></summary>
+              <summary><span><strong>Motivations &amp; voice</strong><small>Goals, fears, secrets, flaws, and dialogue style.</small></span><span class="optional-label">Optional</span></summary>
               <div class="profile-extra-fields">
                 <label class="field">Goal <span class="field-hint inline-hint">What do they want most?</span>
                   <textarea id="goal" name="goal" rows="2" maxlength="200" placeholder="e.g. Map the one place no one has charted"></textarea>
@@ -708,9 +721,6 @@
                 </label>
                 <label class="field">Dialogue samples <span class="field-hint inline-hint">A few lines in different moods; one line per sample.</span>
                   <textarea id="voice-samples" name="voiceSamples" rows="4" maxlength="1600" placeholder="“That’s not a plan. That’s a weather forecast.”&#10;“I’m fine. The smoke is unrelated.”"></textarea>
-                </label>
-                <label class="field">Appearance
-                  <textarea id="appearance" name="appearance" rows="3" maxlength="500" placeholder="Build, hair, clothing, scars, the way they carry themselves…"></textarea>
                 </label>
               </div>
             </details>
@@ -751,11 +761,42 @@
               </div>
             </details>
 
+            <details class="progressive-group" id="character-background">
+              <summary><span class="progressive-icon" aria-hidden="true">03</span><span><strong>Background &amp; Lore</strong><small>Where they came from and the events that shaped them</small></span></summary>
+              <div class="progressive-group-content">
+            <fieldset class="form-section" id="background-details">
+              <legend>About their past</legend>
+              <p class="section-help">This is their past: where they came from, what happened, and what matters to them.</p>
+              <label class="field">Backstory <span class="optional-label">Optional</span>
+                <textarea id="story" name="story" rows="5" maxlength="4000" placeholder="Where did they grow up? What shaped them? Is there a moment that changed everything?"></textarea>
+                <span class="field-hint"><span id="backstory-count">0</span> / 4000</span>
+              </label>
+            </fieldset>
+
+            <div class="prompt-box" id="prompt-box">
+              <button class="button button-quiet" id="prompt-spark" type="button">✦ Need a nudge?</button>
+              <div class="prompt-card hidden" id="prompt-card">
+                <p id="prompt-text"></p>
+                <div class="prompt-actions">
+                  <button class="button button-outline" id="prompt-use" type="button">Answer it</button>
+                  <button class="button button-quiet" id="prompt-next" type="button">Another one</button>
+                </div>
+              </div>
+            </div>
+
+              </div>
+            </details>
+
             <details class="progressive-group" id="character-advanced">
-              <summary><span class="progressive-icon" aria-hidden="true">03</span><span><strong>Advanced details</strong><small>Portraits, snapshots, custom sections, connections, timelines, and history</small></span></summary>
+              <summary><span class="progressive-icon" aria-hidden="true">04</span><span><strong>Appearance &amp; Additional Information</strong><small>Portraits, relationships, snapshots, custom sections, and history</small></span></summary>
               <div class="progressive-group-content">
             <details class="optional-section" id="appearance-details">
-              <summary><span><strong>Portrait &amp; appearance</strong><small>Set a profile color, add image links or upload images up to 5 MB, then crop and zoom.</small></span><span class="optional-label">Optional</span></summary>
+              <summary><span><strong>Appearance &amp; portraits</strong><small>Describe their look, choose profile colors, and add or crop images.</small></span><span class="optional-label">Optional</span></summary>
+              <div class="profile-extra-fields">
+                <label class="field">Appearance
+                  <textarea id="appearance" name="appearance" rows="3" maxlength="500" placeholder="Build, hair, clothing, scars, the way they carry themselves…"></textarea>
+                </label>
+              </div>
               <div class="form-row appearance-row">
                 <div class="field">
                   <label for="avatar">Profile picture</label>
@@ -812,7 +853,7 @@
             </details>
 
             <details class="optional-section profile-extras" id="profile-extras">
-              <summary><span><strong>More profile sections</strong><small>Optional extras; only details you add appear on the profile.</small></span><span class="optional-label">Optional</span></summary>
+              <summary><span><strong>Relationships &amp; additional information</strong><small>Connections, life events, links, setting, stats, and extra images.</small></span><span class="optional-label">Optional</span></summary>
               <div class="profile-extra-fields">
                 <div class="field">
                   <label for="gallery-url">More images <span class="field-hint inline-hint">Upload images or add image links. They show up below as thumbnails.</span></label>
@@ -917,6 +958,7 @@
           <div><p class="eyebrow">THE PEOPLE IN YOUR HEAD</p><h2>Cast <span id="cast-total">(0)</span></h2></div>
           <div class="cast-tools">
             <button class="button button-outline" id="compare-characters" type="button" disabled>Compare characters</button>
+            <select class="cast-select" id="cast-membership-filter" aria-label="Filter by cast group"></select>
             <select class="cast-select hidden" id="cast-group-filter" aria-label="Filter by character affiliation"></select>
             <select class="cast-select" id="cast-sort" aria-label="Sort characters">
               <option value="added">Newest added</option>
@@ -930,13 +972,14 @@
         <div class="empty-state" id="empty-state">
           <div class="empty-icon">✳</div><h3>Your story is a blank page.</h3><p>Create a character to see their card and profile details here.</p>
           <button class="button button-outline" id="empty-create" type="button">＋ Create your first character</button>
+          <button class="button button-quiet hidden" id="cast-clear-filters" type="button">Show all characters</button>
         </div>
       </section>
       <section class="cast-groups-section" id="cast-groups" aria-labelledby="cast-groups-title">
         <div class="section-heading">
           <div><p class="eyebrow">ORGANIZE YOUR PROJECT’S CAST</p><h2 id="cast-groups-title" tabindex="-1">Cast Groups</h2></div>
         </div>
-        <p class="lore-intro">Give each character one primary cast group; profile affiliations and tags remain separate. Drag a character between groups, or press and hold on touch screens. Near the screen edge, the page scrolls as you drag.</p>
+        <p class="lore-intro">Each character can belong to one primary cast group; profile affiliations and tags stay separate. Assign or ungroup characters with the Cast group menu in Cast, or drag them between groups. Removing a character from a group never deletes their character profile.</p>
         <form class="cast-group-create-form" id="cast-group-create-form">
           <label for="cast-group-name">New group name
             <input id="cast-group-name" type="text" maxlength="60" placeholder="e.g. Antagonists or a custom group">
@@ -990,12 +1033,15 @@
             <button class="button button-quiet" id="story-export-stories" type="button">Export stories</button>
           </div>
         </div>
-        <div class="story-library" id="story-library" aria-live="polite"></div>
-        <p class="story-no-results hidden" id="story-no-results">No stories match those filters. Try clearing the search or choosing “All types”.</p>
+        <div class="story-library" id="story-library" role="list" aria-labelledby="lore-title" aria-live="polite"></div>
+        <div class="story-no-results hidden" id="story-no-results" role="status" aria-live="polite">
+          <p>No stories match those filters. Adjust your search or clear the filters to see your full list.</p>
+          <button class="button button-outline" id="story-clear-filters" type="button">Clear search &amp; filters</button>
+        </div>
         <div class="story-empty" id="story-empty">
           <div class="empty-icon">✧</div>
-          <h3>Your stories can start anywhere.</h3>
-          <p>Write a first idea or build a whole world—use as much or as little detail as you like.</p>
+          <h3>No stories yet</h3>
+          <p>Create a story, scene, or note to get started. Unfinished drafts are saved automatically.</p>
           <button class="button button-outline" id="story-empty-create" type="button">＋ Write your first story</button>
         </div>
       </section>
@@ -1016,7 +1062,7 @@
         <div class="series-library" id="series-library" aria-live="polite"></div>
         <div class="project-dashboard-empty" id="series-empty">
           <h3>No series yet.</h3>
-          <p>Create a series, then add books to it from their story details.</p>
+          <p>Create a series, then add an ungrouped story here or assign the series in its story details.</p>
           <button class="button button-outline" id="series-empty-create" type="button">＋ Create your first series</button>
         </div>
         <form class="series-editor hidden" id="series-editor">
@@ -1211,8 +1257,17 @@
             <section class="dialogue-editor-group dialogue-writing-group" aria-labelledby="dialogue-writing-heading">
               <h3 class="dialogue-group-heading" id="dialogue-writing-heading">Write your conversation</h3>
               <label class="dialogue-field" for="dialogue-text">Dialogue
-                <textarea id="dialogue-text" maxlength="15000" rows="12" placeholder="Write the conversation here. Add speaker names and stage directions as you like." required></textarea>
+                <textarea id="dialogue-text" maxlength="15000" rows="12" placeholder="Ari: We need to talk.&#10;Mira: About what?" required></textarea>
               </label>
+              <div class="dialogue-speaker-tools">
+                <label for="dialogue-speaker-select">Insert a participating character
+                  <select id="dialogue-speaker-select" disabled>
+                    <option value="">Choose a character</option>
+                  </select>
+                </label>
+                <button class="button button-quiet" id="dialogue-insert-speaker" type="button" disabled>Insert speaker</button>
+                <p id="dialogue-speaker-help">Select participating characters above to insert a name as “Name:”. Keep each speaker turn on its own line.</p>
+              </div>
             </section>
             <div class="dialogue-workshop-actions">
               <div class="dialogue-save-draft">
@@ -1231,8 +1286,13 @@
           </form>
           <aside class="dialogue-drafts-panel" aria-labelledby="dialogue-drafts-title">
             <div class="dialogue-drafts-heading"><h3 id="dialogue-drafts-title">Saved conversations</h3><span id="dialogue-draft-count">0</span></div>
-            <div class="dialogue-draft-list" id="dialogue-draft-list" aria-live="polite"></div>
-            <p class="dialogue-drafts-empty" id="dialogue-drafts-empty">No saved conversations yet. Start writing above—your drafts save as you work.</p>
+            <label class="dialogue-draft-search" for="dialogue-draft-search">
+              <span>Find a conversation</span>
+              <input id="dialogue-draft-search" type="search" placeholder="Search title, character, or text">
+            </label>
+            <div class="dialogue-draft-list" id="dialogue-draft-list" role="list" aria-label="Saved conversation drafts" aria-live="polite"></div>
+            <p class="dialogue-drafts-no-results hidden" id="dialogue-drafts-no-results" role="status" aria-live="polite">No conversations match that search.</p>
+            <p class="dialogue-drafts-empty" id="dialogue-drafts-empty">No saved conversations yet. Start writing above—drafts save as you work.</p>
           </aside>
         </div>
       </section>
@@ -1243,7 +1303,7 @@
             <button class="button button-primary" id="new-place" type="button"><span>＋</span> New place</button>
           </div>
         </div>
-        <p class="lore-intro">Describe the cities, buildings, and wild corners your characters live in.</p>
+        <p class="lore-intro">Describe the cities, buildings, and wild corners your characters live in. Places can connect to stories and characters; World Entries are managed separately.</p>
         <div class="story-filter-bar hidden" id="place-filter-bar">
           <label class="search-box"><span aria-hidden="true">⌕</span><input id="place-search" type="search" placeholder="Find a place, tag, or character…" aria-label="Find a place"></label>
           <select id="place-filter-kind" aria-label="Filter by type"><option value="">All types</option><option value="region">Region or realm</option><option value="city">City or town</option><option value="building">Building</option><option value="landmark">Landmark</option><option value="wild">Wilderness</option><option value="other">Other</option></select>
@@ -1252,8 +1312,10 @@
             <option value="oldest">Oldest first</option>
             <option value="name">Name A–Z</option>
           </select>
+          <p class="place-result-count" id="place-result-count" role="status" aria-live="polite"></p>
+          <button class="button button-quiet place-filter-reset hidden" id="place-filter-reset" type="button">Clear filters</button>
         </div>
-        <div class="story-library" id="place-library" aria-live="polite"></div>
+        <div class="story-library" id="place-library" role="list" aria-label="Places" aria-live="polite"></div>
         <p class="story-no-results hidden" id="place-no-results">No places match those filters. Try clearing the search or choosing “All types”.</p>
         <div class="story-empty" id="place-empty">
           <div class="empty-icon">◈</div>
@@ -1269,19 +1331,21 @@
             <button class="button button-primary" id="new-world-entry" type="button"><span>＋</span> New entry</button>
           </div>
         </div>
-        <p class="lore-intro">Keep factions, artifacts, magic or technology, species, languages, religions, and glossary terms together in one searchable library.</p>
+        <p class="lore-intro">Give factions, artifacts, systems, species, languages, beliefs, and glossary terms a clear category. Search by name, category, or tag to find the details you need.</p>
         <div class="story-filter-bar hidden" id="world-entry-filter-bar">
           <label class="search-box"><span aria-hidden="true">⌕</span><input id="world-entry-search" type="search" placeholder="Find an entry, category, or tag…" aria-label="Find a world entry"></label>
           <select id="world-entry-filter-category" aria-label="Filter world entries by category">
             <option value="">All categories</option><option value="faction">Factions &amp; organizations</option><option value="artifact">Items &amp; artifacts</option><option value="system">Magic &amp; technology</option><option value="species">Species</option><option value="language">Languages</option><option value="religion">Religions</option><option value="glossary">Glossary</option><option value="other">Other</option>
           </select>
           <select id="world-entry-sort" aria-label="Sort world entries"><option value="newest">Recently edited</option><option value="name">Name A–Z</option><option value="category">Category</option></select>
+          <p class="world-entry-result-count" id="world-entry-result-count" role="status" aria-live="polite"></p>
+          <button class="button button-quiet world-entry-filter-reset hidden" id="world-entry-filter-reset" type="button">Clear filters</button>
         </div>
-        <div class="story-library" id="world-entry-library" aria-live="polite"></div>
+        <div class="story-library" id="world-entry-library" role="list" aria-label="World entries" aria-live="polite"></div>
         <p class="story-no-results hidden" id="world-entry-no-results">No entries match those filters. Try clearing the search or choosing “All categories”.</p>
         <div class="story-empty" id="world-entry-empty">
-          <div class="empty-icon">✧</div><h3>Your wider world has room here.</h3>
-          <p>Start a faction, name an artifact, define a language or belief system, or save a glossary term.</p>
+          <div class="empty-icon">✧</div><h3>Give your wider world a place to grow.</h3>
+          <p>Start with one faction, artifact, system, species, language, belief, or glossary term. Choose the closest category and add detail whenever you need it.</p>
           <button class="button button-outline" id="world-entry-empty-create" type="button">＋ Create a world entry</button>
         </div>
       </section>
@@ -1980,100 +2044,6 @@
                 <p id="story-previous-summary-text"></p>
               </section>
             </section>
-            <section class="story-scene-manager" id="story-scene-manager" aria-labelledby="story-scene-heading">
-              <div class="story-chapter-sidebar-heading"><strong id="story-scene-heading">FictionCinema scenes</strong><span id="story-scene-count">No chapter</span></div>
-              <p class="story-chapter-sidebar-hint">Organize presentation separately; the original chapter text stays unchanged.</p>
-              <label class="story-scene-chapter-label" for="story-scene-chapter">Assign selected scene to chapter</label>
-              <select id="story-scene-chapter" aria-label="Assign selected scene to chapter"></select>
-              <ol class="story-scene-list" id="story-scene-list"></ol>
-              <p class="story-scene-empty" id="story-scene-empty">No scenes in this chapter yet.</p>
-              <button class="button button-outline story-scene-add" id="story-scene-add" type="button">＋ Add Scene</button>
-              <section class="story-scene-details hidden" id="story-scene-details" aria-label="Selected scene details">
-                <label for="story-scene-title">Scene title
-                  <input id="story-scene-title" type="text" maxlength="100" placeholder="Give this scene a title">
-                </label>
-                <label for="story-scene-location">Location
-                  <select id="story-scene-location"><option value="">No location</option></select>
-                </label>
-                <p class="story-scene-location-info" id="story-scene-location-info"></p>
-                <label for="story-scene-background">Background image
-                  <select id="story-scene-background"><option value="">Use selected location image</option></select>
-                </label>
-                <label for="story-scene-description">Short description
-                  <textarea id="story-scene-description" maxlength="500" rows="2" placeholder="Optional presentation note"></textarea>
-                </label>
-                <div class="story-scene-actions">
-                  <button class="button button-outline story-scene-preview" id="story-scene-preview" type="button">Preview Scene</button>
-                  <button class="story-scene-delete" id="story-scene-delete" type="button">Delete Scene</button>
-                </div>
-                <section class="story-scene-blocks" aria-labelledby="story-scene-blocks-heading">
-                  <div class="story-scene-blocks-heading">
-                    <strong id="story-scene-blocks-heading">Scene content</strong>
-                    <span id="story-scene-block-count">0 blocks</span>
-                  </div>
-                  <p class="story-scene-blocks-hint">Add entries in reading order. Character expression labels name existing profile images; they do not create artwork.</p>
-                  <div class="story-scene-block-add-actions" aria-label="Add scene content">
-                    <button type="button" data-story-block-add="narration">＋ Narration</button>
-                    <button type="button" data-story-block-add="dialogue">＋ Dialogue</button>
-                    <button type="button" data-story-block-add="thought">＋ Inner Thought</button>
-                    <button type="button" data-story-block-add="visual">＋ Visual Change</button>
-                    <button type="button" data-story-block-add="character">＋ Character Presentation</button>
-                  </div>
-                  <ol class="story-scene-block-list" id="story-scene-block-list"></ol>
-                  <section class="story-scene-block-editor hidden" id="story-scene-block-editor" aria-label="Selected content block">
-                    <label for="story-scene-block-type">Block type
-                      <select id="story-scene-block-type">
-                        <option value="narration">Narration</option>
-                        <option value="dialogue">Dialogue</option>
-                        <option value="thought">Inner thought</option>
-                        <option value="visual">Visual change</option>
-                        <option value="character">Character presentation</option>
-                      </select>
-                    </label>
-                    <label class="hidden" id="story-scene-block-character-field" for="story-scene-block-character">Character
-                      <select id="story-scene-block-character"><option value="">Select a character</option></select>
-                    </label>
-                    <label class="hidden" id="story-scene-block-character-action-field" for="story-scene-block-character-action">Presentation action
-                      <select id="story-scene-block-character-action">
-                        <option value="show">Show character</option>
-                        <option value="hide">Hide character</option>
-                        <option value="expression">Change expression</option>
-                        <option value="position">Change position</option>
-                      </select>
-                    </label>
-                    <label class="hidden" id="story-scene-block-appearance-field" for="story-scene-block-appearance">Portrait / expression image
-                      <select id="story-scene-block-appearance"><option value="">Keep current appearance</option></select>
-                    </label>
-                    <label class="hidden" id="story-scene-block-expression-field" for="story-scene-block-expression">Expression label
-                      <input id="story-scene-block-expression" type="text" maxlength="40" placeholder="e.g. Happy">
-                    </label>
-                    <label class="hidden" id="story-scene-block-position-field" for="story-scene-block-position">Character position
-                      <select id="story-scene-block-position">
-                        <option value="">Keep current position</option>
-                        <option value="left">Left</option>
-                        <option value="center">Center</option>
-                        <option value="right">Right</option>
-                      </select>
-                    </label>
-                    <label class="hidden" id="story-scene-block-text-field" for="story-scene-block-text">
-                      <span id="story-scene-block-text-label">Text</span>
-                      <textarea id="story-scene-block-text" maxlength="20000" rows="4" placeholder="Write this entry"></textarea>
-                    </label>
-                    <label class="hidden" id="story-scene-block-location-field" for="story-scene-block-location">Location change
-                      <select id="story-scene-block-location"><option value="">Keep current location</option></select>
-                    </label>
-                    <label class="hidden" id="story-scene-block-background-field" for="story-scene-block-background">Background change
-                      <select id="story-scene-block-background"><option value="">Keep current background</option></select>
-                    </label>
-                    <p class="story-scene-block-reference-note">Missing characters, locations, and images are safely preserved or skipped in the reader.</p>
-                    <div class="story-scene-block-actions">
-                      <button class="story-scene-block-delete" id="story-scene-block-delete" type="button">Delete Block</button>
-                    </div>
-                  </section>
-                </section>
-              </section>
-              <p class="story-scene-save-status" id="story-scene-save-status" role="status" aria-live="polite"></p>
-            </section>
           </aside>
           <div class="story-compose-main">
             <details class="story-toolbar-tools" id="story-toolbar-tools">
@@ -2185,6 +2155,136 @@
             </details>
           </div>
         </div>
+        <section class="story-scene-manager" id="story-scene-manager" aria-labelledby="story-scene-heading">
+          <div class="story-scene-manager-heading">
+            <div>
+              <p class="story-scene-kicker">FICTIONCINEMA</p>
+              <h2 id="story-scene-heading">Scene Studio</h2>
+            </div>
+            <span id="story-scene-count">No chapter</span>
+          </div>
+          <p class="story-scene-manager-hint">Organize reader-facing scenes separately; your chapter text and saved project data remain unchanged.</p>
+          <div class="story-scene-manager-controls">
+            <label class="story-scene-chapter-label" for="story-scene-chapter">Assign selected scene to chapter
+              <select id="story-scene-chapter" aria-label="Assign selected scene to chapter"></select>
+            </label>
+            <button class="button button-outline story-scene-add" id="story-scene-add" type="button">＋ Add Scene</button>
+          </div>
+          <ol class="story-scene-list" id="story-scene-list"></ol>
+          <p class="story-scene-empty" id="story-scene-empty">No scenes in this chapter yet.</p>
+          <section class="story-scene-details hidden" id="story-scene-details" aria-label="Selected scene details">
+            <section class="story-scene-setup" aria-labelledby="story-scene-setup-heading">
+              <h3 id="story-scene-setup-heading">Scene setup</h3>
+              <label for="story-scene-title">Scene title
+                <input id="story-scene-title" type="text" maxlength="100" placeholder="Give this scene a title">
+              </label>
+              <label for="story-scene-location">Location
+                <select id="story-scene-location"><option value="">No location</option></select>
+              </label>
+              <p class="story-scene-location-info" id="story-scene-location-info"></p>
+              <label for="story-scene-background">Background image
+                <select id="story-scene-background"><option value="">Use selected location image</option></select>
+              </label>
+              <label for="story-scene-description">Short description
+                <textarea id="story-scene-description" maxlength="500" rows="2" placeholder="Optional presentation note"></textarea>
+              </label>
+              <div class="story-scene-actions">
+                <button class="button button-outline story-scene-preview" id="story-scene-preview" type="button">Open Reader Preview</button>
+                <button class="story-scene-delete" id="story-scene-delete" type="button">Delete Scene</button>
+              </div>
+            </section>
+            <section class="story-scene-blocks" aria-labelledby="story-scene-blocks-heading">
+              <div class="story-scene-blocks-heading">
+                <strong id="story-scene-blocks-heading">Scene Timeline</strong>
+                <span id="story-scene-block-count">0 blocks</span>
+              </div>
+              <p class="story-scene-blocks-hint">Add entries in reading order. Character expression labels use existing profile images.</p>
+              <div class="story-scene-studio">
+                <section class="story-scene-timeline" aria-labelledby="story-scene-timeline-heading">
+                  <h3 id="story-scene-timeline-heading">Timeline</h3>
+                  <div class="story-scene-block-add-actions" aria-label="Add scene content">
+                    <button type="button" data-story-block-add="narration">＋ Narration</button>
+                    <button type="button" data-story-block-add="dialogue">＋ Dialogue</button>
+                    <button type="button" data-story-block-add="thought">＋ Inner Thought</button>
+                    <button type="button" data-story-block-add="visual">＋ Visual Change</button>
+                    <button type="button" data-story-block-add="character">＋ Character Presentation</button>
+                  </div>
+                  <ol class="story-scene-block-list" id="story-scene-block-list"></ol>
+                  <p class="story-scene-timeline-empty" id="story-scene-timeline-empty">Add a block to start the scene.</p>
+                </section>
+                <section class="story-scene-properties" aria-labelledby="story-scene-properties-heading">
+                  <h3 id="story-scene-properties-heading">Block Properties</h3>
+                  <p class="story-scene-properties-empty" id="story-scene-properties-empty">Select a timeline block to edit its properties.</p>
+                  <section class="story-scene-block-editor hidden" id="story-scene-block-editor" aria-label="Selected content block">
+                    <label for="story-scene-block-type">Block type
+                      <select id="story-scene-block-type">
+                        <option value="narration">Narration</option>
+                        <option value="dialogue">Dialogue</option>
+                        <option value="thought">Inner thought</option>
+                        <option value="visual">Visual change</option>
+                        <option value="character">Character presentation</option>
+                      </select>
+                    </label>
+                    <fieldset class="story-scene-block-group hidden" id="story-scene-block-text-group">
+                      <legend>Text</legend>
+                      <label class="hidden" id="story-scene-block-text-field" for="story-scene-block-text">
+                        <span id="story-scene-block-text-label">Text</span>
+                        <textarea id="story-scene-block-text" maxlength="20000" rows="4" placeholder="Write this entry"></textarea>
+                      </label>
+                    </fieldset>
+                    <fieldset class="story-scene-block-group hidden" id="story-scene-block-character-group">
+                      <legend>Character presentation</legend>
+                      <label class="hidden" id="story-scene-block-character-field" for="story-scene-block-character">Character
+                        <select id="story-scene-block-character"><option value="">Select a character</option></select>
+                      </label>
+                      <label class="hidden" id="story-scene-block-character-action-field" for="story-scene-block-character-action">Presentation action
+                        <select id="story-scene-block-character-action">
+                          <option value="show">Show character</option>
+                          <option value="hide">Hide character</option>
+                          <option value="expression">Change expression</option>
+                          <option value="position">Change position</option>
+                        </select>
+                      </label>
+                      <label class="hidden" id="story-scene-block-appearance-field" for="story-scene-block-appearance">Portrait / expression image
+                        <select id="story-scene-block-appearance"><option value="">Keep current appearance</option></select>
+                      </label>
+                      <label class="hidden" id="story-scene-block-expression-field" for="story-scene-block-expression">Expression label
+                        <input id="story-scene-block-expression" type="text" maxlength="40" placeholder="e.g. Happy">
+                      </label>
+                      <label class="hidden" id="story-scene-block-position-field" for="story-scene-block-position">Character position
+                        <select id="story-scene-block-position">
+                          <option value="">Keep current position</option>
+                          <option value="left">Left</option>
+                          <option value="center">Center</option>
+                          <option value="right">Right</option>
+                        </select>
+                      </label>
+                    </fieldset>
+                    <fieldset class="story-scene-block-group hidden" id="story-scene-block-visual-group">
+                      <legend>Visual changes</legend>
+                      <label class="hidden" id="story-scene-block-location-field" for="story-scene-block-location">Location change
+                        <select id="story-scene-block-location"><option value="">Keep current location</option></select>
+                      </label>
+                      <label class="hidden" id="story-scene-block-background-field" for="story-scene-block-background">Background change
+                        <select id="story-scene-block-background"><option value="">Keep current background</option></select>
+                      </label>
+                    </fieldset>
+                    <p class="story-scene-block-reference-note">Missing characters, locations, and images are safely preserved or skipped in the reader.</p>
+                    <div class="story-scene-block-actions">
+                      <button class="story-scene-block-delete" id="story-scene-block-delete" type="button">Delete Block</button>
+                    </div>
+                  </section>
+                </section>
+                <section class="story-scene-live-panel" aria-labelledby="story-scene-live-heading">
+                  <h3 id="story-scene-live-heading">Live Scene Preview</h3>
+                  <p class="story-scene-live-hint">Shows the authored scene in reading order as it will appear in FictionCinema.</p>
+                  <div class="story-scene-live-preview" id="story-scene-live-preview" role="region" aria-label="Live FictionCinema scene preview"></div>
+                </section>
+              </div>
+            </section>
+          </section>
+          <p class="story-scene-save-status" id="story-scene-save-status" role="status" aria-live="polite"></p>
+        </section>
         <p class="story-continuity-summary hidden" id="story-continuity-summary" role="status"></p>
         <input class="visually-hidden" id="story-chapter-places" name="chapterPlaces" type="hidden">
         <input class="visually-hidden" id="story-chapter-meta-data" name="chapterMeta" type="hidden">
@@ -2262,7 +2362,7 @@
             <section class="tutorial-destination tutorial-destination-studio" aria-labelledby="tutorial-studio-title">
               <span class="tutorial-destination-icon" aria-hidden="true">✎</span>
               <h2 id="tutorial-studio-title">Creative Studio</h2>
-              <p>Learn how to write, organize, and develop your fictional worlds.</p>
+              <p>Start at Project Overview, then follow practical steps for stories, characters, worldbuilding, series, and planning.</p>
               <div class="tutorial-guide-links" aria-label="Creative Studio tutorials">
                 <button class="tutorial-guide-link" type="button" data-tutorial-guide="quick" aria-controls="studio-quick-panel">Quick Start <span aria-hidden="true">↗</span></button>
                 <button class="tutorial-guide-link" type="button" data-tutorial-guide="detailed" aria-controls="studio-detailed-panel">Detailed Guide <span aria-hidden="true">↗</span></button>
@@ -2271,7 +2371,7 @@
             <section class="tutorial-destination tutorial-destination-cinema" aria-labelledby="tutorial-cinema-title">
               <span class="tutorial-destination-icon" aria-hidden="true">▣</span>
               <h2 id="tutorial-cinema-title">FictionCinema</h2>
-              <p>Learn how to browse, read, and experience published stories.</p>
+              <p>Learn how to add speaker portraits, stage dialogue, choose chapter and scene backgrounds, and use FictionCinema's reader.</p>
               <div class="tutorial-guide-links" aria-label="FictionCinema tutorials">
                 <button class="tutorial-guide-link" type="button" data-tutorial-guide="cinemaQuick" aria-controls="cinema-quick-panel">FictionCinema Quick Start <span aria-hidden="true">↗</span></button>
                 <button class="tutorial-guide-link" type="button" data-tutorial-guide="cinemaDetailed" aria-controls="cinema-detailed-panel">FictionCinema Detailed Guide <span aria-hidden="true">↗</span></button>
@@ -2305,7 +2405,11 @@
   <dialog class="character-dialog about-dialog place-dialog" id="place-dialog" aria-labelledby="place-title">
     <div class="profile-window">
       <div class="profile-window-toolbar">
-        <span class="about-toolbar-label">WORLDBUILDING / PLACES</span>
+        <nav class="place-editor-breadcrumb" aria-label="Breadcrumb">
+          <button class="place-breadcrumb-back" id="place-breadcrumb-back" type="button">Worldbuilding / Places</button>
+          <span aria-hidden="true">/</span>
+          <span id="place-breadcrumb-current">New place</span>
+        </nav>
         <button class="profile-close" id="place-close" type="button" aria-label="Close place editor and return to Places" title="Return to Worldbuilding / Places">×</button>
       </div>
       <div class="profile-scroll">
@@ -2338,7 +2442,7 @@
           <details class="progressive-fields" id="place-advanced-details">
             <summary><span><strong>Advanced details</strong><small>Map context, tags, connections, and images</small></span></summary>
             <div class="place-row">
-              <label class="field">Part of <input id="place-part-of" name="partOf" type="text" maxlength="80" placeholder="e.g. The Northern Reach"></label>
+              <label class="field">Part of <input id="place-part-of" name="partOf" type="text" maxlength="80" placeholder="e.g. The Northern Reach"><span class="field-hint">A map-context note; it does not create a linked parent place.</span></label>
               <label class="field">Tags <input id="place-tags" name="tags" type="text" maxlength="200" placeholder="e.g. port, haunted, trade"></label>
             </div>
             <div class="field">
@@ -2367,7 +2471,11 @@
   <dialog class="character-dialog about-dialog world-entry-dialog" id="world-entry-dialog" aria-labelledby="world-entry-title">
     <div class="profile-window">
       <div class="profile-window-toolbar">
-        <span class="about-toolbar-label">WORLDBUILDING / WORLD ENTRIES</span>
+        <nav class="place-editor-breadcrumb" aria-label="Breadcrumb">
+          <button class="place-breadcrumb-back" id="world-entry-breadcrumb-back" type="button">Worldbuilding / World Entries</button>
+          <span aria-hidden="true">/</span>
+          <span id="world-entry-breadcrumb-current">New entry</span>
+        </nav>
         <button class="profile-close" id="world-entry-close" type="button" aria-label="Close world entry editor and return to World Entries" title="Return to Worldbuilding / World Entries">×</button>
       </div>
       <div class="profile-scroll">
@@ -2379,7 +2487,7 @@
         <form class="place-form world-entry-form" id="world-entry-form" autocomplete="off">
           <div class="place-row">
             <label class="field">Name<input id="world-entry-name" name="name" type="text" maxlength="100" required placeholder="e.g. The Ashen Covenant"></label>
-            <label class="field">Category<select id="world-entry-category" name="category"><option value="faction">Faction or organization</option><option value="artifact">Item or artifact</option><option value="system">Magic or technology system</option><option value="species">Species</option><option value="language">Language</option><option value="religion">Religion or belief system</option><option value="glossary">Glossary term</option><option value="other">Other</option></select></label>
+            <label class="field">Category<select id="world-entry-category" name="category"><option value="faction">Faction or organization</option><option value="artifact">Item or artifact</option><option value="system">Magic or technology system</option><option value="species">Species</option><option value="language">Language</option><option value="religion">Religion or belief system</option><option value="glossary">Glossary term</option><option value="other">Other</option></select><span class="field-hint">Choose the closest existing category; you can change it later.</span></label>
           </div>
           <label class="field">One-line summary<input id="world-entry-summary" name="summary" type="text" maxlength="240" placeholder="The one thing to remember"></label>
           <label class="field">Description<textarea id="world-entry-description" name="description" rows="5" maxlength="8000" placeholder="What is it, who is involved, and why does it matter?"></textarea></label>
@@ -2430,6 +2538,7 @@
           <h1 id="entity-preview-title"></h1>
           <p class="entity-preview-summary hidden" id="entity-preview-summary"></p>
           <div class="entity-preview-facts" id="entity-preview-meta"></div>
+          <div class="entity-preview-related hidden" id="entity-preview-related"></div>
           <div class="entity-preview-body" id="entity-preview-body"></div>
           <div class="entity-preview-tags hidden" id="entity-preview-tags"></div>
           <div class="entity-preview-actions">
@@ -2481,24 +2590,68 @@
   <dialog class="image-crop-dialog" id="image-crop-dialog" aria-labelledby="image-crop-title">
     <form class="image-crop-content" method="dialog">
       <header class="image-crop-heading">
-        <div><p class="eyebrow">IMAGE ADJUSTMENT</p><h2 id="image-crop-title">Crop your image</h2></div>
+        <div><p class="eyebrow">IMAGE ADJUSTMENT</p><h2 id="image-crop-title">Character Portrait</h2></div>
         <button class="profile-close image-crop-close" id="cancel-image-crop" type="button" aria-label="Cancel image adjustment">×</button>
       </header>
-      <p class="image-crop-help">Drag the image or use the position sliders to frame it, then adjust the zoom. Your original image stays unchanged.</p>
-      <div class="image-crop-frame" id="image-crop-frame">
-        <img id="image-crop-preview" alt="Image crop preview">
+      <div class="image-crop-body">
+        <section class="image-crop-stage" aria-label="Image composition workspace">
+          <div class="image-crop-target">
+            <div><span class="image-crop-target-kicker">Editing</span><strong id="image-crop-target-label">Character Portrait</strong></div>
+            <span class="image-crop-ratio" id="image-crop-ratio">1:1 · Square</span>
+          </div>
+          <div class="image-crop-frame is-avatar" id="image-crop-frame" role="group" tabindex="0" aria-label="Character Portrait crop area" aria-describedby="image-crop-help">
+            <img id="image-crop-preview" alt="" draggable="false">
+            <div class="image-crop-guide-layer" aria-hidden="true">
+              <span class="image-crop-third-grid"></span>
+              <span class="image-crop-center-target"></span>
+              <span class="image-crop-center-crosshair"></span>
+            </div>
+          </div>
+          <p class="image-crop-help" id="image-crop-help">Drag to frame the portrait, or zoom in and use the arrow keys. This 1:1 square is shown as the character portrait.</p>
+        </section>
+        <aside class="image-crop-controls" aria-label="Image framing controls">
+          <section class="image-crop-control-group" aria-labelledby="image-crop-guides-title">
+            <div class="image-crop-group-heading"><h3 id="image-crop-guides-title">Composition guides</h3><span>Optional</span></div>
+            <div class="image-crop-guide-options">
+              <label><input id="image-crop-guide-thirds" type="checkbox"> Rule of thirds</label>
+              <label><input id="image-crop-guide-center" type="checkbox"> Center alignment</label>
+              <label><input id="image-crop-guide-crosshair" type="checkbox"> Center crosshair</label>
+            </div>
+          </section>
+          <section class="image-crop-control-group" aria-labelledby="image-crop-position-title">
+            <div class="image-crop-group-heading"><h3 id="image-crop-position-title">Position</h3><span>Drag or use arrow keys</span></div>
+            <div class="image-position-controls">
+              <label class="image-crop-range" for="image-crop-x">
+                <span>Horizontal <output id="image-crop-x-value" for="image-crop-x">0%</output></span>
+                <input id="image-crop-x" type="range" min="0" max="0" step="0.1" value="0">
+              </label>
+              <label class="image-crop-range" for="image-crop-y">
+                <span>Vertical <output id="image-crop-y-value" for="image-crop-y">0%</output></span>
+                <input id="image-crop-y" type="range" min="0" max="0" step="0.1" value="0">
+              </label>
+            </div>
+          </section>
+          <label class="image-zoom-control" for="image-crop-zoom">
+            <span>Zoom</span><input id="image-crop-zoom" type="range" min="1" max="3" step="0.01" value="1">
+            <output id="image-crop-zoom-value" for="image-crop-zoom">1.0× · 100%</output>
+          </label>
+          <button class="image-crop-reset" id="reset-image-crop" type="button">Reset framing</button>
+          <figure class="image-crop-profile-preview">
+            <figcaption>Profile preview</figcaption>
+            <div class="image-crop-profile-context is-avatar" id="image-crop-profile-context">
+              <img id="image-crop-profile-image" alt="">
+              <div class="image-crop-profile-shade" aria-hidden="true"></div>
+              <div class="image-crop-profile-identity">
+                <strong id="image-crop-profile-name">Character name</strong>
+                <span id="image-crop-profile-role">Character portrait</span>
+              </div>
+            </div>
+          </figure>
+        </aside>
       </div>
-      <div class="image-position-controls">
-        <label for="image-crop-x">Left / right<input id="image-crop-x" type="range" min="0" max="0" step="0.1" value="0"></label>
-        <label for="image-crop-y">Up / down<input id="image-crop-y" type="range" min="0" max="0" step="0.1" value="0"></label>
-      </div>
-      <label class="image-zoom-control" for="image-crop-zoom">
-        <span>Zoom</span><input id="image-crop-zoom" type="range" min="1" max="3" step="0.01" value="1">
-        <output id="image-crop-zoom-value" for="image-crop-zoom">1.0×</output>
-      </label>
       <div class="image-crop-actions">
         <button class="button button-quiet" id="cancel-image-crop-action" type="button">Cancel</button>
-        <button class="button button-primary" id="confirm-image-crop" type="button">Use this image</button>
+        <button class="button button-primary" id="confirm-image-crop" type="button">Apply framing</button>
       </div>
     </form>
   </dialog>

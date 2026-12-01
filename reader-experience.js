@@ -12,16 +12,27 @@
   const settingsDialog = document.querySelector('#cinema-reader-settings-dialog');
   const settingsButton = document.querySelector('#cinema-reader-settings-open');
   const settingsStatus = document.querySelector('#cinema-reader-settings-status');
+  const fontFamilySelect = document.querySelector('#cinema-reader-font-family');
+  const lineSpacingSelect = document.querySelector('#cinema-reader-line-spacing');
   const textSizeSelect = document.querySelector('#cinema-reader-text-size');
   const panelAppearanceSelect = document.querySelector('#cinema-reader-panel-appearance');
   const autoAdvanceToggle = document.querySelector('#cinema-reader-auto-toggle');
   const autoAdvanceDelay = document.querySelector('#cinema-reader-auto-delay');
   const autoAdvanceStatus = document.querySelector('#cinema-reader-auto-status');
   const autoAdvanceIndicator = document.querySelector('#cinema-reader-auto-indicator');
+  const storyBodyFontSelect = document.querySelector('#story-body-font');
+  fontFamilySelect.replaceChildren(
+    new Option('FictionCinema default', 'default'),
+    ...Array.from(storyBodyFontSelect.options, (option) => new Option(option.textContent, option.value)),
+  );
+  const allowedFontFamilies = new Set(Array.from(fontFamilySelect.options, (option) => option.value));
+  const allowedLineSpacings = new Set(Array.from(lineSpacingSelect.options, (option) => option.value));
   const allowedTextSizes = new Set(['small', 'normal', 'large']);
   const allowedPanelAppearances = new Set(['default', 'translucent', 'opaque']);
 
   let preferences = {
+    fontFamily: 'default',
+    lineSpacing: 'default',
     textSize: 'normal',
     panelAppearance: 'default',
     autoAdvanceDelayMs: 5000,
@@ -39,18 +50,44 @@
   function normalizePreferences(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return { ...preferences };
     return {
+      fontFamily: allowedFontFamilies.has(value.fontFamily) ? value.fontFamily : 'default',
+      lineSpacing: allowedLineSpacings.has(value.lineSpacing) ? value.lineSpacing : 'default',
       textSize: allowedTextSizes.has(value.textSize) ? value.textSize : 'normal',
       panelAppearance: allowedPanelAppearances.has(value.panelAppearance) ? value.panelAppearance : 'default',
       autoAdvanceDelayMs: VALID_DELAYS.includes(value.autoAdvanceDelayMs) ? value.autoAdvanceDelayMs : 5000,
     };
   }
 
+  function applyFontPreference() {
+    if (preferences.fontFamily === 'default') {
+      readerDialog.removeAttribute('data-reader-font-family');
+      readerDialog.style.removeProperty('--cinema-reader-font-family');
+      return;
+    }
+    const fontPreferences = window.FictionTaleFontPreferences;
+    if (!fontPreferences) return;
+    readerDialog.dataset.readerFontFamily = preferences.fontFamily;
+    readerDialog.style.setProperty('--cinema-reader-font-family', fontPreferences.getFamily(preferences.fontFamily));
+    fontPreferences.load(preferences.fontFamily);
+  }
+
   function applyPreferences() {
+    fontFamilySelect.value = preferences.fontFamily;
+    lineSpacingSelect.value = preferences.lineSpacing;
     readerDialog.dataset.readerTextSize = preferences.textSize;
     readerDialog.dataset.readerPanelAppearance = preferences.panelAppearance;
+    applyFontPreference();
+    if (preferences.lineSpacing === 'default') {
+      readerDialog.removeAttribute('data-reader-line-spacing');
+      readerDialog.style.removeProperty('--cinema-reader-line-height');
+    } else {
+      readerDialog.dataset.readerLineSpacing = preferences.lineSpacing;
+      readerDialog.style.setProperty('--cinema-reader-line-height', preferences.lineSpacing);
+    }
     textSizeSelect.value = preferences.textSize;
     panelAppearanceSelect.value = preferences.panelAppearance;
     autoAdvanceDelay.value = String(preferences.autoAdvanceDelayMs);
+    setAutoAdvanceIndicator();
   }
 
   function loadPreferences() {
@@ -227,6 +264,9 @@
       clearAutoAdvanceTimer();
       settingsStatus.textContent = '';
       applyPreferences();
+      autoAdvanceStatus.textContent = autoAdvanceActive
+        ? 'Auto-Advance will resume after Settings is closed.'
+        : 'Auto-Advance is off.';
       settingsDialog.showModal();
     });
   }
@@ -240,14 +280,32 @@
     autoAdvanceActive = autoAdvanceToggle.checked;
     setAutoAdvanceIndicator();
     if (autoAdvanceActive) {
-      autoAdvanceStatus.textContent = 'Auto-Advance is on. Longer entries get more reading time.';
       scheduleAutoAdvance();
+      autoAdvanceStatus.textContent = 'Auto-Advance will start after Settings is closed.';
     } else {
       stopAutoAdvance('Auto-Advance is off.');
     }
   }
 
+  function resetReaderSettings() {
+    autoAdvanceActive = false;
+    stopAutoAdvance('Auto-Advance is off.');
+    preferences = {
+      fontFamily: 'default',
+      lineSpacing: 'default',
+      textSize: 'normal',
+      panelAppearance: 'default',
+      autoAdvanceDelayMs: 5000,
+    };
+    applyPreferences();
+    settingsStatus.textContent = savePreferences()
+      ? 'Reader settings restored to defaults.'
+      : 'Reader settings could not be saved. Check your browser storage and try again.';
+  }
+
   function updateReaderPreference() {
+    preferences.fontFamily = fontFamilySelect.value;
+    preferences.lineSpacing = lineSpacingSelect.value;
     preferences.textSize = textSizeSelect.value;
     preferences.panelAppearance = panelAppearanceSelect.value;
     applyPreferences();
@@ -257,9 +315,8 @@
   function updateAutoAdvanceDelay() {
     const selectedDelay = Number(autoAdvanceDelay.value);
     if (VALID_DELAYS.includes(selectedDelay)) preferences.autoAdvanceDelayMs = selectedDelay;
-    const saved = savePreferences();
     scheduleAutoAdvance();
-    if (!saved) autoAdvanceStatus.textContent = 'Reader settings could not be saved. Check your browser storage and try again.';
+    showPreferenceSaveResult(settingsStatus);
   }
 
   historyButton.addEventListener('click', openHistory);
@@ -282,8 +339,12 @@
   });
   autoAdvanceToggle.addEventListener('change', updateAutoAdvance);
   autoAdvanceDelay.addEventListener('change', updateAutoAdvanceDelay);
+  document.querySelector('#cinema-reader-settings-reset').addEventListener('click', resetReaderSettings);
+  fontFamilySelect.addEventListener('change', updateReaderPreference);
+  lineSpacingSelect.addEventListener('change', updateReaderPreference);
   textSizeSelect.addEventListener('change', updateReaderPreference);
   panelAppearanceSelect.addEventListener('change', updateReaderPreference);
+  window.addEventListener('fictiontale-font-preferences-ready', applyFontPreference);
 
   window.FictionCinemaReaderExperience = Object.freeze({
     connect,

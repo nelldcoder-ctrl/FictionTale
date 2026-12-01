@@ -31,6 +31,9 @@ const projectStorage = window.FictionTaleStorage;
 const readUnscopedStorage = projectStorage.read.bind(projectStorage);
 const writeUnscopedStorage = projectStorage.write.bind(projectStorage);
 const removeUnscopedStorage = projectStorage.remove.bind(projectStorage);
+const isUnscopedStorageCorrupted = projectStorage.isCorrupted.bind(projectStorage);
+const restoreUnscopedCorruptedStorage = projectStorage.restoreCorrupted.bind(projectStorage);
+const clearUnscopedCorruptedStorage = projectStorage.clearCorrupted.bind(projectStorage);
 let projects = [];
 let activeProjectId = '';
 let selectedCinemaStoryKey = '';
@@ -41,6 +44,8 @@ let pendingProjectDeleteId = '';
 let pendingProjectDeleteFocus = null;
 const pendingStorageKeys = new Set();
 const storageProblemKeys = new Set();
+const storageProblemMessages = new Map();
+const corruptedStorageKeys = new Set();
 let storageSaveState = 'saved';
 let browserStorageRatio = null;
 let storageAvailabilityError = '';
@@ -259,9 +264,9 @@ try {
 }
 
 projectStorage.read = (key, fallback) => readUnscopedStorage(projectStorageKey(activeProjectId, key), fallback);
-projectStorage.write = (key, value) => {
+projectStorage.write = (key, value, options) => {
   const scopedKey = projectStorageKey(activeProjectId, key);
-  const saved = writeUnscopedStorage(scopedKey, value);
+  const saved = writeUnscopedStorage(scopedKey, value, options);
   if (saved && scopedKey !== key) scheduleProjectTouch();
   return saved;
 };
@@ -271,6 +276,9 @@ projectStorage.remove = (key) => {
   if (removed && scopedKey !== key) scheduleProjectTouch();
   return removed;
 };
+projectStorage.isCorrupted = (key) => isUnscopedStorageCorrupted(projectStorageKey(activeProjectId, key));
+projectStorage.restoreCorrupted = (key) => restoreUnscopedCorruptedStorage(projectStorageKey(activeProjectId, key));
+projectStorage.clearCorrupted = (key) => clearUnscopedCorruptedStorage(projectStorageKey(activeProjectId, key));
 
 if (location.hash.slice(1) === 'studio'
   && (!activeProjectId || !projects.some((project) => project.id === activeProjectId && !project.archivedAt))) {
@@ -466,6 +474,7 @@ function loadStoryFont(fontKey) {
   loadedStoryFonts.add(fontKey);
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
+  stylesheet.referrerPolicy = 'no-referrer';
   stylesheet.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
   stylesheet.addEventListener('error', () => {
     loadedStoryFonts.delete(fontKey);
@@ -473,6 +482,11 @@ function loadStoryFont(fontKey) {
   }, { once: true });
   document.head.append(stylesheet);
 }
+window.FictionTaleFontPreferences = Object.freeze({
+  getFamily: (fontKey) => STORY_FONTS[fontKey] || STORY_FONTS['dm-sans'],
+  load: loadStoryFont,
+});
+window.dispatchEvent(new Event('fictiontale-font-preferences-ready'));
 const STORY_KINDS = { story: 'Story', scene: 'Scene', world: 'World note', lore: 'Lore entry' };
 const STORY_PROGRESS = { idea: 'Idea', drafting: 'Drafting', finished: 'Finished' };
 const STORY_STARTERS = {
@@ -1951,6 +1965,10 @@ function placeCharacterNames(place) {
     .map((id) => characters.find((character) => character.id === id)?.name).filter(Boolean);
 }
 
+function placeLinkedStories(place) {
+  return savedStories.filter((story) => (story.placeIds || []).includes(place.id));
+}
+
 let entityPreview = null;
 let entityPreviewReturnFocus = null;
 
@@ -1975,11 +1993,6 @@ function openEntityPreview(kind, record, returnFocus = document.activeElement, f
   const facts = [];
   if (isPlace) {
     if (record.partOf) facts.push(['Part of', record.partOf]);
-    const names = placeCharacterNames(record);
-    if (names.length) facts.push(['Characters', names.join(', ')]);
-    const linked = savedStories.filter((story) => (story.placeIds || []).includes(record.id))
-      .map((story) => story.title || 'Untitled story');
-    if (linked.length) facts.push(['Appears in', linked.join(', ')]);
   }
   document.querySelector('#entity-preview-meta').replaceChildren(...facts.map(([label, value]) => {
     const row = document.createElement('p');
@@ -1990,6 +2003,40 @@ function openEntityPreview(kind, record, returnFocus = document.activeElement, f
     row.append(name, ` ${value}`);
     return row;
   }));
+  const related = document.querySelector('#entity-preview-related');
+  related.replaceChildren();
+  if (isPlace) {
+    const groups = [
+      ['Characters at this place', (record.characterIds || [])
+        .map((id) => characters.find((character) => character.id === id))
+        .filter(Boolean)
+        .map((character) => ({ id: character.id, name: character.name, kind: 'character' }))],
+      ['Stories featuring this place', placeLinkedStories(record)
+        .map((story) => ({ id: story.id, name: story.title || 'Untitled story', kind: 'story' }))],
+    ];
+    groups.forEach(([headingText, items]) => {
+      if (!items.length) return;
+      const section = document.createElement('section');
+      section.className = 'entity-preview-related-section';
+      const heading = document.createElement('h2');
+      heading.textContent = headingText;
+      const list = document.createElement('ul');
+      items.forEach((item) => {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.className = 'entity-preview-related-link';
+        button.type = 'button';
+        button.dataset.relatedKind = item.kind;
+        button.dataset.relatedId = item.id;
+        button.textContent = item.name;
+        row.append(button);
+        list.append(row);
+      });
+      section.append(heading, list);
+      related.append(section);
+    });
+  }
+  related.classList.toggle('hidden', !related.children.length);
   const sections = isPlace
     ? [['Description', record.description], ['Lore & story', record.lore], ['Atmosphere', record.atmosphere], ['Notes', record.notes]]
     : [['Description', record.description], ['Details', record.details]];
@@ -2070,7 +2117,8 @@ function renderPlaces() {
     if (kindFilter && place.kind !== kindFilter) return false;
     if (!query) return true;
     return [place.name, place.summary, place.description, place.lore, place.partOf, PLACE_KINDS[place.kind],
-      ...place.tags, ...placeCharacterNames(place)].join(' ').toLowerCase().includes(query);
+      ...place.tags, ...placeCharacterNames(place), ...placeLinkedStories(place).map((story) => story.title || 'Untitled story')]
+      .join(' ').toLowerCase().includes(query);
   });
   items.sort((a, b) => {
     if (sortMode === 'name') return a.name.localeCompare(b.name);
@@ -2079,11 +2127,12 @@ function renderPlaces() {
   });
   items.forEach((place) => {
     const item = document.createElement('div');
-    item.className = 'story-card-item';
+    item.className = 'story-card-item place-card-item';
+    item.setAttribute('role', 'listitem');
     const card = document.createElement('button');
-    card.className = 'story-card';
+    card.className = 'story-card place-card';
     card.type = 'button';
-    card.setAttribute('aria-label', `Open place: ${place.name}`);
+    card.setAttribute('aria-label', `Edit place: ${place.name}`);
     const header = document.createElement('span');
     header.className = 'story-card-header';
     const label = document.createElement('span');
@@ -2091,7 +2140,6 @@ function renderPlaces() {
     label.textContent = (PLACE_KINDS[place.kind] || 'Place').toUpperCase();
     const date = document.createElement('span');
     date.className = 'story-card-date';
-    date.style.marginRight = '30px';
     date.textContent = place.updatedAt
       ? new Date(place.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
     header.append(label, date);
@@ -2132,7 +2180,7 @@ function renderPlaces() {
       cast.textContent = `✦ ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`;
       card.append(cast);
     }
-    const linkedStories = savedStories.filter((story) => (story.placeIds || []).includes(place.id));
+    const linkedStories = placeLinkedStories(place);
     if (linkedStories.length) {
       const storyLinks = document.createElement('span');
       storyLinks.className = 'story-card-cast';
@@ -2140,16 +2188,6 @@ function renderPlaces() {
       card.append(storyLinks);
     }
     card.addEventListener('click', () => openPlaceEditor(place.id, card));
-    const remove = document.createElement('button');
-    remove.className = 'card-delete-button story-delete-button';
-    remove.type = 'button';
-    remove.textContent = '×';
-    remove.setAttribute('aria-label', `Delete place: ${place.name}`);
-    remove.title = 'Delete place';
-    remove.addEventListener('click', (event) => {
-      event.stopPropagation();
-      requestDeleteItem(place.id, 'place', place, remove);
-    });
     const actions = document.createElement('div');
     actions.className = 'story-card-actions';
     const openPlace = document.createElement('a');
@@ -2169,12 +2207,23 @@ function renderPlaces() {
       event.preventDefault();
       openEntityPreview('place', place, preview);
     });
-    actions.append(openPlace, preview);
-    item.append(card, actions, remove);
+    const remove = document.createElement('button');
+    remove.className = 'story-card-action place-delete-action';
+    remove.type = 'button';
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete place: ${place.name}`);
+    remove.addEventListener('click', () => requestDeleteItem(place.id, 'place', place, remove));
+    actions.append(openPlace, preview, remove);
+    item.append(card, actions);
     library.append(item);
   });
-  library.classList.toggle('is-horizontal', items.length >= 4);
+  library.classList.remove('is-horizontal');
   library.classList.toggle('hidden', items.length === 0);
+  document.querySelector('#place-result-count').textContent = places.length
+    ? `${items.length} of ${places.length} ${places.length === 1 ? 'place' : 'places'}`
+    : '';
+  const filtersActive = Boolean(query || kindFilter || sortMode !== 'newest');
+  document.querySelector('#place-filter-reset').classList.toggle('hidden', !filtersActive);
   renderNavigationContentCounts();
   document.querySelector('#place-count').textContent = `(${places.length})`;
   document.querySelector('#place-empty').classList.toggle('hidden', places.length > 0);
@@ -2201,11 +2250,12 @@ function renderWorldEntries() {
       : (b.updatedAt || '').localeCompare(a.updatedAt || ''));
   items.forEach((entry) => {
     const item = document.createElement('div');
-    item.className = 'story-card-item';
+    item.className = 'story-card-item world-entry-card-item';
+    item.setAttribute('role', 'listitem');
     const card = document.createElement('button');
-    card.className = 'story-card';
+    card.className = 'story-card world-entry-card';
     card.type = 'button';
-    card.setAttribute('aria-label', `Open world entry: ${entry.name}`);
+    card.setAttribute('aria-label', `View world entry details: ${entry.name}`);
     const header = document.createElement('span');
     header.className = 'story-card-header';
     const label = document.createElement('span');
@@ -2216,7 +2266,7 @@ function renderWorldEntries() {
     title.textContent = entry.name;
     const excerpt = document.createElement('span');
     excerpt.className = 'story-card-excerpt';
-    excerpt.textContent = entry.summary || entry.description || entry.details || 'No description yet. Open this entry to add one.';
+    excerpt.textContent = entry.summary || entry.description || entry.details || 'No summary yet. Open the details to add one.';
     card.append(header, title, excerpt);
     if (entry.tags.length) {
       const chips = document.createElement('span');
@@ -2229,42 +2279,36 @@ function renderWorldEntries() {
       });
       card.append(chips);
     }
-    card.addEventListener('click', () => openWorldEntryEditor(entry.id, card));
-    const remove = document.createElement('button');
-    remove.className = 'card-delete-button story-delete-button';
-    remove.type = 'button';
-    remove.textContent = '×';
-    remove.setAttribute('aria-label', `Delete world entry: ${entry.name}`);
-    remove.title = 'Delete world entry';
-    remove.addEventListener('click', (event) => {
-      event.stopPropagation();
-      requestDeleteItem(entry.id, 'world-entry', entry, remove);
-    });
+    card.addEventListener('click', () => openEntityPreview('world', entry, card));
     const actions = document.createElement('div');
     actions.className = 'story-card-actions';
     const openEntry = document.createElement('a');
     openEntry.className = 'story-card-action';
     openEntry.href = '#world-entry-dialog';
-    openEntry.textContent = 'Open entry →';
+    openEntry.textContent = 'Edit entry →';
     openEntry.addEventListener('click', (event) => {
       event.preventDefault();
       openWorldEntryEditor(entry.id, openEntry);
     });
-    const preview = document.createElement('a');
-    preview.className = 'story-card-action';
-    preview.href = '#entity-preview-dialog';
-    preview.textContent = 'Full preview ↗';
-    preview.setAttribute('aria-label', `Open full preview: ${entry.name}`);
-    preview.addEventListener('click', (event) => {
-      event.preventDefault();
-      openEntityPreview('world', entry, preview);
+    const remove = document.createElement('button');
+    remove.className = 'story-card-action world-entry-delete-action';
+    remove.type = 'button';
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete world entry: ${entry.name}`);
+    remove.addEventListener('click', () => {
+      requestDeleteItem(entry.id, 'world-entry', entry, remove);
     });
-    actions.append(openEntry, preview);
-    item.append(card, actions, remove);
+    actions.append(openEntry, remove);
+    item.append(card, actions);
     library.append(item);
   });
-  library.classList.toggle('is-horizontal', items.length >= 4);
+  library.classList.remove('is-horizontal');
   library.classList.toggle('hidden', items.length === 0);
+  document.querySelector('#world-entry-result-count').textContent = worldEntries.length
+    ? `${items.length} of ${worldEntries.length} ${worldEntries.length === 1 ? 'entry' : 'entries'}`
+    : '';
+  const filtersActive = Boolean(query || category || sortMode !== 'newest');
+  document.querySelector('#world-entry-filter-reset').classList.toggle('hidden', !filtersActive);
   renderNavigationContentCounts();
   document.querySelector('#world-entry-count').textContent = `(${worldEntries.length})`;
   document.querySelector('#world-entry-empty').classList.toggle('hidden', worldEntries.length > 0);
@@ -2281,6 +2325,7 @@ function openWorldEntryEditor(id = '', returnFocus = document.activeElement) {
   document.querySelector('#world-entry-title').innerHTML = entry
     ? 'Edit your <em>world entry.</em>' : 'A new <em>world entry.</em>';
   document.querySelector('#world-entry-name').value = entry?.name || '';
+  document.querySelector('#world-entry-breadcrumb-current').textContent = entry?.name || 'New entry';
   document.querySelector('#world-entry-category').value = entry?.category || 'faction';
   document.querySelector('#world-entry-summary').value = entry?.summary || '';
   document.querySelector('#world-entry-description').value = entry?.description || '';
@@ -2452,6 +2497,7 @@ function openPlaceEditor(id = '', returnFocus = document.activeElement) {
   document.querySelector('#place-lore-count').textContent = `${String(current?.lore || '').trim() ? countWords(current.lore) : 0} words`;
   document.querySelector('#place-delete').classList.toggle('hidden', !place);
   document.querySelector('#place-title').textContent = current?.name || (recoveredDraft ? 'Continue your place.' : 'A new place.');
+  document.querySelector('#place-breadcrumb-current').textContent = current?.name || (recoveredDraft ? 'Draft place' : 'New place');
   if (!current?.name) {
     document.querySelector('#place-title').replaceChildren('A new ', Object.assign(document.createElement('em'), { textContent: 'place.' }));
   }
@@ -3077,23 +3123,24 @@ function syncCharacterActions(editing) {
 function setCharacterDisclosure(profile = {}) {
   const hasContext = Boolean(profile.pronouns || profile.age || profile.species
     || profile.groups?.length || profile.tags?.length);
-  const hasDepth = Boolean(profile.story || profile.goal || profile.fear || profile.secret || profile.flaw
-    || profile.voice || profile.voiceSamples || profile.appearance
+  const hasDepth = Boolean(profile.goal || profile.fear || profile.secret || profile.flaw
+    || profile.voice || profile.voiceSamples || profile.description || profile.traits?.length
     || parseCharacterQuestionnaire(profile.questionnaire).length
     || profile.arcStart || profile.arcTurningPoint || profile.arcEnd);
   const hasSnapshots = parseCharacterSnapshots(profile.snapshots).length > 0;
-  const hasAppearance = Boolean(profile.avatar || profile.cover || profile.gallery
+  const hasAppearance = Boolean(profile.avatar || profile.cover || profile.appearance
     || (profile.accent && profile.accent !== '#4385e8'));
-  const hasExtras = Boolean(profile.relations || profile.links || profile.worlds || profile.stats
+  const hasExtras = Boolean(profile.gallery || profile.relations || profile.links || profile.worlds || profile.stats
     || characterBonds(profile).length || parseTimeline(profile.timeline).length);
   const hasCustomSections = parseCustomSections(profile.customSections).length > 0;
   const hasHistory = Boolean(profile.id && characterVersions[profile.id]?.length);
   document.querySelector('#character-essentials').open = true;
-  document.querySelector('#character-depth').open = hasContext || hasDepth;
+  document.querySelector('#character-depth').open = hasDepth;
+  document.querySelector('#character-background').open = Boolean(profile.story);
   document.querySelector('#character-advanced').open = hasSnapshots || hasAppearance || hasExtras || hasCustomSections || hasHistory;
   document.querySelector('#character-context-details').open = hasContext;
   document.querySelector('#depth-details').open = Boolean(profile.goal || profile.fear || profile.secret
-    || profile.flaw || profile.voice || profile.voiceSamples || profile.appearance);
+    || profile.flaw || profile.voice || profile.voiceSamples);
   document.querySelector('#questionnaire-details').open = parseCharacterQuestionnaire(profile.questionnaire).length > 0;
   document.querySelector('#character-arc-details').open = Boolean(profile.arcStart || profile.arcTurningPoint || profile.arcEnd);
   document.querySelector('#appearance-details').open = hasAppearance;
@@ -4428,11 +4475,35 @@ function selectedStoryContentBlock(scene = selectedCinemaScene()) {
   return scene?.blocks.find((block) => block.id === activeStoryContentBlockId) || null;
 }
 
+function renderLiveStoryScenePreview(scene = selectedCinemaScene()) {
+  const preview = document.querySelector('#story-scene-live-preview');
+  if (!preview) return;
+  if (!scene) {
+    preview.textContent = 'Select or add a scene to preview it here.';
+    return;
+  }
+  if (!window.FictionCinemaReader?.renderScenePreview) {
+    preview.textContent = 'Live preview is unavailable until FictionCinema finishes loading.';
+    return;
+  }
+  const chapterTitle = currentCinemaSceneChapter()?.title || '';
+  const chapterPlaceId = parseStoryChapterPlaces(document.querySelector('#story-chapter-places').value)
+    .find((entry) => entry.chapter.toLocaleLowerCase() === chapterTitle.toLocaleLowerCase())?.placeId;
+  window.FictionCinemaReader.renderScenePreview(preview, {
+    scene,
+    chapterTitle,
+    defaultLocation: places.find((place) => place.id === chapterPlaceId) || null,
+    characters,
+    places,
+  });
+}
+
 function renderStoryContentBlocks(scene) {
   const list = document.querySelector('#story-scene-block-list');
   const editor = document.querySelector('#story-scene-block-editor');
   const blocks = scene?.blocks || [];
   list.replaceChildren();
+  document.querySelector('#story-scene-timeline-empty').classList.toggle('hidden', Boolean(blocks.length));
   document.querySelector('#story-scene-block-count').textContent =
     `${blocks.length} block${blocks.length === 1 ? '' : 's'}`;
   document.querySelectorAll('[data-story-block-add]').forEach((button) => {
@@ -4446,17 +4517,32 @@ function renderStoryContentBlocks(scene) {
     const select = document.createElement('button');
     select.type = 'button';
     select.className = 'story-scene-block-select';
+    select.dataset.blockType = block.type;
     select.setAttribute('aria-current', block.id === activeStoryContentBlockId ? 'true' : 'false');
-    select.textContent = `${index + 1}. ${{
+    const typeLabel = ({
       narration: 'Narration',
       dialogue: 'Dialogue',
       thought: 'Inner thought',
       visual: 'Visual change',
       character: 'Character presentation',
-    }[block.type]}`;
+    })[block.type] || 'Scene block';
+    const characterName = characters.find((character) => character.id === block.characterId)?.name
+      || (block.characterId ? 'Unavailable character' : '');
+    const detail = block.type === 'visual'
+      ? [block.locationId ? places.find((place) => place.id === block.locationId)?.name : '',
+        block.backgroundSource || block.clearBackground ? 'Background' : ''].filter(Boolean).join(' · ')
+      : block.type === 'character'
+        ? [characterName, block.action].filter(Boolean).join(' · ')
+        : block.type === 'dialogue' || block.type === 'thought'
+          ? [characterName, block.text].filter(Boolean).join(' · ')
+          : block.text;
+    const summary = typeof detail === 'string' ? detail.replace(/\s+/g, ' ').trim().slice(0, 64) : '';
+    select.textContent = `${index + 1}. ${typeLabel}${summary ? ` · ${summary}` : ''}`;
+    select.setAttribute('aria-label', `Select block ${index + 1}: ${typeLabel}${summary ? `, ${summary}` : ''}`);
     select.addEventListener('click', () => {
       activeStoryContentBlockId = block.id;
       renderStoryContentBlocks(scene);
+      renderLiveStoryScenePreview(scene);
     });
     const up = document.createElement('button');
     up.type = 'button';
@@ -4478,6 +4564,7 @@ function renderStoryContentBlocks(scene) {
 
   const block = selectedStoryContentBlock(scene);
   editor.classList.toggle('hidden', !block);
+  document.querySelector('#story-scene-properties-empty').classList.toggle('hidden', Boolean(block));
   if (!block) return;
   const typeSelect = document.querySelector('#story-scene-block-type');
   typeSelect.value = block.type;
@@ -4489,6 +4576,9 @@ function renderStoryContentBlocks(scene) {
   const textField = document.querySelector('#story-scene-block-text-field');
   const locationField = document.querySelector('#story-scene-block-location-field');
   const backgroundField = document.querySelector('#story-scene-block-background-field');
+  document.querySelector('#story-scene-block-text-group').classList.toggle('hidden', !['narration', 'dialogue', 'thought'].includes(block.type));
+  document.querySelector('#story-scene-block-character-group').classList.toggle('hidden', !['dialogue', 'thought', 'character'].includes(block.type));
+  document.querySelector('#story-scene-block-visual-group').classList.toggle('hidden', block.type !== 'visual');
   const needsCharacter = ['dialogue', 'thought', 'character'].includes(block.type);
   const isVisual = block.type === 'visual';
   const actionSelect = document.querySelector('#story-scene-block-character-action');
@@ -4606,6 +4696,7 @@ function updateSelectedStoryContentBlock(changes) {
   if (!block) return;
   Object.assign(block, changes);
   persistCinemaSceneOrganization();
+  renderLiveStoryScenePreview();
 }
 
 function previewStoryScene() {
@@ -4684,6 +4775,7 @@ function renderStorySceneManager(chapters = parseStoryChapters(document.querySel
   if (!selectedScene) {
     activeStoryContentBlockId = '';
     renderStoryContentBlocks(null);
+    renderLiveStoryScenePreview(null);
     return;
   }
   if (document.activeElement !== titleInput) titleInput.value = selectedScene.title;
@@ -4707,6 +4799,7 @@ function renderStorySceneManager(chapters = parseStoryChapters(document.querySel
     ? `${location.name}${location.description ? ` · ${location.description}` : ''}${location.image ? ' · Location image available' : ' · No location image'}`
     : selectedScene.locationId ? 'The linked location is no longer available.' : 'No location assigned.';
   renderStoryContentBlocks(selectedScene);
+  renderLiveStoryScenePreview(selectedScene);
 }
 
 function normalizeCinemaSceneOrder(chapter) {
@@ -4754,6 +4847,7 @@ function updateSelectedStoryScene(changes) {
       .find((item) => item.dataset.sceneId === scene.id);
     if (button) button.textContent = `Scene ${String(scene.order).padStart(2, '0')} · ${scene.title}`;
   }
+  renderLiveStoryScenePreview(scene);
 }
 
 function reassignStoryScene(title) {
@@ -5059,8 +5153,8 @@ function updateStorySaveStatus(state) {
   const status = document.querySelector('#story-save-status');
   const labels = {
     unsaved: 'Unsaved changes',
-    saving: 'Saving…',
-    saved: 'Saved',
+    saving: 'Saving changes…',
+    saved: storyDrafts[activeStoryId] ? 'Draft autosaved' : 'Story saved',
   };
   status.dataset.saveState = state;
   status.textContent = labels[state] || labels.unsaved;
@@ -5839,6 +5933,7 @@ function renderDialogueCharacters(selectedIds = []) {
     empty.className = 'dialogue-empty-hint';
     empty.textContent = 'Add characters in Characters to include them here.';
     list.append(empty);
+    renderDialogueSpeakerChoices();
     return;
   }
   characters.forEach((character) => {
@@ -5853,6 +5948,42 @@ function renderDialogueCharacters(selectedIds = []) {
     label.append(checkbox, name);
     list.append(label);
   });
+  renderDialogueSpeakerChoices();
+}
+
+function renderDialogueSpeakerChoices() {
+  const select = document.querySelector('#dialogue-speaker-select');
+  const insertButton = document.querySelector('#dialogue-insert-speaker');
+  const help = document.querySelector('#dialogue-speaker-help');
+  const selectedIds = new Set([...document.querySelectorAll('#dialogue-character-list input:checked')].map((input) => input.value));
+  select.replaceChildren(new Option('Choose a character', ''));
+  characters.filter((character) => selectedIds.has(character.id)).forEach((character) => {
+    select.add(new Option(character.name, character.id));
+  });
+  select.disabled = selectedIds.size === 0;
+  select.value = '';
+  insertButton.disabled = true;
+  help.textContent = selectedIds.size
+    ? 'Choose a participant to insert “Name:” at the cursor. Keep each speaker turn on its own line.'
+    : 'Select participating characters above to use the speaker helper.';
+}
+
+function insertDialogueSpeaker() {
+  const character = characters.find((item) => item.id === document.querySelector('#dialogue-speaker-select').value);
+  if (!character) return;
+  const textarea = document.querySelector('#dialogue-text');
+  const value = textarea.value;
+  const insertAt = textarea.selectionEnd;
+  const insertion = `${character.name}: `;
+  if (value.length + insertion.length > textarea.maxLength) {
+    showToast(`Dialogue is at its ${textarea.maxLength.toLocaleString()}-character limit.`);
+    return;
+  }
+  textarea.setRangeText(insertion, insertAt, insertAt, 'end');
+  textarea.focus();
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  document.querySelector('#dialogue-speaker-select').value = '';
+  document.querySelector('#dialogue-insert-speaker').disabled = true;
 }
 
 function renderDialogueStories(selectedId = '') {
@@ -5870,41 +6001,90 @@ function renderDialogueStories(selectedId = '') {
 function renderDialogueDraftList() {
   const list = document.querySelector('#dialogue-draft-list');
   const empty = document.querySelector('#dialogue-drafts-empty');
+  const noResults = document.querySelector('#dialogue-drafts-no-results');
+  const search = document.querySelector('#dialogue-draft-search');
   const currentId = document.querySelector('#dialogue-draft-id').value;
   const entries = Object.values(dialogueDrafts).sort((first, second) => (second.updatedAt || '').localeCompare(first.updatedAt || ''));
+  const storiesById = new Map(dialogueStories().map((story) => [story.id, story]));
+  const query = search.value.trim().toLowerCase();
+  const matchingEntries = entries.filter((draft) => {
+    if (!query) return true;
+    const participants = (Array.isArray(draft.participantIds) ? draft.participantIds : [])
+      .map((id) => characters.find((character) => character.id === id)?.name || '');
+    const story = storiesById.get(draft.storyId);
+    return [
+      draft.title, draft.context, draft.text, story?.title || '', ...participants,
+    ].join(' ').toLowerCase().includes(query);
+  });
   list.replaceChildren();
-  entries.forEach((draft) => {
+  matchingEntries.forEach((draft) => {
     const item = document.createElement('article');
     item.className = 'dialogue-draft-item';
     item.classList.toggle('is-current', currentId === draft.id);
+    item.setAttribute('role', 'listitem');
     const info = document.createElement('div');
     info.className = 'dialogue-draft-info';
     const title = document.createElement('strong');
     title.textContent = draft.title || 'Untitled conversation';
     const preview = document.createElement('span');
     preview.textContent = draft.text.trim() || draft.context || 'No dialogue yet.';
-    info.append(title, preview);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'dialogue-draft-open';
+    open.dataset.loadDialogue = draft.id;
+    open.setAttribute('aria-current', String(currentId === draft.id));
+    open.setAttribute('aria-label', `${currentId === draft.id ? 'Currently editing' : 'Edit conversation'}: ${draft.title || 'Untitled conversation'}`);
+    open.disabled = currentId === draft.id;
+    open.append(title, preview);
+    const editHint = document.createElement('span');
+    editHint.className = 'dialogue-draft-edit-hint';
+    editHint.textContent = currentId === draft.id ? 'Currently editing' : 'Edit conversation →';
+    open.append(editHint);
+    info.append(open);
+    const meta = document.createElement('div');
+    meta.className = 'dialogue-draft-meta';
+    const participantNames = (Array.isArray(draft.participantIds) ? draft.participantIds : [])
+      .map((id) => characters.find((character) => character.id === id)?.name || '')
+      .filter(Boolean);
+    const attribution = document.createElement('span');
+    attribution.className = 'dialogue-draft-attribution';
+    attribution.textContent = participantNames.length ? `With ${participantNames.join(', ')}` : 'No characters selected';
+    meta.append(attribution);
+    if (draft.storyId) {
+      const story = storiesById.get(draft.storyId);
+      const storyLink = document.createElement('span');
+      storyLink.className = 'dialogue-draft-story';
+      storyLink.textContent = story
+        ? `Story: ${story.title || 'Untitled story'}${story.isDraft ? ' · Draft' : ''}`
+        : 'Story link unavailable';
+      meta.append(storyLink);
+    }
+    if (draft.updatedAt) {
+      const updated = document.createElement('time');
+      updated.className = 'dialogue-draft-date';
+      updated.dateTime = draft.updatedAt;
+      updated.textContent = new Date(draft.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      meta.append(updated);
+    }
+    info.append(meta);
     const actions = document.createElement('div');
     actions.className = 'dialogue-draft-actions';
-    const load = document.createElement('button');
-    load.type = 'button';
-    load.className = 'button button-quiet';
-    load.dataset.loadDialogue = draft.id;
-    load.setAttribute('aria-current', currentId === draft.id ? 'true' : 'false');
-    load.textContent = 'Open';
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'button button-quiet dialogue-draft-remove';
     remove.dataset.deleteDialogue = draft.id;
     remove.setAttribute('aria-label', `Delete ${draft.title || 'untitled conversation'}`);
     remove.textContent = '×';
-    actions.append(load, remove);
+    actions.append(remove);
     item.append(info, actions);
     list.append(item);
   });
   document.querySelector('#dialogue-draft-count').textContent = String(entries.length);
   renderNavigationContentCounts();
   empty.classList.toggle('hidden', entries.length > 0);
+  search.classList.toggle('hidden', entries.length === 0);
+  list.classList.toggle('hidden', matchingEntries.length === 0);
+  noResults.classList.toggle('hidden', entries.length === 0 || matchingEntries.length > 0);
 }
 
 function updateDialogueSaveButton() {
@@ -6121,21 +6301,24 @@ function renderStories() {
   items.forEach((story) => {
     const item = document.createElement('div');
     item.className = 'story-card-item';
+    item.setAttribute('role', 'listitem');
     const card = document.createElement('button');
     card.className = 'story-card';
     card.type = 'button';
-    card.setAttribute('aria-label', `${story.isDraft ? 'Continue draft' : 'Open story'}: ${story.title || 'Untitled story'}`);
+    card.dataset.storyId = story.id;
+    card.setAttribute('aria-label', `${story.isDraft ? 'Continue draft' : 'Edit story'}: ${story.title || 'Untitled story'}`);
     const header = document.createElement('span');
     header.className = 'story-card-header';
     const label = document.createElement('span');
     label.className = 'story-card-label';
     label.textContent = story.isDraft ? `DRAFT · ${(STORY_KINDS[story.kind] || 'Story').toUpperCase()}` : (STORY_KINDS[story.kind] || 'Story').toUpperCase();
-    const date = document.createElement('span');
+    const date = document.createElement('time');
     date.className = 'story-card-date';
-    date.textContent = story.updatedAt
-      ? new Date(story.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-      : '';
-    date.style.marginRight = '30px';
+    if (story.updatedAt) {
+      date.dateTime = story.updatedAt;
+      date.textContent = new Date(story.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      date.setAttribute('aria-label', `Updated ${date.textContent}`);
+    }
     header.append(label, date);
     const title = document.createElement('strong');
     title.textContent = story.title || 'Untitled story';
@@ -6193,6 +6376,10 @@ function renderStories() {
       settings.textContent = `◈ ${placeNames.slice(0, 2).join(', ')}${placeNames.length > 2 ? ` +${placeNames.length - 2}` : ''}`;
       card.append(settings);
     }
+    const openHint = document.createElement('span');
+    openHint.className = 'story-card-open-hint';
+    openHint.textContent = story.isDraft ? 'Continue draft →' : 'Open editor →';
+    card.append(openHint);
     card.addEventListener('click', () => {
       previewStoryId = story.id;
       updateStoryPreview(story);
@@ -6200,15 +6387,6 @@ function renderStories() {
     });
     const actions = document.createElement('div');
     actions.className = 'story-card-actions';
-    const openStory = document.createElement('a');
-    openStory.className = 'story-card-action';
-    openStory.href = '#story-dialog';
-    openStory.textContent = story.isDraft ? 'Continue writing →' : 'Open story →';
-    openStory.addEventListener('click', (event) => {
-      event.preventDefault();
-      previewStoryId = story.id;
-      openStoryEditor(story.id, openStory);
-    });
     const preview = document.createElement('a');
     preview.className = 'story-card-action';
     preview.href = '#story-dialog';
@@ -6272,18 +6450,12 @@ function renderStories() {
       event.stopPropagation();
       requestDeleteItem(story.id, 'story', story, remove);
     });
-    actions.append(publicationStatus, openStory, preview, publish);
+    actions.append(publicationStatus, preview, publish);
     item.append(card, actions, remove);
     library.append(item);
   });
-  library.classList.toggle('is-horizontal', items.length >= 4);
-  if (items.length >= 4) {
-    library.tabIndex = 0;
-    library.setAttribute('aria-label', 'Stories. Scroll horizontally to see more.');
-  } else {
-    library.removeAttribute('tabindex');
-    library.removeAttribute('aria-label');
-  }
+  library.classList.remove('is-horizontal');
+  library.removeAttribute('tabindex');
   renderNavigationContentCounts();
   document.querySelector('#lore-count').textContent = `(${all.length})`;
   document.querySelector('#story-empty').classList.toggle('hidden', all.length > 0);
@@ -6951,6 +7123,67 @@ function getNextSeriesBookOrder(seriesId, excludeStoryId = '') {
   return Math.max(0, ...books.map((book) => book.seriesOrder)) + 1;
 }
 
+function getAvailableSeriesBookOrder(seriesId) {
+  const usedOrders = new Set(getSeriesBooks(seriesId).map((book) => book.seriesOrder));
+  for (let order = 1; order <= 1000; order += 1) {
+    if (!usedOrders.has(order)) return order;
+  }
+  return null;
+}
+
+function updateSeriesBookDetails(changes, successMessage) {
+  if (storyDraftPending && !flushStoryDraft()) return false;
+  const nextStories = [...savedStories];
+  const nextDrafts = { ...storyDrafts };
+  const now = new Date().toISOString();
+  let changedSaved = false;
+  let changedDrafts = false;
+
+  changes.forEach((change) => {
+    const draft = nextDrafts[change.id];
+    const source = draft || nextStories.find((story) => story.id === change.id);
+    if (!source) return;
+    const updated = {
+      ...source,
+      seriesId: change.seriesId,
+      seriesOrder: change.seriesOrder,
+      updatedAt: now,
+    };
+    if (draft) {
+      nextDrafts[change.id] = updated;
+      changedDrafts = true;
+    } else {
+      const index = nextStories.findIndex((story) => story.id === change.id);
+      nextStories[index] = updated;
+      changedSaved = true;
+    }
+  });
+
+  if (!changedSaved && !changedDrafts) {
+    showToast('This story is no longer available.');
+    renderSeriesLibrary();
+    return false;
+  }
+  const updates = [];
+  if (changedSaved) updates.push([STORIES_STORAGE_KEY, nextStories]);
+  if (changedDrafts) updates.push([STORY_DRAFTS_KEY, nextDrafts]);
+  if (!commitStorageUpdates(updates)) {
+    showToast('Could not update this series. Your browser storage may be full.');
+    return false;
+  }
+  if (changedSaved) savedStories.splice(0, savedStories.length, ...nextStories);
+  if (changedDrafts) {
+    Object.keys(storyDrafts).forEach((id) => delete storyDrafts[id]);
+    Object.assign(storyDrafts, nextDrafts);
+  }
+  scheduleFolderBackup();
+  renderStories();
+  renderProjectDashboard();
+  renderSeriesLibrary();
+  showToast(successMessage);
+  return true;
+}
+
 function renderSharedSeriesPicker(container, records, selectedIds, kind) {
   container.replaceChildren();
   if (!records.length) {
@@ -7028,22 +7261,85 @@ function renderSeriesLibrary() {
     if (books.length) {
       const bookList = document.createElement('ol');
       bookList.className = 'series-book-list';
-      books.forEach((book) => {
+      books.forEach((book, index) => {
         const row = document.createElement('li');
+        row.className = 'series-book-row';
         const open = document.createElement('button');
         open.type = 'button';
         open.dataset.openSeriesBook = book.id;
         open.textContent = `${book.isDraft ? 'Draft · ' : ''}Book ${book.seriesOrder}: ${book.title || 'Untitled story'}`;
-        row.append(open);
+        const actions = document.createElement('div');
+        actions.className = 'series-book-actions';
+        [
+          { action: 'move-up', label: `Move ${book.title || 'Untitled story'} earlier in ${series.name}`, text: 'Earlier', disabled: index === 0 },
+          { action: 'move-down', label: `Move ${book.title || 'Untitled story'} later in ${series.name}`, text: 'Later', disabled: index === books.length - 1 },
+        ].forEach(({ action, label, text, disabled }) => {
+          const move = document.createElement('button');
+          move.type = 'button';
+          move.dataset.seriesBookAction = action;
+          move.dataset.seriesId = series.id;
+          move.dataset.storyId = book.id;
+          move.setAttribute('aria-label', label);
+          move.textContent = text;
+          move.disabled = disabled;
+          actions.append(move);
+        });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'series-book-remove';
+        remove.dataset.seriesBookAction = 'remove';
+        remove.dataset.seriesId = series.id;
+        remove.dataset.storyId = book.id;
+        remove.setAttribute('aria-label', `Remove ${book.title || 'Untitled story'} from ${series.name}`);
+        remove.textContent = 'Remove from series';
+        actions.append(remove);
+        row.append(open, actions);
         bookList.append(row);
       });
       card.append(bookList);
     } else {
       const empty = document.createElement('p');
       empty.className = 'series-empty-note';
-      empty.textContent = 'No books linked yet. Choose this series in a story’s details to add a book.';
+      empty.textContent = 'No stories are linked yet. Add an ungrouped story below, or choose this series in a story’s details.';
       card.append(empty);
     }
+
+    const allStories = getProjectDashboardStories();
+    const availableStories = allStories
+      .filter((story) => !story.seriesId)
+      .sort((a, b) => (a.title || 'Untitled story').localeCompare(b.title || 'Untitled story'));
+    const membership = document.createElement('div');
+    membership.className = 'series-membership-tools';
+    if (availableStories.length) {
+      const label = document.createElement('label');
+      label.textContent = 'Add an ungrouped story';
+      const picker = document.createElement('select');
+      picker.dataset.seriesStoryPicker = series.id;
+      picker.setAttribute('aria-label', `Choose an ungrouped story to add to ${series.name}`);
+      picker.add(new Option('Choose a story', ''));
+      availableStories.forEach((story) => {
+        picker.add(new Option(`${story.isDraft ? 'Draft · ' : ''}${story.title || 'Untitled story'}`, story.id));
+      });
+      label.append(picker);
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'button button-outline';
+      add.dataset.seriesAddStory = series.id;
+      add.textContent = 'Add to series';
+      add.disabled = !getAvailableSeriesBookOrder(series.id) || !picker.value;
+      const note = document.createElement('p');
+      note.className = 'series-empty-note';
+      note.textContent = 'To move a story from another series, change its Series field in story details.';
+      membership.append(label, add, note);
+    } else {
+      const note = document.createElement('p');
+      note.className = 'series-empty-note';
+      note.textContent = allStories.length
+        ? 'No ungrouped stories are available. To move one from another series, change its Series field in story details.'
+        : 'Create a story first, then add it to this series here or from its story details.';
+      membership.append(note);
+    }
+    card.append(membership);
 
     const links = document.createElement('p');
     links.className = 'series-card-links';
@@ -7563,7 +7859,8 @@ function updateWorkspaceStorageStatus() {
     : storageSaveState === 'saving' ? 'Saving…' : 'Saved';
   statusDetail.textContent = storageAvailabilityError
     ? 'Browser storage is unavailable'
-    : hasSaveError ? 'A save failed; changes are not safely stored'
+    : corruptedStorageKeys.size ? 'Saved data could not be read; restore from a backup before editing'
+      : hasSaveError ? 'A save failed; changes are not safely stored'
       : `${storageSaveState === 'saving' ? 'Waiting for storage confirmation' : 'Saved to this device'}${isLow ? ' · Storage nearly full' : ''} · ${backupStatus}`;
   status.classList.toggle('is-warning', isLow || backupStatus.startsWith('Backup needed')
     || backupStatus.startsWith('Download requested'));
@@ -7582,8 +7879,12 @@ function renderStorageWarning() {
   if (storageAvailabilityError) {
     warning.textContent = storageAvailabilityError;
     warning.classList.remove('hidden');
+  } else if (corruptedStorageKeys.size) {
+    warning.textContent = 'Some saved data could not be read. The original stored value is preserved. Import a valid backup before editing the affected section.';
+    warning.classList.remove('hidden');
   } else if (storageProblemKeys.size) {
-    warning.textContent = 'A save could not be completed. Export a full backup now and check available browser storage before continuing.';
+    warning.textContent = storageProblemMessages.values().next().value
+      || 'A save could not be completed. Export a full backup now and check available browser storage before continuing.';
     warning.classList.remove('hidden');
   } else if (browserStorageRatio !== null && browserStorageRatio >= 0.8) {
     warning.textContent = `Browser storage is about ${Math.round(browserStorageRatio * 100)}% full. Export a full backup and free unused browser storage before it reaches its limit.`;
@@ -8115,16 +8416,19 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-function writeStorage(key, value) {
+function writeStorage(key, value, options) {
   const scopedKey = projectStorageKey(activeProjectId, key);
   pendingStorageKeys.add(scopedKey);
   storageSaveState = 'saving';
   updateWorkspaceStorageStatus();
-  const saved = window.FictionTaleStorage.write(key, value);
+  const saved = window.FictionTaleStorage.write(key, value, options);
   if (saved) updateStorageMeterSoon();
   else {
     pendingStorageKeys.delete(scopedKey);
     storageProblemKeys.add(scopedKey);
+    if (!storageProblemMessages.has(scopedKey)) {
+      storageProblemMessages.set(scopedKey, 'A save could not be completed. Check available browser storage before continuing.');
+    }
     storageSaveState = pendingStorageKeys.size ? 'saving' : 'unsaved';
     updateWorkspaceStorageStatus();
     renderStorageWarning();
@@ -8142,6 +8446,9 @@ function removeStorage(key) {
   else {
     pendingStorageKeys.delete(scopedKey);
     storageProblemKeys.add(scopedKey);
+    if (!storageProblemMessages.has(scopedKey)) {
+      storageProblemMessages.set(scopedKey, 'A saved item could not be removed. Check available browser storage before continuing.');
+    }
     storageSaveState = pendingStorageKeys.size ? 'saving' : 'unsaved';
     updateWorkspaceStorageStatus();
     renderStorageWarning();
@@ -8151,10 +8458,15 @@ function removeStorage(key) {
 
 function snapshotStorage(key) {
   const value = readStorage(key, undefined);
-  return { exists: value !== undefined, value };
+  return {
+    exists: value !== undefined,
+    value,
+    corrupted: projectStorage.isCorrupted(key),
+  };
 }
 
 function restoreStorage(key, snapshot) {
+  if (snapshot.corrupted) return projectStorage.restoreCorrupted(key);
   return snapshot.exists ? writeStorage(key, snapshot.value) : removeStorage(key);
 }
 
@@ -8560,6 +8872,14 @@ function focusCastGroup(groupId) {
   panel?.querySelector('.cast-group-toggle')?.focus();
 }
 
+function navigateToCastMembership(filterValue) {
+  document.querySelector('#cast-membership-filter').value = filterValue;
+  document.querySelector('#search-characters').value = '';
+  document.querySelector('#cast-group-filter').value = '';
+  renderCharacters();
+  activateWorkspaceSection('cast');
+}
+
 function persistCastGroups(nextGroups, focus = {}) {
   const normalized = normalizeCastGroups(nextGroups);
   if (!writeStorage(CAST_GROUPS_KEY, normalized)) {
@@ -8867,6 +9187,20 @@ function renderCastGroupPanel(group, isUngrouped = false) {
     body.append(renameForm);
   }
 
+  const viewInCast = document.createElement('button');
+  viewInCast.type = 'button';
+  viewInCast.className = 'button button-quiet cast-group-view';
+  viewInCast.textContent = !isUngrouped && members.length === 0
+    ? 'Find ungrouped characters in Cast'
+    : 'View in Cast';
+  viewInCast.addEventListener('click', () => {
+    const filterValue = !isUngrouped && members.length === 0
+      ? 'ungrouped'
+      : isUngrouped ? 'ungrouped' : `group:${groupId}`;
+    navigateToCastMembership(filterValue);
+  });
+  body.append(viewInCast);
+
   const memberList = document.createElement('div');
   memberList.className = 'cast-group-members';
   memberList.dataset.castGroupDropzone = groupId;
@@ -8888,10 +9222,14 @@ function renderCastGroupPanel(group, isUngrouped = false) {
   if (!members.length) {
     const empty = document.createElement('p');
     empty.className = 'cast-group-empty';
-    empty.textContent = isUngrouped ? 'All characters are assigned to a cast group.' : 'No characters assigned yet. Move one here from Cast.';
+    empty.textContent = isUngrouped
+      ? characters.length ? 'All characters are assigned to a cast group.' : 'No characters have been created yet.'
+      : 'No characters assigned yet. Assign one from Cast or drag a character here.';
     memberList.append(empty);
   }
   members.forEach((character) => {
+    const memberItem = document.createElement('div');
+    memberItem.className = 'cast-group-member-item';
     const member = document.createElement('button');
     member.type = 'button';
     member.className = 'cast-group-member';
@@ -8970,7 +9308,23 @@ function renderCastGroupPanel(group, isUngrouped = false) {
       member.classList.add('is-dragging');
     });
     member.addEventListener('dragend', () => member.classList.remove('is-dragging'));
-    memberList.append(member);
+    memberItem.append(member);
+    if (!isUngrouped) {
+      const ungroup = document.createElement('button');
+      ungroup.type = 'button';
+      ungroup.className = 'button button-quiet cast-group-member-remove';
+      ungroup.textContent = 'Remove';
+      ungroup.title = `Remove ${character.name} from ${group.name}; keep their character profile`;
+      ungroup.setAttribute('aria-label', `Remove ${character.name} from ${group.name}. Keep character in Cast.`);
+      ungroup.addEventListener('click', () => {
+        if (assignCharacterToCastGroup(character.id, '', false)) {
+          focusCastGroup(groupId);
+          showToast(`${character.name} is now ungrouped. Their character profile is still in Cast.`);
+        }
+      });
+      memberItem.append(ungroup);
+    }
+    memberList.append(memberItem);
   });
   body.append(memberList);
   panel.append(body);
@@ -8990,22 +9344,39 @@ function renderCastGroups() {
 function renderCharacters() {
   const query = document.querySelector('#search-characters').value.trim().toLowerCase();
   const groupSelect = document.querySelector('#cast-group-filter');
+  const membershipSelect = document.querySelector('#cast-membership-filter');
   const allGroups = [...new Set(characters.flatMap((character) => character.groups || []))].sort((a, b) => a.localeCompare(b));
   const previousGroup = groupSelect.value;
   groupSelect.replaceChildren(new Option('All affiliations', ''), ...allGroups.map((group) => new Option(group, group)));
   groupSelect.value = allGroups.includes(previousGroup) ? previousGroup : '';
   groupSelect.classList.toggle('hidden', !allGroups.length);
   const groupFilter = groupSelect.value;
+  const previousMembership = membershipSelect.value;
+  const membershipOptions = [
+    new Option('All cast groups', ''),
+    new Option('Ungrouped', 'ungrouped'),
+    ...castGroups.map((group) => new Option(group.name, `group:${group.id}`)),
+  ];
+  membershipSelect.replaceChildren(...membershipOptions);
+  membershipSelect.value = membershipOptions.some((option) => option.value === previousMembership)
+    ? previousMembership
+    : '';
+  const membershipFilter = membershipSelect.value;
   const sortMode = document.querySelector('#cast-sort').value;
-  const filtered = characters.filter((character) => (!groupFilter || (character.groups || []).includes(groupFilter)) && [
-    character.name,
-    character.role,
-    character.species,
-    character.description,
-    ...(character.traits || []),
-    ...(character.groups || []),
-    ...(character.tags || []),
-  ].join(' ').toLowerCase().includes(query));
+  const filtered = characters.filter((character) => {
+    const assignedGroup = castGroupForCharacter(character.id);
+    const matchesMembership = !membershipFilter
+      || (membershipFilter === 'ungrouped' ? !assignedGroup : membershipFilter === `group:${assignedGroup?.id || ''}`);
+    return matchesMembership && (!groupFilter || (character.groups || []).includes(groupFilter)) && [
+      character.name,
+      character.role,
+      character.species,
+      character.description,
+      ...(character.traits || []),
+      ...(character.groups || []),
+      ...(character.tags || []),
+    ].join(' ').toLowerCase().includes(query);
+  });
   if (sortMode === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name));
   else if (sortMode === 'edited') filtered.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
   characterGrid.replaceChildren();
@@ -9089,10 +9460,10 @@ function renderCharacters() {
     const assignment = document.createElement('label');
     assignment.className = 'cast-card-group-select';
     const assignmentLabel = document.createElement('span');
-    assignmentLabel.textContent = 'Cast group';
+    assignmentLabel.textContent = 'Primary cast group';
     const assignmentSelect = document.createElement('select');
     assignmentSelect.dataset.characterId = character.id;
-    assignmentSelect.setAttribute('aria-label', `Cast group for ${character.name}`);
+    assignmentSelect.setAttribute('aria-label', `Primary cast group for ${character.name}`);
     assignmentSelect.append(new Option('Ungrouped', ''));
     castGroups.forEach((group) => assignmentSelect.append(new Option(group.name, group.id)));
     assignmentSelect.value = castGroupForCharacter(character.id)?.id || '';
@@ -9113,15 +9484,31 @@ function renderCharacters() {
   renderNavigationContentCounts();
   document.querySelector('#cast-total').textContent = `(${characters.length})`;
   emptyState.classList.toggle('hidden', characters.length > 0);
+  const clearFilters = document.querySelector('#cast-clear-filters');
   if (characters.length > 0 && filtered.length === 0) {
     emptyState.classList.remove('hidden');
-    emptyState.querySelector('h3').textContent = 'No characters found.';
-    emptyState.querySelector('p').textContent = 'Try another name or trait in your search.';
+    const selectedGroup = membershipFilter.startsWith('group:')
+      ? castGroups.find((group) => `group:${group.id}` === membershipFilter)
+      : null;
+    emptyState.querySelector('h3').textContent = selectedGroup
+      ? `No characters in ${selectedGroup.name} yet.`
+      : membershipFilter === 'ungrouped'
+        ? 'No ungrouped characters.'
+        : 'No characters found.';
+    emptyState.querySelector('p').textContent = selectedGroup
+      ? 'Assign a character from the Cast group menu, or choose another cast group.'
+      : membershipFilter === 'ungrouped'
+        ? 'Every character is already assigned to a cast group.'
+        : groupFilter
+          ? 'No characters match this affiliation. Try another filter.'
+          : 'Try a different search or cast group filter.';
     emptyState.querySelector('button').classList.add('hidden');
+    clearFilters.classList.remove('hidden');
   } else {
     emptyState.querySelector('h3').textContent = 'Your story is a blank page.';
     emptyState.querySelector('p').textContent = 'Create a character to see their card and profile details here.';
     emptyState.querySelector('button').classList.remove('hidden');
+    clearFilters.classList.add('hidden');
   }
   renderRelationEditors();
   const castSignature = characters.map((character) => `${character.id}:${character.name}`).join('|');
@@ -9414,7 +9801,7 @@ function resetForm() {
   renderRelationEditors();
   cancelDraftSave(); removeStorage(DRAFT_KEY);
   characterFormHasChanges = false;
-  document.querySelector('#autosave-status').textContent = 'Draft autosaves here';
+  document.querySelector('#autosave-status').textContent = 'Your draft saves automatically';
   updatePreview();
   const nameInput = document.querySelector('#name');
   setActiveNavigation('characters');
@@ -9463,7 +9850,13 @@ window.addEventListener('fictiontale-storage-updated', (event) => {
   const key = event.detail?.key;
   if (key) {
     pendingStorageKeys.delete(key);
-    storageProblemKeys.delete(key);
+    if (window.FictionTaleStorage.isCorrupted(key)) {
+      corruptedStorageKeys.add(key);
+    } else {
+      corruptedStorageKeys.delete(key);
+      storageProblemKeys.delete(key);
+      storageProblemMessages.delete(key);
+    }
   }
   hasSuccessfulStorageWrite = true;
   if (localStorageUnavailable && window.FictionTaleStorage.canUseLocalStorage()) {
@@ -9483,13 +9876,18 @@ window.addEventListener('fictiontale-storage-error', (event) => {
   const key = event.detail?.key || 'saved data';
   pendingStorageKeys.delete(key);
   storageProblemKeys.add(key);
+  const message = event.detail?.corrupted
+    ? event.detail.message
+    : 'A save could not be completed. Your existing saved data was left in place. Check browser storage and try again.';
+  storageProblemMessages.set(key, message);
+  if (event.detail?.corrupted) corruptedStorageKeys.add(key);
   if (window.FictionTaleStorage.hasUnavailableIndexedData()) {
     storageAvailabilityError = 'Some saved data is unavailable. Editing, deleting, and resetting are blocked to preserve recoverable data. Restore browser storage or use a backup before continuing.';
   }
   storageSaveState = pendingStorageKeys.size ? 'saving' : 'unsaved';
   updateWorkspaceStorageStatus();
   renderStorageWarning();
-  showToast(event.detail?.message || `Could not save ${key} to browser storage. Export a backup and free browser storage space.`, {
+  showToast(message, {
     label: 'Review storage settings',
     onAction: () => openSettings(true),
     persistent: true,
@@ -9693,17 +10091,24 @@ function rememberImageSources() {
 
 function setCropPreview(crop) {
   const preview = document.querySelector('#image-crop-preview');
+  const profilePreview = document.querySelector('#image-crop-profile-image');
   applyImageCrop(preview, serializeImageCrop(crop));
+  applyImageCrop(profilePreview, serializeImageCrop(crop));
   const maxPan = (crop.zoom - 1) * 50;
   ['x', 'y'].forEach((axis) => {
     const control = document.querySelector(`#image-crop-${axis}`);
+    const position = crop[axis];
     control.min = String(-maxPan);
     control.max = String(maxPan);
-    control.value = String(crop[axis]);
+    control.value = String(position);
     control.disabled = maxPan === 0;
+    control.setAttribute('aria-valuetext', `${position.toFixed(1)} percent from center`);
+    document.querySelector(`#image-crop-${axis}-value`).textContent =
+      `${position > 0 ? '+' : ''}${position.toFixed(1)}%`;
   });
   document.querySelector('#image-crop-zoom').value = String(crop.zoom);
-  document.querySelector('#image-crop-zoom-value').textContent = `${crop.zoom.toFixed(1)}×`;
+  document.querySelector('#image-crop-zoom-value').textContent =
+    `${crop.zoom.toFixed(1)}× · ${Math.round(crop.zoom * 100)}%`;
 }
 
 function openImageCropDialog(kind, source, previousSource, crop, returnFocus = imageField(kind)) {
@@ -9730,6 +10135,28 @@ function openImageCropDialog(kind, source, previousSource, crop, returnFocus = i
     const frame = document.querySelector('#image-crop-frame');
     frame.classList.toggle('is-avatar', kind === 'avatar');
     frame.classList.toggle('is-cover', kind === 'cover');
+    frame.classList.remove('show-thirds', 'show-center', 'show-crosshair');
+    const targetLabel = kind === 'avatar' ? 'Character Portrait' : 'Profile Cover';
+    const ratioLabel = kind === 'avatar' ? '1:1 · Square' : '16:9 · Landscape';
+    document.querySelector('#image-crop-title').textContent = targetLabel;
+    document.querySelector('#image-crop-target-label').textContent = targetLabel;
+    document.querySelector('#image-crop-ratio').textContent = ratioLabel;
+    frame.setAttribute('aria-label', `${targetLabel} crop area`);
+    document.querySelector('#image-crop-help').textContent = kind === 'avatar'
+      ? 'Drag to frame the portrait, or zoom in and use the arrow keys. This 1:1 square is shown as the character portrait.'
+      : 'Drag to frame the cover, or zoom in and use the arrow keys. This 16:9 landscape is shown across the character profile.';
+    ['thirds', 'center', 'crosshair'].forEach((guide) => {
+      document.querySelector(`#image-crop-guide-${guide}`).checked = false;
+    });
+    const profileContext = document.querySelector('#image-crop-profile-context');
+    profileContext.classList.toggle('is-avatar', kind === 'avatar');
+    profileContext.classList.toggle('is-cover', kind === 'cover');
+    document.querySelector('#image-crop-profile-image').src = cleanSource;
+    document.querySelector('#image-crop-profile-name').textContent =
+      document.querySelector('#name').value.trim() || 'Character name';
+    document.querySelector('#image-crop-profile-role').textContent = kind === 'avatar'
+      ? 'Character portrait'
+      : document.querySelector('#role').value.trim() || 'Profile cover';
     setCropPreview(pendingImageCrop.crop);
     imageCropDialog.showModal();
     syncModalScrollLock();
@@ -9765,6 +10192,7 @@ function closeImageCrop(confirmed) {
   }
   if (pending) imageCandidateDirtyBefore[pending.kind] = null;
   document.querySelector('#image-crop-preview').removeAttribute('src');
+  document.querySelector('#image-crop-profile-image').removeAttribute('src');
   if (imageCropDialog.open) imageCropDialog.close();
   syncImageChips();
   syncModalScrollLock();
@@ -9829,6 +10257,23 @@ document.querySelector('#image-crop-zoom').addEventListener('input', (event) => 
   setCropPreview(pendingImageCrop.crop);
 });
 
+const cropFrame = document.querySelector('#image-crop-frame');
+document.querySelector('#reset-image-crop').addEventListener('click', () => {
+  if (!pendingImageCrop) return;
+  pendingImageCrop.crop = { zoom: 1, x: 0, y: 0 };
+  setCropPreview(pendingImageCrop.crop);
+});
+
+[
+  ['thirds', 'show-thirds'],
+  ['center', 'show-center'],
+  ['crosshair', 'show-crosshair'],
+].forEach(([guide, className]) => {
+  document.querySelector(`#image-crop-guide-${guide}`).addEventListener('change', (event) => {
+    cropFrame.classList.toggle(className, event.currentTarget.checked);
+  });
+});
+
 ['x', 'y'].forEach((axis) => {
   document.querySelector(`#image-crop-${axis}`).addEventListener('input', (event) => {
     if (!pendingImageCrop) return;
@@ -9837,7 +10282,24 @@ document.querySelector('#image-crop-zoom').addEventListener('input', (event) => 
   });
 });
 
-const cropFrame = document.querySelector('#image-crop-frame');
+cropFrame.addEventListener('keydown', (event) => {
+  if (!pendingImageCrop) return;
+  const movement = {
+    ArrowLeft: ['x', -1],
+    ArrowRight: ['x', 1],
+    ArrowUp: ['y', -1],
+    ArrowDown: ['y', 1],
+  }[event.key];
+  if (!movement) return;
+  const maxPan = (pendingImageCrop.crop.zoom - 1) * 50;
+  if (maxPan === 0) return;
+  event.preventDefault();
+  const [axis, direction] = movement;
+  const step = event.shiftKey ? 5 : 1;
+  pendingImageCrop.crop[axis] = Math.min(maxPan, Math.max(-maxPan,
+    pendingImageCrop.crop[axis] + direction * step));
+  setCropPreview(pendingImageCrop.crop);
+});
 cropFrame.addEventListener('pointerdown', (event) => {
   if (!pendingImageCrop || pendingImageCrop.crop.zoom <= 1) return;
   cropFrame.setPointerCapture(event.pointerId);
@@ -11959,6 +12421,16 @@ function createLibraryBackupBundle() {
 async function exportLibraryBackup() {
   try {
     if (!ensureBackupStorageReadable()) throw new Error(storageAvailabilityError);
+    const corruptedProjectData = window.FictionTaleStorage.getCorruptedKeys().filter((key) => (
+      key === PROJECTS_STORAGE_KEY
+      || key === ACTIVE_PROJECT_STORAGE_KEY
+      || key.startsWith(`${STORAGE_PREFIX}projects.`)
+      || PROJECT_DATA_STORAGE_KEYS.has(key)
+      || key.startsWith(LEGACY_STORAGE_PREFIX)
+    ));
+    if (corruptedProjectData.length) {
+      throw new Error('A full backup was not created because some saved project data could not be read. The original stored value is preserved. Import a valid backup to recover it before editing.');
+    }
     flushPendingDrafts();
     flushPlaceDraft();
     await projectStorage.flush();
@@ -12089,6 +12561,7 @@ async function importProjectLibraryBackup(parsed) {
   });
 
   const previousProjects = [...projects];
+  const projectListWasCorrupted = isUnscopedStorageCorrupted(PROJECTS_STORAGE_KEY);
   const nextProjects = normalizeProjects([...previousProjects, ...restoredProjects]);
   const writtenKeys = [];
   let projectListUpdated = false;
@@ -12102,18 +12575,29 @@ async function importProjectLibraryBackup(parsed) {
     await projectStorage.flush();
     const verified = await Promise.all(dataWrites.map(([key, value]) => projectStorage.verify(key, value)));
     if (!verified.every(Boolean)) throw new Error('Restored project data could not be verified.');
-    if (!saveProjectList(nextProjects)) throw new Error('The restored projects could not be added to your library.');
+    if (!saveProjectList(nextProjects, { replaceCorrupted: true })) {
+      throw new Error('The restored projects could not be added to your library.');
+    }
     projectListUpdated = true;
     await projectStorage.flush();
     if (!await projectStorage.verify(PROJECTS_STORAGE_KEY, nextProjects)) {
       throw new Error('The restored project library could not be verified.');
     }
+    if (projectListWasCorrupted) clearUnscopedCorruptedStorage(PROJECTS_STORAGE_KEY);
     showToast(`Restored ${restoredProjects.length} project${restoredProjects.length === 1 ? '' : 's'} alongside your existing work.`);
   } catch (error) {
     let projectListRestored = true;
     if (projectListUpdated) {
-      projectListRestored = writeUnscopedStorage(PROJECTS_STORAGE_KEY, previousProjects);
-      if (projectListRestored) {
+      if (projectListWasCorrupted) {
+        projectListRestored = restoreUnscopedCorruptedStorage(PROJECTS_STORAGE_KEY);
+        if (projectListRestored) {
+          projects = previousProjects;
+          renderProjectLibrary();
+        }
+      } else {
+        projectListRestored = writeUnscopedStorage(PROJECTS_STORAGE_KEY, previousProjects);
+      }
+      if (projectListRestored && !projectListWasCorrupted) {
         projects = previousProjects;
         renderProjectLibrary();
         await projectStorage.flush();
@@ -12135,7 +12619,9 @@ async function rollbackStorageSnapshots(snapshots) {
   }
   await window.FictionTaleStorage.flush();
   const verified = await Promise.all(snapshots.map(([key, snapshot]) => (
-    verifyStorage(key, snapshot.exists ? snapshot.value : undefined)
+    snapshot.corrupted
+      ? Promise.resolve(projectStorage.isCorrupted(key))
+      : verifyStorage(key, snapshot.exists ? snapshot.value : undefined)
   )));
   return restored && verified.every(Boolean);
 }
@@ -12323,7 +12809,7 @@ async function importLibraryBackup(event) {
     const previous = storageUpdates.map(([key]) => [key, snapshotStorage(key)]);
     for (let index = 0; index < storageUpdates.length; index += 1) {
       const [key, value] = storageUpdates[index];
-      if (writeStorage(key, value)) continue;
+      if (writeStorage(key, value, { replaceCorrupted: true })) continue;
       const restored = await rollbackStorageSnapshots(previous.slice(0, index));
       throw new Error(restored
         ? 'Could not import the full backup. Your previous data was restored; browser storage may be full.'
@@ -12338,6 +12824,7 @@ async function importLibraryBackup(event) {
         ? 'Backup verification failed. Your previous data was restored; try importing the backup again.'
         : 'Backup verification and rollback both failed. Export any remaining data and check browser storage before continuing.');
     }
+    storageUpdates.forEach(([key]) => projectStorage.clearCorrupted(key));
 
     characters = nextCharacters;
     savedStories.splice(0, savedStories.length, ...nextStories);
@@ -13368,7 +13855,16 @@ document.querySelector('#bond-label').addEventListener('keydown', (event) => {
     addBondFromEditor();
   }
 });
-['#cast-sort', '#cast-group-filter'].forEach((selector) => document.querySelector(selector).addEventListener('input', renderCharacters));
+['#cast-sort', '#cast-group-filter', '#cast-membership-filter'].forEach((selector) => {
+  document.querySelector(selector).addEventListener('input', renderCharacters);
+});
+document.querySelector('#cast-clear-filters').addEventListener('click', () => {
+  document.querySelector('#search-characters').value = '';
+  document.querySelector('#cast-group-filter').value = '';
+  document.querySelector('#cast-membership-filter').value = '';
+  renderCharacters();
+  document.querySelector('#search-characters').focus();
+});
 document.querySelector('#cast-group-create-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const input = document.querySelector('#cast-group-name');
@@ -13443,17 +13939,35 @@ document.querySelector('#new-place').addEventListener('click', (event) => openPl
 document.querySelector('#place-empty-create').addEventListener('click', (event) => openPlaceEditor('', event.currentTarget));
 document.querySelector('#place-search').addEventListener('input', debounce(renderPlaces, 140));
 ['#place-filter-kind', '#place-sort'].forEach((selector) => document.querySelector(selector).addEventListener('input', renderPlaces));
+document.querySelector('#place-filter-reset').addEventListener('click', () => {
+  document.querySelector('#place-search').value = '';
+  document.querySelector('#place-filter-kind').value = '';
+  document.querySelector('#place-filter-kind').dispatchEvent(new Event('change', { bubbles: true }));
+  document.querySelector('#place-sort').value = 'newest';
+  document.querySelector('#place-sort').dispatchEvent(new Event('change', { bubbles: true }));
+  renderPlaces();
+});
 document.querySelector('#new-world-entry').addEventListener('click', (event) => openWorldEntryEditor('', event.currentTarget));
 document.querySelector('#world-entry-empty-create').addEventListener('click', (event) => openWorldEntryEditor('', event.currentTarget));
 document.querySelector('#world-entry-search').addEventListener('input', debounce(renderWorldEntries, 140));
 ['#world-entry-filter-category', '#world-entry-sort'].forEach((selector) => {
   document.querySelector(selector).addEventListener('input', renderWorldEntries);
 });
+document.querySelector('#world-entry-filter-reset').addEventListener('click', () => {
+  document.querySelector('#world-entry-search').value = '';
+  document.querySelector('#world-entry-filter-category').value = '';
+  document.querySelector('#world-entry-sort').value = 'newest';
+  renderWorldEntries();
+});
 document.querySelector('#world-entry-form').addEventListener('submit', saveWorldEntry);
 document.querySelector('#world-entry-close').addEventListener('click', requestWorldEntryClose);
+document.querySelector('#world-entry-breadcrumb-back').addEventListener('click', requestWorldEntryClose);
 document.querySelector('#world-entry-cancel').addEventListener('click', requestWorldEntryClose);
 document.querySelector('#world-entry-form').addEventListener('input', () => {
   worldEntryHasChanges = true;
+});
+document.querySelector('#world-entry-name').addEventListener('input', (event) => {
+  document.querySelector('#world-entry-breadcrumb-current').textContent = event.currentTarget.value.trim() || 'New entry';
 });
 document.querySelector('#world-entry-form').addEventListener('change', () => {
   worldEntryHasChanges = true;
@@ -13483,6 +13997,9 @@ document.querySelector('#world-entry-delete').addEventListener('click', () => {
 });
 document.querySelector('#place-form').addEventListener('input', (event) => {
   placeHasChanges = true;
+  if (event.target.id === 'place-name') {
+    document.querySelector('#place-breadcrumb-current').textContent = event.target.value.trim() || 'New place';
+  }
   if (event.target.id === 'place-description') {
     document.querySelector('#place-description-count').textContent = String(event.target.value.length);
   }
@@ -13496,6 +14013,7 @@ document.querySelector('#place-form').addEventListener('submit', (event) => {
   if (savePlaceFromForm()) closePlaceNow();
 });
 document.querySelector('#place-close').addEventListener('click', requestPlaceClose);
+document.querySelector('#place-breadcrumb-back').addEventListener('click', requestPlaceClose);
 document.querySelector('#place-cancel').addEventListener('click', requestPlaceClose);
 document.querySelector('#place-preview').addEventListener('click', (event) => {
   if (!document.querySelector('#place-name').value.trim()) {
@@ -13534,6 +14052,17 @@ document.querySelector('#entity-preview-edit').addEventListener('click', () => {
 });
 document.querySelector('#entity-preview-dialog').addEventListener('click', (event) => {
   if (event.target === event.currentTarget) closeEntityPreview();
+});
+document.querySelector('#entity-preview-related').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-related-kind][data-related-id]');
+  if (!button) return;
+  if (button.dataset.relatedKind === 'character') {
+    const character = characters.find((item) => item.id === button.dataset.relatedId);
+    if (character) openCharacterProfile(character, button);
+  } else if (button.dataset.relatedKind === 'story') {
+    const story = savedStories.find((item) => item.id === button.dataset.relatedId);
+    if (story) openStoryEditor(story.id, button);
+  }
 });
 document.querySelector('#entity-preview-dialog').addEventListener('close', () => {
   if (!modalDialogs.some((dialog) => dialog.open)) entityPreviewReturnFocus?.focus?.();
@@ -14032,6 +14561,11 @@ document.querySelector('#dialogue-new').addEventListener('click', () => startNew
 document.querySelector('#dialogue-workshop-form').addEventListener('submit', (event) => event.preventDefault());
 document.querySelector('#dialogue-workshop-form').addEventListener('input', scheduleDialogueDraftSave);
 document.querySelector('#dialogue-workshop-form').addEventListener('change', scheduleDialogueDraftSave);
+document.querySelector('#dialogue-character-list').addEventListener('change', renderDialogueSpeakerChoices);
+document.querySelector('#dialogue-speaker-select').addEventListener('change', (event) => {
+  document.querySelector('#dialogue-insert-speaker').disabled = !event.currentTarget.value;
+});
+document.querySelector('#dialogue-insert-speaker').addEventListener('click', insertDialogueSpeaker);
 document.querySelector('#dialogue-save-draft').addEventListener('click', () => {
   const draft = currentDialogueDraft();
   if (!draft.title) {
@@ -14057,7 +14591,15 @@ document.querySelector('#dialogue-draft-list').addEventListener('click', (event)
   const remove = event.target.closest('[data-delete-dialogue]');
   if (remove) deleteDialogueDraft(remove.dataset.deleteDialogue);
 });
+document.querySelector('#dialogue-draft-search').addEventListener('input', renderDialogueDraftList);
 document.querySelector('#story-search').addEventListener('input', debounce(renderStories, 140));
+document.querySelector('#story-clear-filters').addEventListener('click', () => {
+  document.querySelector('#story-search').value = '';
+  document.querySelector('#story-filter-kind').value = '';
+  document.querySelector('#story-filter-progress').value = '';
+  renderStories();
+  document.querySelector('#story-search').focus();
+});
 ['#story-filter-kind', '#story-filter-progress', '#story-sort'].forEach((selector) => {
   document.querySelector(selector).addEventListener('input', renderStories);
 });
@@ -14071,7 +14613,13 @@ document.querySelector('#story-dialog').addEventListener('close', () => {
   renderDialogueStories(document.querySelector('#dialogue-story').value);
   updateDialogueSaveButton();
   updateBackToTopVisibility();
-  if (storyReturnFocus instanceof HTMLElement && storyReturnFocus.isConnected) storyReturnFocus.focus();
+  const storyCard = [...document.querySelectorAll('#story-library .story-card')]
+    .find((card) => card.dataset.storyId === activeStoryId);
+  const returnFocus = storyReturnFocus instanceof HTMLElement
+    && storyReturnFocus.isConnected
+    && storyReturnFocus.getClientRects().length
+    ? storyReturnFocus : storyCard || document.querySelector('#new-story');
+  if (returnFocus instanceof HTMLElement) returnFocus.focus();
 });
 window.addEventListener('FictionTales:open-outline-scene', (event) => {
   const { storyId, chapterTitle, returnFocus } = event.detail || {};
@@ -14096,9 +14644,9 @@ window.addEventListener('FictionTales:open-outline-scene', (event) => {
   if (chapter) jumpToStoryPosition(chapter.start, chapter.headingLength);
 });
 
-function saveProjectList(nextProjects) {
+function saveProjectList(nextProjects, options) {
   const normalized = normalizeProjects(nextProjects);
-  if (!writeUnscopedStorage(PROJECTS_STORAGE_KEY, normalized)) {
+  if (!writeUnscopedStorage(PROJECTS_STORAGE_KEY, normalized, options)) {
     showToast('Project changes could not be saved. Check your browser storage space.');
     return false;
   }
@@ -15496,6 +16044,83 @@ document.querySelector('#series-library').addEventListener('click', (event) => {
   }
   const openBook = event.target.closest('[data-open-series-book]');
   if (openBook) openStoryEditor(openBook.dataset.openSeriesBook, openBook);
+  const addStory = event.target.closest('[data-series-add-story]');
+  if (addStory) {
+    const seriesId = addStory.dataset.seriesAddStory;
+    const picker = addStory.closest('.series-membership-tools')?.querySelector('[data-series-story-picker]');
+    const storyId = picker?.value || '';
+    const story = getProjectDashboardStories().find((item) => item.id === storyId);
+    if (!story || story.seriesId) {
+      showToast('Choose an ungrouped story to add to this series.');
+      return;
+    }
+    const order = getAvailableSeriesBookOrder(seriesId);
+    if (!order) {
+      showToast('This series has reached the maximum of 1,000 book positions.');
+      return;
+    }
+    if (updateSeriesBookDetails([{ id: story.id, seriesId, seriesOrder: order }],
+      `${story.title || 'Story'} added to the series.`)) {
+      [...document.querySelectorAll('[data-open-series-book]')]
+        .find((button) => button.dataset.openSeriesBook === story.id)?.focus();
+    }
+    return;
+  }
+  const action = event.target.closest('[data-series-book-action]');
+  if (!action || action.disabled) return;
+  const { seriesId, storyId } = action.dataset;
+  if (action.dataset.seriesBookAction === 'remove') {
+    const story = getProjectDashboardStories().find((item) => item.id === storyId);
+    if (!story || story.seriesId !== seriesId) {
+      showToast('This story is no longer linked to the series.');
+      renderSeriesLibrary();
+      return;
+    }
+    if (updateSeriesBookDetails([{ id: story.id, seriesId: '', seriesOrder: story.seriesOrder }],
+      `${story.title || 'Story'} removed from the series. The story was kept.`)) {
+      [...document.querySelectorAll('[data-series-story-picker]')]
+        .find((picker) => picker.dataset.seriesStoryPicker === seriesId)?.focus();
+    }
+    return;
+  }
+  const books = getSeriesBooks(seriesId);
+  const index = books.findIndex((book) => book.id === storyId);
+  const direction = action.dataset.seriesBookAction === 'move-up' ? -1 : 1;
+  const neighbor = books[index + direction];
+  const story = books[index];
+  if (!story || !neighbor) return;
+  let changes;
+  if (story.seriesOrder === neighbor.seriesOrder) {
+    const reorderedBooks = [...books];
+    [reorderedBooks[index], reorderedBooks[index + direction]] = [neighbor, story];
+    changes = reorderedBooks.map((book, position) => ({
+      id: book.id,
+      seriesId,
+      seriesOrder: position + 1,
+    }));
+  } else {
+    changes = [
+      { id: story.id, seriesId, seriesOrder: neighbor.seriesOrder },
+      { id: neighbor.id, seriesId, seriesOrder: story.seriesOrder },
+    ];
+  }
+  if (updateSeriesBookDetails(changes, `${story.title || 'Story'} moved ${direction < 0 ? 'earlier' : 'later'}.`)) {
+    const preferredAction = direction < 0 ? 'move-up' : 'move-down';
+    const controls = [...document.querySelectorAll('[data-series-book-action]')];
+    const preferred = controls.find((button) => button.dataset.storyId === storyId
+      && button.dataset.seriesBookAction === preferredAction && !button.disabled);
+    const fallback = controls.find((button) => button.dataset.storyId === storyId
+      && button.dataset.seriesBookAction !== 'remove' && !button.disabled);
+    (preferred || fallback || [...document.querySelectorAll('[data-open-series-book]')]
+      .find((button) => button.dataset.openSeriesBook === storyId))?.focus();
+  }
+});
+document.querySelector('#series-library').addEventListener('change', (event) => {
+  const picker = event.target.closest('[data-series-story-picker]');
+  if (!picker) return;
+  const add = picker.closest('.series-membership-tools')?.querySelector('[data-series-add-story]');
+  if (!add) return;
+  add.disabled = !picker.value || !getAvailableSeriesBookOrder(picker.dataset.seriesStoryPicker);
 });
 document.querySelector('#series-event-add').addEventListener('click', () => {
   const titleInput = document.querySelector('#series-event-title');
@@ -15555,6 +16180,12 @@ document.querySelector('#recently-deleted-list').addEventListener('click', (even
 document.querySelector('.settings-about-options').addEventListener('click', (event) => {
   const selected = event.target.closest('[data-about-placeholder]');
   if (!selected) return;
+  if (selected.dataset.aboutPlaceholder === 'version') {
+    const version = window.FICTION_TALE_VERSION;
+    document.querySelector('#settings-about-version').textContent = typeof version === 'string' && version
+      ? `Version ${version}`
+      : 'Version information is unavailable.';
+  }
   const isExpanded = selected.getAttribute('aria-expanded') === 'true';
   document.querySelectorAll('.settings-about-options [data-about-placeholder]').forEach((button) => {
     button.setAttribute('aria-expanded', String(button === selected && !isExpanded));
@@ -15770,6 +16401,23 @@ if (window.FictionTaleStorage.hasUnavailableIndexedData()) {
   showToast(storageAvailabilityError);
 } else if (!window.FictionTaleStorage.isAvailable()) {
   showToast('IndexedDB is unavailable. Large saves may be limited by browser storage.');
+}
+const corruptedStorageRecords = window.FictionTaleStorage.getCorruptedKeys();
+corruptedStorageRecords.forEach((key) => {
+  corruptedStorageKeys.add(key);
+  storageProblemKeys.add(key);
+  storageProblemMessages.set(key, 'Some saved data could not be read. Its original stored value has been preserved. Import a valid backup before editing the affected section.');
+});
+if (corruptedStorageRecords.length) {
+  updateWorkspaceStorageStatus();
+  renderStorageWarning();
+  if (!window.FictionTaleStorage.hasUnavailableIndexedData()) {
+    showToast('Some saved data could not be read. Its original stored value has been preserved. Import a valid backup before editing the affected section.', {
+      label: 'Open backup and storage settings',
+      onAction: () => openSettings(true),
+      persistent: true,
+    });
+  }
 }
 
 function initializeMultiTabWarning() {

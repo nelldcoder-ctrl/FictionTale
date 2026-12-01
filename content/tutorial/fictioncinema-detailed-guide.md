@@ -1,53 +1,108 @@
-### 01 · FictionCinema at a glance
+# FictionCinema Detailed Guide
 
-FictionCinema is the reader-facing home for stories published from Creative Studio. Published stories remain on this device in this browser; FictionTale does not upload them to an online library.
+FictionCinema presents stories authored in Creative Studio as a visual reading experience. This guide follows the workflow from preparing a story to reading it.
 
-### 02 · Story Library
+## 1. Understand FictionCinema
 
-The Story Library lists published stories available to this browser. Select a story to see its description, chapters, and reading status. Use **Find a story** to search the available library. If no stories have been published, the library explains where to choose one.
+**Purpose:** FictionCinema is the reader for stories you publish from Creative Studio.
 
-### 03 · Published and unpublished stories
+**Find it:** Choose **FictionCinema** from the experience navigation.
 
-Publishing is managed in **Creative Studio → Writing → Stories**. Save a story with a title and text, then choose **Publish to FictionCinema** on its story card. An unpublished story does not appear in the Story Library. Choose **Unpublish** to hide it again; its original content and saved reading progress are not deleted.
+**Steps:**
+1. Browse the story cards in the library.
+2. Choose a story to start reading, continue from its saved position, or read again if it is complete.
 
-While editing a story, switch to **Planning** mode and use **FictionCinema scenes** in the chapter sidebar to add, rename, delete, and reorder scenes for the selected chapter. A scene can have a location, an existing image reference, and a short description; all are optional. Add ordered narration, dialogue, inner-thought, or visual-change blocks under **Scene content**. Dialogue and thoughts can reference existing project characters. Visual changes can switch or clear a location/background. Scene presentation is stored separately from chapter text and never rewrites it.
+**Result:** The library opens stories published in this browser. Publishing adds a story to this library; it does not upload it online.
 
-Select **Preview Scene** to view the selected scene through the FictionCinema reader. Preview does not save reading progress. A chapter with no usable scene blocks keeps its legacy chapter-text reading experience. In a partially structured chapter, the original chapter text appears once at the first scene without usable blocks; scenes with blocks use their ordered entries. When every scene has blocks, the reader uses those entries instead of the original prose.
+## 2. Show a character portrait beside prose dialogue
 
-### 04 · Open and navigate a story
+**Purpose:** Turn a character-attributed line in your chapter text into a speaker name, dialogue box, and profile portrait.
 
-Choose **Start Reading** for the selected story. Use **Previous** and **Next** to move between entries, and the **Chapter** menu to jump to a chapter. At the end of a chapter, the reader offers the next chapter or lets you choose another. The reader can also respond to the left and right arrow keys when the Story scenes region has keyboard focus.
+**Find it:** Edit the character in **Characters**, then open the story in **Project Overview → Writing → Stories**.
 
-### 05 · Reader layout
+**Steps:**
+1. In the character editor, open **Appearance & Additional Information → Appearance & portraits**. Add an image in **Profile picture** by uploading a file with the ↑ button or pasting an image link, then save the character.
+2. In the story editor, expand **Story details** and select that character under **Characters in this story**.
+3. In the story text, put the character's exact name at the start of a line, followed immediately by a colon and a space. For example:
 
-The reader shows the story title, chapter selector, current position, and story scene. Structured scenes can also show characters above the narration or dialogue panel. Use **Back to library** to close the reader. Legacy story text and structured scene blocks are presented one entry at a time; the reading controls remain available above it.
+   ```text
+   Ava Quill: Hey!
+   ```
 
-### 06 · Dialogue, narration, and characters
+4. For another speaker, start a new line with their linked character name in the same format. Save the story and preview it.
 
-Legacy ordinary prose is narration. A line is shown as character dialogue when its speaker name matches a character linked to the story or chapter and is followed by a colon, for example `Mira: We should leave.` Structured dialogue and inner-thought blocks use explicit character references instead; thoughts have a distinct presentation and are not treated as spoken dialogue. In a structured scene, a speaking character appears on stage and remains visible until hidden or until the next scene. Add a **Character Presentation** block to show or hide a character, change their position (left, center, or right), or change their appearance. Dialogue can also choose an appearance image and position.
+**Important:** Do not put `@` before the speaker name. `@` is for mentioning a character in the writing editor; it does not mark the speaker. For example, `@Ava Quill Hey:` will not match the character. Use `Ava Quill: Hey!`.
 
-Appearance images come from the character's existing profile cover and gallery; the default portrait uses the avatar, or the cover if no avatar exists. An optional expression label such as “Happy” names the selected existing image; it does not create artwork or edit the character profile. Only available profile images are offered. If a selected image cannot load, the reader falls back to the default portrait, then to a text placeholder. Dialogue remains readable if the character or all portraits are unavailable. A character appears at most once per scene, even when multiple blocks refer to them.
+**Result:** FictionCinema displays the speaker's name and dialogue with the profile picture. If no profile picture is available, it uses the character's cover image, then a letter initial.
 
-### 07 · Locations and images
+## 3. Stage a character in scene dialogue
 
-Linked story or chapter locations can provide a name, description, and background image. Organized scenes can reference a location and optionally use its image, or reference another existing project image. Structured visual-change blocks can change/clear the current location or background. Story text can also include supported inline images. Images are optional: missing or invalid images do not prevent the text from being read, and unavailable images show a fallback or are omitted.
+**Purpose:** Put a character on stage beside structured scene dialogue, with control over their position and portrait.
 
-### 08 · Dialogue History
+**Find it:** Open the story editor's **Planning** mode, then **Scene Studio**.
 
-Open **Reader menu → Dialogue history** to review narration and dialogue entries displayed during the current reading session. History is kept in memory, is limited to the most recent 200 entries, and is cleared when you close the story or open another one. It is not a permanent transcript.
+**Steps:**
+1. Select the chapter, choose **＋ Add Scene**, then add a **＋ Dialogue** block to its timeline.
+2. Select the Dialogue block. In **Block Properties**, choose a **Character** and enter the **Dialogue text**.
+3. Set **Character position** to Left, Center, or Right. Under **Portrait / expression image**, keep the default portrait or select another image from the character profile.
+4. Arrange the Dialogue block in the timeline. Add **Character Presentation** blocks when you want to show, hide, or reposition a character separately from a line of dialogue.
+5. Check the result in **Live Scene Preview**.
 
-### 09 · Reader Preferences
+**Result:** The character appears on stage while their dialogue is shown. This is different from prose dialogue: a Scene Studio dialogue block stages the character portrait on the scene, while a `Name: line` in chapter text displays the smaller speaker portrait beside the dialogue box.
 
-Open **Reader menu → Reader settings** to choose **Text size** and **Dialogue panel** appearance. Changes apply immediately and are saved in this browser on this device. These preferences affect presentation, not the author's story.
+## 4. Add a FictionCinema background
 
-### 10 · Auto-Advance
+**Purpose:** Show a place image behind a chapter or choose a different background for an individual scene.
 
-Turn on **Auto-Advance** in **Reader menu** to move between entries automatically. Choose a minimum delay of 3, 5, or 8 seconds; longer entries receive more reading time. Auto-Advance pauses while a reader menu is open and stops at manual navigation or before chapter completion. Interactive choices are not part of the current story format.
+**Find it:** Add the image in **Worldbuilding → Places**. Then assign it from the chapter's **Location** field or from **Scene Studio**.
 
-### 11 · Reading progress and continuation
+**Steps:**
+1. Create or edit the place in **Worldbuilding → Places**. Open **Advanced details**, add an image in **Image** by uploading a file or pasting an image link, then save the place.
+2. For a chapter-wide location, edit the story and select the chapter in the left **Chapters** list. In that chapter's details, choose the place from **Location**.
+3. To set a scene-specific background, switch the story editor to **Planning → Scene Studio**, select or add a scene, and choose the place in **Scene setup → Location**.
+4. In **Scene setup → Background image**, leave **Use selected location image** to use that place's image. To use another existing image instead, select it from the list; it can come from a place, character profile, or story cover.
+5. Use **Live Scene Preview** or **Open Reader Preview** to check the image.
 
-FictionCinema saves your position separately for each published story on this device. Reopen an unfinished story in the same browser to continue. Clearing site data or changing browser or device can remove access to local progress; it is not synchronized or backed up online.
+**Result:** FictionCinema shows the place image as the chapter or scene background. The location name and description can appear even when the place has no image, so add an image separately if you want artwork behind the text.
 
-### 12 · Supported content and current limits
+## 5. Change the background during a scene
 
-The reader supports ordinary prose, paragraphs, chapter headings, linked character dialogue, structured narration/dialogue/inner-thought/visual-change blocks, character show/hide/appearance/position events, supported inline formatting, optional story or location images, and organized scenes. Structured blocks are a separate reader presentation; they do not split or copy the original chapter prose. A partially structured chapter presents its original prose once as a fallback at the first scene without usable blocks. Expression names are presentation labels for existing images; character profiles do not currently store named expression metadata. The current reader is sequential: it does not offer branching choices, full character animation, cloud publishing, or cross-device progress sync.
+**Purpose:** Change the setting at the right point in a scene.
+
+**Find it:** In **Scene Studio**, add or select a **Visual Change** block in the scene timeline.
+
+**Steps:**
+1. Select the block and open **Block Properties → Visual changes**.
+2. Under **Location change** and **Background change**, keep the current choice, clear it, or select an existing location or image.
+3. Move the block to the point where the change should happen, then check **Live Scene Preview**.
+
+**Result:** The reader fades between changed backgrounds as it advances through the scene. The fade is part of the visual change; readers do not need to take an extra step for it.
+
+## 6. Preview and review a story
+
+**Purpose:** Check the authored scene or story before reading it from the library.
+
+**Find it:** In **Scene Studio**, use **Live Scene Preview** or **Open Reader Preview**. In the story editor, use **Preview** to review the broader story.
+
+**Steps:**
+1. Watch **Live Scene Preview** as you edit a scene.
+2. Choose **Open Reader Preview** to check the selected scene in the reader.
+3. Use the story's **Preview** control to review its chapters and reading flow.
+4. While reading, use Previous/Next and the chapter selector to revisit content. **Dialogue History** shows narration and dialogue from the current reading session.
+
+**Result:** You can review scene staging and story flow before publishing or while editing. Scene preview does not change the story's saved reading position.
+
+## 7. Use reader settings and reading progress
+
+**Purpose:** Adjust the reading presentation and return to your place later.
+
+**Find it:** Open a story from the FictionCinema library, then open the reader menu and choose **Reader Settings**.
+
+**Steps:**
+1. Choose **Small**, **Normal**, or **Large** text for dialogue and narration.
+2. Choose the dialogue-box opacity that is easiest to read.
+3. Turn on **Auto-Advance** if desired and select its 3-, 5-, or 8-second minimum. Longer entries receive more reading time. Auto-Advance pauses while a reader menu is open and stops at the last entry of a chapter so you can choose when to continue.
+4. Choose **Reset to defaults** to restore the default settings.
+5. Navigate with Previous/Next or the chapter selector. Your reading position is saved on this device.
+
+**Result:** Text and opacity changes take effect immediately. Text and delay preferences are saved on this device; Auto-Advance itself applies to the current reading session. When you return to an unfinished story, choose **Continue Reading** to resume.
