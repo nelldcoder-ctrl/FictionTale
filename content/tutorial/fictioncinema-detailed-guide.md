@@ -39,7 +39,7 @@ FictionCinema presents stories authored in Creative Studio as a visual reading e
 
 **Purpose:** Put a character on stage beside structured scene dialogue, with control over their position and portrait.
 
-**Find it:** Open the story editor's **Planning** mode, then **Scene Studio**.
+**Find it:** Open the story editor and choose **Scene Studio** in the **Chapter Workspace** selector. This is separate from the **Writing / Planning** workspace view.
 
 **Steps:**
 1. Select the chapter, choose **＋ Add Scene**, then add a **＋ Dialogue** block to its timeline.
@@ -58,8 +58,8 @@ FictionCinema presents stories authored in Creative Studio as a visual reading e
 
 **Steps:**
 1. Create or edit the place in **Worldbuilding → Places**. Open **Advanced details**, add an image in **Image** by uploading a file or pasting an image link, then save the place.
-2. For a chapter-wide location, edit the story and select the chapter in the left **Chapters** list. In that chapter's details, choose the place from **Location**.
-3. To set a scene-specific background, switch the story editor to **Planning → Scene Studio**, select or add a scene, and choose the place in **Scene setup → Location**.
+2. For a chapter-wide location, edit the story, select a chapter in the **Chapter Workspace** picker, then choose the place from **Location** in that chapter's details.
+3. To set a scene-specific background, choose **Scene Studio** in the **Chapter Workspace** selector, select or add a scene, and choose the place in **Scene setup → Location**.
 4. In **Scene setup → Background image**, leave **Use selected location image** to use that place's image. To use another existing image instead, select it from the list; it can come from a place, character profile, or story cover.
 5. Use **Live Scene Preview** or **Open Reader Preview** to check the image.
 
