@@ -1,5 +1,15 @@
 # FictionTale Changelog
 
+## Version 2.0
+Release date: 2026/12/01
+
+### Changes made
+- Refined FictionCinema scene authoring, reader presentation, personalization, and practical tutorials.
+- Improved Creative Studio workflows for stories, dialogue, series, character profiles and casts, places, and world entries.
+- Expanded step-by-step tutorials for Creative Studio and FictionCinema.
+- Modernized portrait and cover image framing with accessible controls and live profile previews, while preserving existing images and crop data.
+- Strengthened storage-corruption warnings and backup recovery while maintaining compatibility with existing project data.
+
 ## Version 1.9.8
 Release date: 2026/12/01
 

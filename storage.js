@@ -6,6 +6,7 @@
   const values = new Map();
   const generations = new Map();
   const writes = new Map();
+  const corruptedValues = new Map();
   let database = null;
   let storageInitialized = false;
   let localStorageAvailable = false;
@@ -127,6 +128,44 @@
     }
   }
 
+  function reportCorruptedValue(key, raw) {
+    if (corruptedValues.has(key)) return;
+    corruptedValues.set(key, raw);
+    const message = 'Some saved data could not be read. Its original stored value has been preserved. Import a valid backup before editing the affected section.';
+    console.error(message, { key });
+    window.dispatchEvent(new CustomEvent('fictiontale-storage-error', {
+      detail: { key, message, corrupted: true },
+    }));
+  }
+
+  function isCorrupted(key) {
+    return corruptedValues.has(key);
+  }
+
+  function getCorruptedKeys() {
+    return Array.from(corruptedValues.keys());
+  }
+
+  function restoreCorrupted(key) {
+    if (!corruptedValues.has(key)) return false;
+    try {
+      localStorage.setItem(key, corruptedValues.get(key));
+      generations.set(key, (generations.get(key) || 0) + 1);
+      values.delete(key);
+      window.dispatchEvent(new CustomEvent('fictiontale-storage-updated', { detail: { key } }));
+      return true;
+    } catch (error) {
+      console.error(`Could not restore the preserved value for "${key}".`, error);
+      return false;
+    }
+  }
+
+  function clearCorrupted(key) {
+    if (!corruptedValues.delete(key)) return false;
+    window.dispatchEvent(new CustomEvent('fictiontale-storage-updated', { detail: { key } }));
+    return true;
+  }
+
   async function migrateLegacyKeys() {
     const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
       .filter((key) => key && key.startsWith('fable.'));
@@ -151,7 +190,10 @@
           localStorage.setItem(currentKey, MARKER);
         } else if (legacyRaw.length * 2 >= LARGE_RECORD_BYTES) {
           const legacyValue = parseJson(legacyRaw);
-          if (legacyValue === undefined) continue;
+          if (legacyValue === undefined) {
+            reportCorruptedValue(legacyKey, legacyRaw);
+            continue;
+          }
           await putRecord(currentKey, legacyValue);
           localStorage.setItem(currentKey, MARKER);
         } else {
@@ -173,7 +215,10 @@
         const raw = localStorage.getItem(key);
         if (raw === null || isMarker(raw) || raw.length * 2 < LARGE_RECORD_BYTES) continue;
         const value = parseJson(raw);
-        if (value === undefined) continue;
+        if (value === undefined) {
+          reportCorruptedValue(key, raw);
+          continue;
+        }
         await putRecord(key, value);
         localStorage.setItem(key, MARKER);
       } catch (error) {
@@ -200,12 +245,24 @@
     }
   }
 
+  function scanLocalStorageCorruption() {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key || !isAppKey(key)) continue;
+      const raw = localStorage.getItem(key);
+      if (raw !== null && !isMarker(raw) && parseJson(raw) === undefined) {
+        reportCorruptedValue(key, raw);
+      }
+    }
+  }
+
   async function initialize() {
     localStorageAvailable = probeLocalStorage();
     try {
       await openDatabase();
       await migrateLegacyKeys();
       await migrateLargeRecords();
+      scanLocalStorageCorruption();
       await loadIndexedRecords();
       storageInitialized = true;
       return true;
@@ -235,7 +292,11 @@
     }
     if (raw === null || isMarker(raw)) return fallback;
     const value = parseJson(raw);
-    return value === undefined ? fallback : value;
+    if (value === undefined) {
+      reportCorruptedValue(key, raw);
+      return fallback;
+    }
+    return value;
   }
 
   function queueWrite(key, generation, serialized, previousValue, hadPreviousValue) {
@@ -263,8 +324,12 @@
     return pending;
   }
 
-  function write(key, value) {
+  function write(key, value, { replaceCorrupted = false } = {}) {
     if (refuseUnavailableIndexedData(key, 'save')) return false;
+    if (isCorrupted(key) && !replaceCorrupted) {
+      reportCorruptedValue(key, corruptedValues.get(key));
+      return false;
+    }
     let serialized;
     try {
       serialized = JSON.stringify(value);
@@ -325,6 +390,10 @@
 
   function remove(key) {
     if (refuseUnavailableIndexedData(key, 'remove')) return false;
+    if (isCorrupted(key)) {
+      reportCorruptedValue(key, corruptedValues.get(key));
+      return false;
+    }
     const generation = (generations.get(key) || 0) + 1;
     try {
       localStorage.removeItem(key);
@@ -406,6 +475,7 @@
     }
     values.clear();
     writes.clear();
+    corruptedValues.clear();
   }
 
   async function getPersistenceStatus() {
@@ -441,6 +511,10 @@
     flush,
     verify,
     clearAppData,
+    isCorrupted,
+    getCorruptedKeys,
+    restoreCorrupted,
+    clearCorrupted,
     getPersistenceStatus,
     requestPersistence,
     isAvailable: () => Boolean(database),

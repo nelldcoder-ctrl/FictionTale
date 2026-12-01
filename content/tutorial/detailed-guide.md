@@ -1,39 +1,150 @@
-### 01 · Create characters
+## 01 · Open a project and use Project Overview
 
-Start with a name and short description. Everything else is optional. Put each character in one **Cast Group** to organize the cast; use tags for details that can apply to many characters. The optional questionnaire offers prompts to help you discover what a character thinks, feels, and chooses. Keep only the answers that help your story.
+**Use it for:** Seeing what belongs to a project, checking progress, and choosing a next step.
 
-### 02 · Write stories
+**Find it:** Open a project from the **Project Library**, then choose **Overview** in the workspace sidebar.
 
-Create a story from scratch or use a template. Chapters keep a long draft in order; each chapter can have notes and an in-world time, such as “Day 2” or “Year 412.” The story timeline follows chapters in this one story. FictionTale can point out possible mix-ups in ages, places, or who is present, but it never changes your writing. Use Focus mode to hide extra controls. Version history lets you compare saved drafts or restore an earlier one.
+**Steps**
+1. Review the project title, description, genre, tags, and overall word-goal progress. Choose **Edit overview** to change the project details.
+2. Select a story in **Story to review**, then choose **Open story**. If the project is new, use its **Create a story** action to begin.
+3. Use the story workflow list to jump to writing, character and place links, chapters, timeline events, continuity checks, or reading mode.
+4. Add or update the selected story's word goal and review any unfinished tasks.
 
-### 03 · Organize a book series
+**What you'll see:** Project-wide details and a guided checklist for the story you selected. The checklist reflects that story; it does not change it unless you open a step and make an edit.
 
-Create a series, then open each book’s details to add it and set its book number. Mark characters and places shared across the books. The **Series Timeline** is a shared list of important events across the whole series; you can note which book and chapter each event belongs to. It sits alongside, rather than replaces, each book’s own chapter timeline.
+## 02 · Create and organize stories
 
-### 04 · Plan and track your writing
+**Use it for:** Drafting prose, scenes, notes, and chapters in one project.
 
-The **Dashboard** shows a story’s word count, chapters, progress, and next tasks. In **Plan**, use scene cards, prompts, and the relationship map when they help. **Relationship History** records how a connection changes at a chapter or story point. A character snapshot records what that character knows, where they are, or who they trust at that point. Give both the same chapter or timeline label to see them together.
+**Find it:** **Writing → Stories**.
 
-**Story timeline:** dates chapters within one story. **Master Chronology:** brings character events, story events, and world events together across the project. Use it to compare what happens and when; it can show in-world order or writing order.
+**Steps**
+1. Choose **New story**. Add a title and write in the editor; new drafts save automatically on this device.
+2. Open **Story details** to set the type and progress, add a summary or tags, set a word goal, and link characters or places.
+3. Use **＋ Chapter** or a heading such as `## Chapter 1` to divide a longer draft. The chapter controls help you navigate and add chapter notes and timeline details.
+4. Return to the Stories list to search, filter, sort, reopen, or publish a saved story to FictionCinema.
 
-### 05 · Build your setting
+**What you'll see:** A story card you can return to, with its draft or published status. Publishing makes it available in FictionCinema in this browser; it does not upload or share it online.
 
-Use **Places** for locations. Use **World Entries** for groups, objects, rules of magic or technology, species, languages, and terms. Add tags to make things easier to find.
+## 03 · Create characters and manage the cast
 
-### 06 · Save and back up your work
+**Use it for:** Keeping character profiles and group membership organized, then connecting the right characters to a story.
 
-The header shows whether your latest changes are **Saved** on this device and whether a backup is due. Open it to reach **Settings → Data & Storage** and export a full backup. Importing a new backup adds a separate project; replacing matching older data asks you first. Your work is not stored online, so keep a backup somewhere separate from this browser and device.
+**Find it:** **Characters → Character editor**, **Cast**, or **Cast Groups**.
 
-### 07 · Appearance and offline use
+**Steps**
+1. In **Character editor**, choose **New character**, enter a name, fill in any profile sections you need, and choose **Save character**.
+2. Open **Cast** to find and open profiles. Use search, sort, or the cast-group filter to narrow the list.
+3. In **Cast**, assign a character to one primary group with the group menu, or move them between groups in **Cast Groups**. Choose **Ungrouped** to remove group membership without deleting the profile.
+4. To use a character in a story, open that story, go to **Story details → Characters in this story**, and select the profile.
 
-Choose a light or dark theme in **Settings → Appearance**. When opened from a secure website or local server, FictionTale can be installed and used without internet. Your writing still stays in this browser on this device; offline use is not an online backup.
+**What you'll see:** One saved character profile that can be included in stories and assigned to a cast group. Removing group membership does not remove the character from the project.
 
-### 08 · Draft conversations
+## 04 · Build places and world information
 
-Use **Dialogue** to try out a conversation before adding it to your story. Choose who is speaking and note how the conversation feels. Add it to a story when you are ready.
+**Use it for:** Recording locations separately from other facts about your fictional world.
 
-### 09 · Publish for FictionCinema
+**Find it:** Expand **Worldbuilding** in the sidebar, then choose **Places** or **World Entries**.
 
-In **Writing → Stories**, save a story with a title and text. Choose **Publish to FictionCinema** on its story card to make it appear in the Story Library in this browser on this device. Publishing does not upload or share the story online. Choose **Unpublish** to hide it from the library; the original story and its reading progress remain intact.
+**Steps**
+1. In **Places**, choose **New place** and add a name. Add a description, image, or notes as needed. **Part of** is an optional map-context note, not a linked parent place.
+2. In the place editor, link characters who belong there or stories that feature it, then save. Use search or the type filter to find places later.
+3. In **World Entries**, choose **New entry**, name it, select an existing category, and add a summary or details. Tags are optional.
+4. Use the search, category filter, or sort controls to find saved entries later. Open an entry to read its full details or edit it.
 
-> **Keep your work safe:** your writing is not backed up online. Export a full backup regularly and keep a copy somewhere separate from this browser and device.
+**What you'll see:** Places can be connected to stories and characters. World Entries hold independent facts—such as groups, artifacts, rules, species, or languages—and are not linked to Places.
+
+## 05 · Group related stories into a series
+
+**Use it for:** Keeping existing books in reading order and recording details they share.
+
+**Find it:** **Writing → Series**.
+
+**Steps**
+1. Choose **Create a series**, add its name, and save it.
+2. Add existing stories to the series from the series page, or open a story and set its series and book number in **Story details**.
+3. Use the series controls to open a book or adjust its order. Edit the series to add shared characters, shared places, or an event in the series timeline.
+
+**What you'll see:** The existing stories grouped in book order with shared series information. A series does not create copies of its books; removing a book or deleting the series does not delete the story.
+
+## 06 · Plan across the project
+
+**Use it for:** Finding an idea, outlining scenes, and seeing how characters and events connect across your project.
+
+**Find it:** Choose **Planning** in the workspace sidebar. Start on **Start here**; expand **Advanced planning** to reach the other tools.
+
+### Make a writing prompt
+
+**Use it for:** Finding a new story idea from a character or place you already know.
+
+**Find it:** **Planning → Start here → Make a writing prompt**, or **Advanced planning → What if?**.
+
+**Steps:** Select a character and place, or leave either set to **Surprise me**. Choose **Make a prompt**, then choose **Add this spark to the outline** if you want to keep it as a card.
+
+**Result:** A prompt using at least one character or place from your project. Add one first if both lists are empty.
+
+### Add and arrange plot-outline cards
+
+**Use it for:** Breaking an idea into scene or story-beat reminders.
+
+**Find it:** **Planning → Advanced planning → Plot outline**.
+
+**Steps:** Optionally choose a story, enter a scene or beat, and choose **Add scene card**. Open the optional fields to add a summary or act. Move cards between acts, reorder them, or link a card to a chapter.
+
+**Result:** A rearrangeable outline. It is a planning aid, not text inserted into your manuscript.
+
+### Review character relationships
+
+**Use it for:** Seeing saved character connections and recording how they change.
+
+**Find it:** Add connections in character profiles, then go to **Planning → Advanced planning → Relationships**.
+
+**Steps:** Choose **Connection map** or **Matrix**, then select a character or connection. Open **Track changes over time** to record a status at a chapter or timeline point.
+
+**Result:** A map of saved connections and a history of recorded changes. Matching character snapshots appear alongside a change when they use the same chapter or timeline label.
+
+### Add a project event to the master timeline
+
+**Use it for:** Comparing dated world events with character life events and stories.
+
+**Find it:** **Planning → Advanced planning → Master timeline**.
+
+**Steps:** Enter when an event happens and what happened, then choose **Add event**. The optional fields can link a character or story and note what the character knows. Use **Order** to switch between in-world chronology and writing order.
+
+**Result:** A project chronology showing your events alongside character life events and stories.
+
+### Collect visual inspiration
+
+**Use it for:** Keeping reference images, colors, and short notes with a character, story, or place.
+
+**Find it:** **Planning → Advanced planning → Mood boards**.
+
+**Steps:** Choose **Character**, **Story**, or **Place**, then select an item. Add an image link, tags, or a note; choose an accent color if you like. Choose **Pin inspiration**, then use the board filters to browse saved cards.
+
+**Result:** An inspiration card attached to the selected item. Add at least an image, tags, or a note.
+
+## 07 · Plan and stage an individual story
+
+**Use it for:** Tracking writing tasks and continuity for one story, or preparing staged scenes for FictionCinema.
+
+**Find it:** Open a story from **Writing → Stories**, then switch from **Writing** to **Planning**.
+
+**Steps**
+1. Set a daily word target and use **Margin notes & to-do** to keep reminders and tasks separate from the manuscript.
+2. Open **Pacing & continuity** to review chapter timing, locations, and character snapshots. Checks are suggestions; they do not rewrite the story.
+3. Under **Additional story options**, open **Version history** to compare saved versions or restore one into the editor. A restored version does not replace the saved story until you save.
+4. For staged FictionCinema scenes, open **Scene Studio**, choose a chapter, and add scenes and timeline blocks. Use its preview while arranging narration, dialogue, thoughts, character presentation, and visual changes.
+
+**What you'll see:** Story-specific notes and checks stay with the story. Scene Studio presentation is authored separately from the manuscript; use the **FictionCinema Detailed Guide** for block-by-block scene instructions.
+
+## 08 · Save and back up your work
+
+**Use it for:** Keeping a separate copy of projects stored in this browser.
+
+**Find it:** Open the save-status button in the workspace header, then choose **Settings → Data & Storage**.
+
+**Steps**
+1. Choose the export or backup option and save the file somewhere outside this browser.
+2. To restore later, return to **Data & Storage** and import the backup. Review the confirmation before replacing or combining existing data.
+
+**What you'll get:** A portable backup file. FictionTale stores work on this device; it is not automatically backed up online.

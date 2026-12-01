@@ -1,9 +1,9 @@
-1. **Create a project.** A project keeps its stories, characters, places, and plans together. Try an editable sample project to see how they connect, or create your own.
-2. **Write a story.** Open **Writing → Stories**, choose **New story**, and start typing. Your draft saves on this device. Add chapters or notes whenever they help.
-3. **Organize your cast.** Start each character with a name and short description. Put them in a **Cast Group** such as Main or Supporting; use tags for details like “Mage” or “Merchant.”
-4. **Build your setting.** Use **Worldbuilding → Places** for locations. Use **World Entries** for things such as groups, objects, magic, species, languages, or terms you want to remember.
-5. **Find your next step.** Use a prompt or scene card to get an idea moving. Search from the top of the workspace to find characters, stories, places, or world entries.
-6. **Share a story with FictionCinema on this device.** In **Writing → Stories**, save a story with a title and text, then choose **Publish to FictionCinema** on its story card. It will appear in FictionCinema’s Story Library in this browser. Unpublishing hides it from the library without deleting the story.
-7. **Keep a backup.** Check the workspace header for save and backup status. Open it to reach **Settings → Data & Storage** and export a full backup. New backup imports become separate projects; replacing matching older data asks for confirmation. You can also download stories as Markdown, plain text, Word (.docx), or EPUB, and print profiles or story previews to PDF.
+1. **Open a project.** From the Project Library, open a sample project or create your own. In the workspace, choose **Overview** in the sidebar to review your project details and progress. Your work is saved on this device.
+2. **Start a story.** Choose **Writing → Stories → New story**, add a title, and start writing. Your draft appears in the Stories list so you can return to it.
+3. **Add characters.** Open **Characters → Character editor**, create a profile, and save it. In your story editor, open **Story details** and select the characters who appear in that story. Use **Cast** to browse the profiles and assign a primary **Cast Group**.
+4. **Build the setting.** Under **Worldbuilding**, add a **Place** for a location and link it to stories or characters when useful. Add a separate **World Entry** for things like a group, artifact, rule, species, or language.
+5. **Group related stories.** Choose **Writing → Series → Create a series**. Add existing stories and set their book order; the stories remain their own records.
+6. **Plan your next step.** Choose **Planning** in the sidebar. On **Start here**, make a prompt or add a scene card. Open **Advanced planning** for the relationship map, master timeline, mood boards, more prompts, and plot outline.
+7. **Plan inside a story.** Open a story and switch to **Planning** for its writing goal, notes and to-do list, continuity checks, and **Scene Studio**. Scene Studio stages the scenes that will appear in FictionCinema; its scene blocks are separate from the manuscript text.
 
-> Your work is stored in this browser, not in the cloud. Clearing this browser’s site data, switching browser profiles, or losing the device can remove it. Export a full backup and keep it somewhere separate.
+For clear steps and the expected result of each tool, open **Help & guides → Creative Studio Detailed Guide**. To keep a separate copy of your work, open **Settings → Data & Storage** and export a backup.

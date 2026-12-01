@@ -131,6 +131,7 @@
   function appendDialogue(container, character, text, { portrait = true } = {}) {
     const dialogue = document.createElement('article');
     dialogue.className = `cinema-reader-dialogue${portrait ? '' : ' cinema-reader-dialogue-no-portrait'}`;
+    dialogue.dataset.characterId = character.id || '';
     const copy = document.createElement('div');
     copy.className = 'cinema-reader-dialogue-copy';
     const speaker = document.createElement('h4');
@@ -672,22 +673,61 @@
     description.textContent = presentation.sceneDescription || '';
     description.classList.toggle('hidden', !presentation.sceneDescription);
 
-    let background = scene.querySelector('.cinema-reader-background');
-    if (!presentation.background || !storyText.validImageSource(presentation.background)) {
-      background?.remove();
+    const source = presentation.background && storyText.validImageSource(presentation.background)
+      ? presentation.background : '';
+    const backgrounds = [...scene.querySelectorAll('.cinema-reader-background')];
+    if (!source) {
+      scene.dataset.backgroundSource = '';
+      backgrounds.forEach(fadeOutReaderBackground);
       return;
     }
-    if (background?.getAttribute('src') === presentation.background) return;
-    background?.remove();
-    background = document.createElement('img');
+    const currentBackground = backgrounds.find((background) => background.dataset.source === source);
+    if (currentBackground) {
+      scene.dataset.backgroundSource = source;
+      currentBackground.classList.remove('is-entering', 'is-leaving');
+      backgrounds.filter((background) => background !== currentBackground).forEach(fadeOutReaderBackground);
+      return;
+    }
+
+    scene.dataset.backgroundSource = source;
+    const background = document.createElement('img');
     background.className = 'cinema-reader-background';
+    background.dataset.source = source;
+    background.classList.add('is-entering');
     background.alt = '';
     background.setAttribute('aria-hidden', 'true');
     background.loading = 'eager';
     background.decoding = 'async';
+    let revealed = false;
+    const revealBackground = () => {
+      if (revealed) return;
+      revealed = true;
+      if (scene.dataset.backgroundSource !== source) {
+        background.remove();
+        return;
+      }
+      requestAnimationFrame(() => {
+        background.classList.remove('is-entering');
+        backgrounds.forEach(fadeOutReaderBackground);
+      });
+    };
+    background.addEventListener('load', revealBackground, { once: true });
     background.addEventListener('error', () => background.remove(), { once: true });
-    background.src = presentation.background;
+    background.src = source;
     scene.prepend(background);
+    if (background.complete && background.naturalWidth) revealBackground();
+  }
+
+  function fadeOutReaderBackground(background) {
+    if (background.classList.contains('is-leaving')) return;
+    background.classList.add('is-leaving');
+    const removeBackground = () => {
+      if (background.classList.contains('is-leaving')) background.remove();
+    };
+    background.addEventListener('transitionend', (event) => {
+      if (event.propertyName === 'opacity') removeBackground();
+    }, { once: true });
+    setTimeout(removeBackground, 400);
   }
 
   function createStageCharacter(actor) {
@@ -814,6 +854,16 @@
     if (!actors.length && !existing.size) stage.hidden = true;
   }
 
+  function updateActiveSpeaker(scene, entry) {
+    const activeCharacterId = entry?.matches('.cinema-reader-dialogue')
+      ? entry.dataset.characterId : '';
+    scene.querySelectorAll('.cinema-reader-stage-character').forEach((figure) => {
+      const isSpeaking = Boolean(activeCharacterId && figure.dataset.characterId === activeCharacterId);
+      figure.classList.toggle('is-speaking', isSpeaking);
+      figure.classList.toggle('is-listening', Boolean(activeCharacterId && !isSpeaking));
+    });
+  }
+
   function getCurrentScene(chapter) {
     if (session.currentScene && session.currentSceneIndex === session.chapterIndex) return session.currentScene;
     session.currentScene = appendScene(
@@ -865,6 +915,7 @@
     actions.append(chapterAction, libraryAction);
     completion.append(actions);
     replaceSceneBodyContent(scene, completion);
+    updateActiveSpeaker(scene, null);
     if (scene.parentElement !== scenes) scenes.replaceChildren(scene);
   }
 
@@ -897,6 +948,7 @@
       } else {
         replaceSceneBodyContent(scene, content);
       }
+      updateActiveSpeaker(scene, content);
       if (scene.parentElement !== scenes) scenes.replaceChildren(scene);
     }
 
@@ -1128,6 +1180,58 @@
     });
   }
 
+  function renderScenePreview(container, {
+    chapterTitle = '',
+    defaultLocation = null,
+    scene,
+    characters = [],
+    places = [],
+  } = {}) {
+    if (!(container instanceof HTMLElement)) {
+      console.error('FictionCinema could not render a scene preview without a valid container.');
+      return;
+    }
+    container.replaceChildren();
+    if (!scene || typeof scene.id !== 'string') {
+      container.textContent = 'Select or add a scene to preview it here.';
+      return;
+    }
+
+    const location = scene.locationId
+      ? places.find((place) => place.id === scene.locationId) || null
+      : defaultLocation;
+    const { entries, entryContexts } = buildStructuredEntries([scene], location, characters, places, []);
+    const background = scene.backgroundSource && storyText.validImageSource(scene.backgroundSource)
+      ? scene.backgroundSource
+      : location?.image && storyText.validImageSource(location.image) ? location.image : '';
+    const previewChapter = {
+      title: chapterTitle || '',
+      entries,
+      entryContexts: entryContexts.length ? entryContexts : [{
+        sceneTitle: scene.title || '',
+        sceneDescription: scene.description || '',
+        location,
+        background,
+        characters: [],
+      }],
+      structured: true,
+      location,
+    };
+    const preview = appendScene(previewChapter, 0, 1, document.createElement('div'));
+    const body = preview.querySelector('.cinema-reader-scene-body');
+    if (entries.length) {
+      entries.forEach((entry) => body.append(entry));
+    } else {
+      const empty = document.createElement('p');
+      empty.className = 'cinema-reader-empty-entry';
+      empty.textContent = 'Add a readable block to preview this scene.';
+      body.append(empty);
+    }
+    applyEntryPresentation(preview, previewChapter, Math.max(0, entries.length - 1));
+    updateActiveSpeaker(preview, entries.at(-1));
+    container.append(preview);
+  }
+
   readerExperience.connect({
     advance: () => navigateNext({ automatic: true }),
     getAutoAdvanceState,
@@ -1172,5 +1276,5 @@
     if (event.target === dialog) dialog.close();
   });
 
-  window.FictionCinemaReader = Object.freeze({ open, previewScene });
+  window.FictionCinemaReader = Object.freeze({ open, previewScene, renderScenePreview });
 })();
