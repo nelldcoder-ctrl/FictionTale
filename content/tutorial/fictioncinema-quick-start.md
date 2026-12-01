@@ -10,5 +10,6 @@ Use FictionCinema to read stories prepared in Creative Studio. Follow these step
 6. **Stage scene dialogue and changes.** In a Scene Studio Dialogue block, choose a character, position, and portrait. Use Visual Change blocks to switch a location or background mid-scene; FictionCinema fades between changed backgrounds.
 7. **Preview your work.** Use **Live Scene Preview** while editing, or **Open Reader Preview** to try the selected scene in the reader. Use the story's **Preview** control to review the wider story.
 8. **Read and personalize.** Open a story from the library, use Previous/Next and the chapter selector to navigate, and open **Reader Settings** to adjust text size, dialogue-box opacity, or Auto-Advance. Reading position is saved on this device so you can continue later.
+9. **Export a standalone reader.** Choose **Export Web Edition** on a published story. Extract the ZIP and open `index.html` directly, or place the package on a static host. The export includes the story, reader, and referenced media without changing the FictionTale project.
 
 For detailed steps and tips, open the FictionCinema Detailed Guide from the Tutorials section.

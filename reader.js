@@ -1,4 +1,5 @@
 (() => {
+  const READER_TRANSITION_MS = 180;
   const dialog = document.querySelector('#cinema-reader-dialog');
   const scenes = document.querySelector('#cinema-reader-scenes');
   const title = document.querySelector('#cinema-reader-title');
@@ -10,6 +11,12 @@
   const storyText = window.FictionTaleStoryText;
   const readerExperience = window.FictionCinemaReaderExperience;
   let session = null;
+  const getReaderMotionDelay = (milliseconds) => (
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || document.documentElement.classList.contains('accessibility-reduced-motion')
+      ? 0
+      : milliseconds
+  );
   if (!readerExperience) {
     console.error('FictionCinema reader preferences and history did not finish loading.');
     return;
@@ -721,13 +728,18 @@
   function fadeOutReaderBackground(background) {
     if (background.classList.contains('is-leaving')) return;
     background.classList.add('is-leaving');
+    let cleanupTimer = 0;
     const removeBackground = () => {
+      window.clearTimeout(cleanupTimer);
       if (background.classList.contains('is-leaving')) background.remove();
     };
     background.addEventListener('transitionend', (event) => {
       if (event.propertyName === 'opacity') removeBackground();
     }, { once: true });
-    setTimeout(removeBackground, 400);
+    cleanupTimer = window.setTimeout(
+      removeBackground,
+      getReaderMotionDelay(READER_TRANSITION_MS + 40),
+    );
   }
 
   function createStageCharacter(actor) {
@@ -838,7 +850,7 @@
       const slot = stage.querySelector(`.cinema-reader-character-slot[data-position="${position}"]`);
       slot.append(figure);
       if (figure.classList.contains('is-entering')) {
-        setTimeout(() => figure.classList.remove('is-entering'), 220);
+        setTimeout(() => figure.classList.remove('is-entering'), getReaderMotionDelay(READER_TRANSITION_MS));
       }
     });
     existing.forEach((figure, id) => {
@@ -849,7 +861,7 @@
           figure.remove();
           if (!stage.querySelector('.cinema-reader-stage-character:not(.is-leaving)')) stage.hidden = true;
         }
-      }, 180);
+      }, getReaderMotionDelay(READER_TRANSITION_MS));
     });
     if (!actors.length && !existing.size) stage.hidden = true;
   }
@@ -939,7 +951,6 @@
         : `Chapter ${session.chapterIndex + 1} of ${session.chapters.length} · No content`;
       const scene = getCurrentScene(chapter);
       applyEntryPresentation(scene, chapter, session.entryIndex);
-      const sceneBody = scene.querySelector('.cinema-reader-scene-body');
       if (!content) {
         const empty = document.createElement('p');
         empty.className = 'cinema-reader-empty-entry';

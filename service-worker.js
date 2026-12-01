@@ -9,34 +9,10 @@ const CORE_FILES = [
   './app-version.js',
   './storage.js',
   './script.js',
-  './features.js',
-  './reader-experience.js',
-  './reader.js',
 ];
+// Lazy feature scripts are cached by the fetch handler when first requested.
 const CORE_PATHS = new Set(CORE_FILES.map((file) => new URL(file, self.location).pathname));
 
-// Nice to have offline (documentation, icons, fonts, manifest). Missing files never block installation.
-const OPTIONAL_FILES = [
-  './manifest.json',
-  './content/changelogs.md',
-  './content/tutorial/quick-start.md',
-  './content/tutorial/detailed-guide.md',
-  './content/tutorial/fictioncinema-quick-start.md',
-  './content/tutorial/fictioncinema-detailed-guide.md',
-  './icon.svg',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
-  './screenshots/fiction-tale-desktop.png',
-  './screenshots/fiction-tale-mobile.png',
-  './fonts/eb-garamond-400-normal.woff2',
-  './fonts/eb-garamond-500-normal.woff2',
-  './fonts/eb-garamond-600-normal.woff2',
-  './fonts/eb-garamond-400-italic.woff2',
-  './fonts/eb-garamond-500-italic.woff2',
-  './fonts/karla-400-normal.woff2',
-  './fonts/karla-600-normal.woff2',
-];
 const DOCUMENTATION_PATHS = new Set([
   './content/changelogs.md',
   './content/tutorial/quick-start.md',
@@ -56,10 +32,6 @@ self.addEventListener('install', (event) => {
     const missingCore = await cacheAll(cache, CORE_FILES);
     if (missingCore.length) {
       throw new Error(`Required files could not be cached: ${missingCore.join(', ')}`);
-    }
-    const missingOptional = await cacheAll(cache, OPTIONAL_FILES);
-    if (missingOptional.length) {
-      console.warn('Fiction Tale: these optional files were not cached (check they exist on the server):', missingOptional.join(', '));
     }
   })());
 });

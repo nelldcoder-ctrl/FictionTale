@@ -145,6 +145,7 @@
 
 **Steps**
 1. Choose the export or backup option and save the file somewhere outside this browser.
-2. To restore later, return to **Data & Storage** and import the backup. Review the confirmation before replacing or combining existing data.
+2. To restore one project, use **Project Library → Export project** and later choose **Import project file**. The project file includes FictionCinema scene timelines and embeds referenced images when they can be read. Import adds a separate project; it does not overwrite existing projects.
+3. To restore or transfer the whole library, return to **Data & Storage** and import the full backup. Review the confirmation before replacing or combining existing library data.
 
-**What you'll get:** A portable backup file. FictionTale stores work on this device; it is not automatically backed up online.
+**What you'll get:** A portable, editable project backup or full-library backup. FictionTale stores work on this device; it is not automatically backed up online. A project file with an unreadable required image is not exported; older project files with external image links may show an availability warning when imported.
