@@ -128,9 +128,9 @@
     dialogue.append(portrait);
   }
 
-  function appendDialogue(container, character, text) {
+  function appendDialogue(container, character, text, { portrait = true } = {}) {
     const dialogue = document.createElement('article');
-    dialogue.className = 'cinema-reader-dialogue';
+    dialogue.className = `cinema-reader-dialogue${portrait ? '' : ' cinema-reader-dialogue-no-portrait'}`;
     const copy = document.createElement('div');
     copy.className = 'cinema-reader-dialogue-copy';
     const speaker = document.createElement('h4');
@@ -138,11 +138,219 @@
     speaker.textContent = character.name;
     const line = document.createElement('p');
     line.className = 'cinema-reader-dialogue-line';
-    appendInline(line, text);
+    appendLines(line, text.split('\n'));
     copy.append(speaker, line);
     dialogue.append(copy);
-    appendPortrait(dialogue, character);
+    if (portrait) appendPortrait(dialogue, character);
     container.append(dialogue);
+  }
+
+  function appendStructuredText(container, text) {
+    text.trim().split(/\n[ \t]*\n+/).filter((paragraph) => paragraph.trim()).forEach((paragraph) => {
+      const line = document.createElement('p');
+      line.className = 'cinema-reader-structured-paragraph';
+      appendLines(line, paragraph.split('\n'));
+      container.append(line);
+    });
+  }
+
+  function isUsableBlock(block) {
+    if (block.type === 'visual') {
+      return Boolean(block.locationId || block.clearLocation || block.backgroundSource || block.clearBackground);
+    }
+    if (block.type === 'character') {
+      if (!block.characterId) return false;
+      if (['show', 'hide'].includes(block.action)) return true;
+      if (block.action === 'expression') return Boolean(block.expression || block.portraitSource);
+      if (block.action === 'position') return ['left', 'center', 'right'].includes(block.position);
+      return false;
+    }
+    return typeof block.text === 'string' && Boolean(block.text.trim());
+  }
+
+  function characterDefaultPortrait(character) {
+    if (character?.avatar && storyText.validImageSource(character.avatar)) return character.avatar;
+    if (character?.cover && storyText.validImageSource(character.cover)) return character.cover;
+    return '';
+  }
+
+  function getCharacterState(characterId, charactersById, characterStates) {
+    if (!characterId) return null;
+    if (!characterStates.has(characterId)) {
+      characterStates.set(characterId, {
+        id: characterId,
+        character: charactersById.get(characterId) || null,
+        visible: false,
+        position: 'center',
+        expression: '',
+        portraitSource: '',
+      });
+    }
+    return characterStates.get(characterId);
+  }
+
+  function applyCharacterAppearance(state, block) {
+    if (block.portraitSource === '__default__') {
+      state.portraitSource = '';
+      state.expression = '';
+    } else if (block.portraitSource && storyText.validImageSource(block.portraitSource)) {
+      state.portraitSource = block.portraitSource;
+      state.expression = block.expression || '';
+    } else if (block.expression) {
+      state.expression = block.expression;
+    }
+  }
+
+  function createCharacterPresentationChange(block, charactersById, characterStates) {
+    const state = getCharacterState(block.characterId, charactersById, characterStates);
+    if (!state) return null;
+    if (block.action === 'show') {
+      state.visible = true;
+      if (['left', 'center', 'right'].includes(block.position)) state.position = block.position;
+      applyCharacterAppearance(state, block);
+    } else if (block.action === 'hide') {
+      state.visible = false;
+    } else if (block.action === 'expression') {
+      applyCharacterAppearance(state, block);
+    } else if (block.action === 'position') {
+      if (['left', 'center', 'right'].includes(block.position)) state.position = block.position;
+    }
+
+    const name = state.character?.name || 'Unavailable character';
+    const details = {
+      show: `${name} appears`,
+      hide: `${name} leaves`,
+      expression: `${name} changes expression${block.expression ? ` · ${block.expression}` : ''}`,
+      position: `${name} moves to ${block.position}`,
+    };
+    const change = document.createElement('article');
+    change.className = 'cinema-reader-character-change';
+    const heading = document.createElement('h4');
+    heading.textContent = 'Character presentation';
+    const detail = document.createElement('p');
+    detail.textContent = details[block.action] || `${name} presentation updated`;
+    change.append(heading, detail);
+    return change;
+  }
+
+  function createStructuredBlock(block, charactersById, location, characterStates) {
+    if (block.type === 'narration') {
+      const narration = document.createElement('article');
+      narration.className = 'cinema-reader-narration cinema-reader-structured-narration';
+      appendStructuredText(narration, block.text);
+      return narration;
+    }
+    if (block.type === 'dialogue') {
+      const character = charactersById.get(block.characterId) || {
+        name: block.characterId ? 'Unavailable character' : 'Unspecified character',
+      };
+      const state = getCharacterState(block.characterId, charactersById, characterStates);
+      if (state) {
+        state.visible = true;
+        if (['left', 'center', 'right'].includes(block.position)) state.position = block.position;
+        applyCharacterAppearance(state, block);
+      }
+      return createStructuredDialogue(character, block.text);
+    }
+    if (block.type === 'character') {
+      return createCharacterPresentationChange(block, charactersById, characterStates);
+    }
+    if (block.type === 'thought') {
+      const character = charactersById.get(block.characterId);
+      const thought = document.createElement('article');
+      thought.className = 'cinema-reader-thought';
+      const speaker = document.createElement('h4');
+      speaker.className = 'cinema-reader-thought-speaker';
+      speaker.textContent = `${character?.name || (block.characterId ? 'Unavailable character' : 'Unspecified character')} · Inner thought`;
+      const text = document.createElement('div');
+      text.className = 'cinema-reader-thought-text';
+      appendStructuredText(text, block.text);
+      thought.append(speaker, text);
+      return thought;
+    }
+    const change = document.createElement('article');
+    change.className = 'cinema-reader-visual-change';
+    const heading = document.createElement('h4');
+    heading.textContent = 'Visual change';
+    const detail = document.createElement('p');
+    const parts = [];
+    if (block.locationId || block.clearLocation) {
+      parts.push(location ? `Location · ${location.name}` : 'Location cleared or unavailable');
+    }
+    if (block.backgroundSource) parts.push('Background updated');
+    else if (block.clearBackground) parts.push('Background cleared');
+    else if (block.locationId || block.clearLocation) {
+      parts.push(location?.image && storyText.validImageSource(location.image)
+        ? 'Location background applied' : 'Background cleared or unavailable');
+    }
+    detail.textContent = parts.join(' · ') || 'No visual change selected.';
+    change.append(heading, detail);
+    return change;
+  }
+
+  function createStructuredDialogue(character, text) {
+    const holder = document.createElement('div');
+    appendDialogue(holder, character, text, { portrait: false });
+    return holder.firstElementChild;
+  }
+
+  function buildStructuredEntries(scenes, defaultLocation, characters, places, legacyEntries) {
+    const entries = [];
+    const entryContexts = [];
+    const charactersById = new Map(characters.map((character) => [character.id, character]));
+    let legacyFallbackUsed = false;
+    scenes.forEach((scene) => {
+      const characterStates = new Map();
+      let location = scene.locationId
+        ? places.find((place) => place.id === scene.locationId) || null
+        : defaultLocation;
+      let background = scene.backgroundSource && storyText.validImageSource(scene.backgroundSource)
+        ? scene.backgroundSource
+        : location?.image && storyText.validImageSource(location.image) ? location.image : '';
+      const blocks = (Array.isArray(scene.blocks) ? scene.blocks : [])
+        .filter((block) => block && ['narration', 'dialogue', 'thought', 'visual', 'character'].includes(block.type) && isUsableBlock(block))
+        .slice()
+        .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+      if (!blocks.some((block) => block.type !== 'character') && !legacyFallbackUsed && legacyEntries.length) {
+        legacyFallbackUsed = true;
+        legacyEntries.forEach((entry) => {
+          entries.push(entry);
+          entryContexts.push({
+            sceneTitle: scene.title,
+            sceneDescription: scene.description,
+            location,
+            background,
+            characters: [],
+          });
+        });
+      }
+      blocks.forEach((block) => {
+        if (block.type === 'visual') {
+          const locationChanged = Boolean(block.locationId || block.clearLocation);
+          if (block.clearLocation) location = null;
+          else if (block.locationId) location = places.find((place) => place.id === block.locationId) || null;
+          if (block.clearBackground) background = '';
+          else if (block.backgroundSource && storyText.validImageSource(block.backgroundSource)) {
+            background = block.backgroundSource;
+          } else if (locationChanged) {
+            background = location?.image && storyText.validImageSource(location.image) ? location.image : '';
+          }
+        }
+        const entry = createStructuredBlock(block, charactersById, location, characterStates);
+        if (!entry) return;
+        entries.push(entry);
+        entryContexts.push({
+          sceneTitle: scene.title,
+          sceneDescription: scene.description,
+          location,
+          background,
+          characters: [...characterStates.values()]
+            .filter((state) => state.visible)
+            .map((state) => ({ ...state })),
+        });
+      });
+    });
+    return { entries, entryContexts };
   }
 
   function renderParagraphLines(container, lines, charactersByName) {
@@ -261,11 +469,12 @@
       : null;
   }
 
-  function buildChapters(story, characters, places) {
+  function buildChapters(story, characters, places, sceneOrganization) {
     const parsedChapters = storyText.parseChapters(story.text);
     const sourceChapters = parsedChapters.length
       ? parsedChapters
       : [{ title: '', start: 0, end: story.text.length, headingLength: 0 }];
+    const presentationChapters = Array.isArray(sceneOrganization?.chapters) ? sceneOrganization.chapters : [];
     return sourceChapters.map((chapter, index) => {
       const body = document.createElement('div');
       body.className = 'cinema-reader-copy';
@@ -275,20 +484,102 @@
         typeof item.title === 'string'
         && item.title.trim().toLocaleLowerCase() === chapter.title.trim().toLocaleLowerCase()
       ));
+      const presentation = presentationChapters.find((item) => (
+        typeof item?.title === 'string'
+        && item.title.trim().toLocaleLowerCase() === chapter.title.trim().toLocaleLowerCase()
+      ));
+      const presentationScenes = (Array.isArray(presentation?.scenes) ? presentation.scenes : [])
+        .filter((item) => item && typeof item.id === 'string' && typeof item.title === 'string' && item.title.trim())
+        .slice()
+        .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+      const location = chapterLocation(story, chapter, index, places);
+      const structured = presentationScenes.some((scene) => (
+        Array.isArray(scene.blocks) && scene.blocks.some((block) => (
+          block && ['narration', 'dialogue', 'thought', 'visual'].includes(block.type) && isUsableBlock(block)
+        ))
+      ));
+      const organizedScenes = presentationScenes
+        .map((item) => {
+          const location = places.find((place) => place.id === item.locationId) || null;
+          const background = typeof item.backgroundSource === 'string' && storyText.validImageSource(item.backgroundSource)
+            ? item.backgroundSource
+            : location?.image && storyText.validImageSource(location.image) ? location.image : '';
+          return {
+            title: item.title.trim(),
+            description: typeof item.description === 'string' ? item.description.trim() : '',
+            location,
+            background,
+          };
+        });
+      const structuredContent = structured
+        ? buildStructuredEntries(presentationScenes, location, characters, places, Array.from(body.children))
+        : null;
       return {
         title: chapter.title,
-        entries: Array.from(body.children),
-        location: chapterLocation(story, chapter, index, places),
+        entries: structured ? structuredContent.entries : Array.from(body.children),
+        entryContexts: structured ? structuredContent.entryContexts : [],
+        structured,
+        location,
         summary: typeof metadata?.summary === 'string' ? metadata.summary : '',
+        organizedScenes: structured ? [] : organizedScenes,
       };
     });
+  }
+
+  function appendOrganizedScenes(container, organizedScenes) {
+    if (!organizedScenes?.length) return;
+    const list = document.createElement('div');
+    list.className = 'cinema-reader-organized-scenes';
+    organizedScenes.forEach((item, index) => {
+      const card = document.createElement('article');
+      card.className = 'cinema-reader-organized-scene';
+      if (item.background) {
+        const image = document.createElement('img');
+        image.className = 'cinema-reader-organized-scene-image';
+        image.alt = '';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        image.addEventListener('error', () => image.remove(), { once: true });
+        image.src = item.background;
+        card.append(image);
+      } else card.classList.add('is-no-image');
+      const detail = document.createElement('div');
+      detail.className = 'cinema-reader-organized-scene-detail';
+      const number = document.createElement('p');
+      number.className = 'cinema-reader-scene-index';
+      number.textContent = `SCENE ${String(index + 1).padStart(2, '0')}`;
+      const heading = document.createElement('h4');
+      heading.textContent = item.title;
+      detail.append(number, heading);
+      if (item.location) {
+        const location = document.createElement('p');
+        location.className = 'cinema-reader-organized-scene-location';
+        location.textContent = item.location.name;
+        detail.append(location);
+        if (typeof item.location.description === 'string' && item.location.description.trim()) {
+          const locationDescription = document.createElement('p');
+          locationDescription.className = 'cinema-reader-organized-scene-location-description';
+          locationDescription.textContent = item.location.description;
+          detail.append(locationDescription);
+        }
+      }
+      if (item.description) {
+        const description = document.createElement('p');
+        description.className = 'cinema-reader-organized-scene-description';
+        description.textContent = item.description;
+        detail.append(description);
+      }
+      card.append(detail);
+      list.append(card);
+    });
+    container.append(list);
   }
 
   function appendScene(chapter, index, totalScenes, content) {
     const scene = document.createElement('section');
     scene.className = 'cinema-reader-scene';
     const location = chapter.location;
-    if (location?.image && storyText.validImageSource(location.image)) {
+    if (!chapter.structured && location?.image && storyText.validImageSource(location.image)) {
       const background = document.createElement('img');
       background.className = 'cinema-reader-background';
       background.alt = '';
@@ -311,7 +602,7 @@
       heading.textContent = chapter.title;
       top.append(heading);
     }
-    if (location) {
+    if (location && !chapter.structured) {
       const place = document.createElement('p');
       place.className = 'cinema-reader-location';
       place.textContent = [location.name, location.kind && location.kind !== 'other' ? location.kind : '']
@@ -324,13 +615,203 @@
         top.append(description);
       }
     }
+    if (chapter.structured) {
+      const presentation = document.createElement('div');
+      presentation.className = 'cinema-reader-structured-presentation';
+      const sceneTitle = document.createElement('h4');
+      sceneTitle.className = 'cinema-reader-structured-scene-title';
+      const place = document.createElement('p');
+      place.className = 'cinema-reader-location hidden';
+      const placeDescription = document.createElement('p');
+      placeDescription.className = 'cinema-reader-location-description hidden';
+      const description = document.createElement('p');
+      description.className = 'cinema-reader-structured-scene-description hidden';
+      presentation.append(sceneTitle, place, placeDescription, description);
+      top.append(presentation);
+    }
     scene.append(top);
+    if (!chapter.structured) appendOrganizedScenes(scene, chapter.organizedScenes);
 
     const body = document.createElement('div');
     body.className = 'cinema-reader-scene-body cinema-reader-copy';
+    if (chapter.structured) {
+      const stage = document.createElement('div');
+      stage.className = 'cinema-reader-character-stage';
+      stage.hidden = true;
+      stage.setAttribute('aria-label', 'Characters in this scene');
+      ['left', 'center', 'right'].forEach((position) => {
+        const slot = document.createElement('div');
+        slot.className = 'cinema-reader-character-slot';
+        slot.dataset.position = position;
+        stage.append(slot);
+      });
+      body.append(stage);
+    }
     body.append(content);
     scene.append(body);
     return scene;
+  }
+
+  function applyEntryPresentation(scene, chapter, entryIndex) {
+    if (!chapter.structured) return;
+    const presentation = chapter.entryContexts[entryIndex];
+    if (!presentation) return;
+    const title = scene.querySelector('.cinema-reader-structured-scene-title');
+    const location = scene.querySelector('.cinema-reader-structured-presentation .cinema-reader-location');
+    const locationDescription = scene.querySelector('.cinema-reader-structured-presentation .cinema-reader-location-description');
+    const description = scene.querySelector('.cinema-reader-structured-scene-description');
+    updateCharacterStage(scene.querySelector('.cinema-reader-character-stage'), presentation.characters || []);
+    title.textContent = presentation.sceneTitle || '';
+    const place = presentation.location;
+    location.textContent = place
+      ? [place.name, place.kind && place.kind !== 'other' ? place.kind : ''].filter(Boolean).join(' · ')
+      : '';
+    location.classList.toggle('hidden', !place);
+    locationDescription.textContent = place?.description || '';
+    locationDescription.classList.toggle('hidden', !place?.description);
+    description.textContent = presentation.sceneDescription || '';
+    description.classList.toggle('hidden', !presentation.sceneDescription);
+
+    let background = scene.querySelector('.cinema-reader-background');
+    if (!presentation.background || !storyText.validImageSource(presentation.background)) {
+      background?.remove();
+      return;
+    }
+    if (background?.getAttribute('src') === presentation.background) return;
+    background?.remove();
+    background = document.createElement('img');
+    background.className = 'cinema-reader-background';
+    background.alt = '';
+    background.setAttribute('aria-hidden', 'true');
+    background.loading = 'eager';
+    background.decoding = 'async';
+    background.addEventListener('error', () => background.remove(), { once: true });
+    background.src = presentation.background;
+    scene.prepend(background);
+  }
+
+  function createStageCharacter(actor) {
+    const figure = document.createElement('figure');
+    figure.className = 'cinema-reader-stage-character is-entering';
+    figure.dataset.characterId = actor.id;
+    const placeholder = document.createElement('span');
+    placeholder.className = 'cinema-reader-stage-placeholder';
+    placeholder.textContent = (actor.character?.name || '?').trim().slice(0, 1).toLocaleUpperCase() || '?';
+    const caption = document.createElement('figcaption');
+    const name = document.createElement('strong');
+    name.className = 'cinema-reader-stage-name';
+    const expression = document.createElement('span');
+    expression.className = 'cinema-reader-stage-expression';
+    caption.append(name, expression);
+    figure.append(placeholder, caption);
+    return figure;
+  }
+
+  function updateStageCharacter(figure, actor) {
+    const character = actor.character;
+    const name = character?.name || 'Unavailable character';
+    const defaultSource = characterDefaultPortrait(character);
+    const source = actor.portraitSource && actor.portraitSource !== '__default__'
+      && storyText.validImageSource(actor.portraitSource)
+      ? actor.portraitSource : defaultSource;
+    let image = figure.querySelector('img');
+    const placeholder = figure.querySelector('.cinema-reader-stage-placeholder');
+    const nameLabel = figure.querySelector('.cinema-reader-stage-name');
+    const expressionLabel = figure.querySelector('.cinema-reader-stage-expression');
+    figure.dataset.position = ['left', 'center', 'right'].includes(actor.position) ? actor.position : 'center';
+    nameLabel.textContent = name;
+    expressionLabel.textContent = actor.expression || '';
+    expressionLabel.hidden = !actor.expression;
+    placeholder.textContent = name.trim().slice(0, 1).toLocaleUpperCase() || '?';
+
+    if (figure.dataset.failedAppearanceSource === source) {
+      if (image?.dataset.fallbackActive === 'true') {
+        placeholder.hidden = true;
+        expressionLabel.hidden = true;
+        return;
+      }
+      image?.remove();
+      placeholder.hidden = false;
+      expressionLabel.hidden = true;
+      return;
+    }
+    if (!source) {
+      image?.remove();
+      placeholder.hidden = false;
+      expressionLabel.hidden = true;
+      return;
+    }
+    if (image?.dataset.imageSource === source) {
+      if (image.dataset.fallbackActive === 'true') expressionLabel.hidden = true;
+      return;
+    }
+    if (!image) {
+      image = document.createElement('img');
+      image.alt = '';
+      image.loading = 'eager';
+      image.decoding = 'async';
+      figure.insertBefore(image, placeholder);
+    }
+    figure.dataset.failedAppearanceSource = '';
+    image.dataset.imageSource = source;
+    image.dataset.fallbackActive = '';
+    image.onerror = () => {
+      if (defaultSource && source !== defaultSource) {
+        figure.dataset.failedAppearanceSource = source;
+        image.dataset.fallbackActive = 'true';
+        expressionLabel.hidden = true;
+        image.onerror = () => {
+          if (image.dataset.imageSource !== source) return;
+          figure.dataset.failedAppearanceSource = source;
+          image.remove();
+          placeholder.hidden = false;
+          expressionLabel.hidden = true;
+        };
+        image.src = defaultSource;
+        return;
+      }
+      figure.dataset.failedAppearanceSource = source;
+      image.remove();
+      placeholder.hidden = false;
+      expressionLabel.hidden = true;
+    };
+    image.src = source;
+    placeholder.hidden = true;
+  }
+
+  function updateCharacterStage(stage, actors) {
+    if (!stage) return;
+    const existing = new Map(
+      [...stage.querySelectorAll('.cinema-reader-stage-character')]
+        .map((figure) => [figure.dataset.characterId, figure]),
+    );
+    const visibleIds = new Set();
+    actors.forEach((actor) => {
+      if (!actor.id) return;
+      visibleIds.add(actor.id);
+      let figure = existing.get(actor.id);
+      if (!figure) figure = createStageCharacter(actor);
+      figure.classList.remove('is-leaving');
+      stage.hidden = false;
+      updateStageCharacter(figure, actor);
+      const position = ['left', 'center', 'right'].includes(actor.position) ? actor.position : 'center';
+      const slot = stage.querySelector(`.cinema-reader-character-slot[data-position="${position}"]`);
+      slot.append(figure);
+      if (figure.classList.contains('is-entering')) {
+        setTimeout(() => figure.classList.remove('is-entering'), 220);
+      }
+    });
+    existing.forEach((figure, id) => {
+      if (visibleIds.has(id) || figure.classList.contains('is-leaving')) return;
+      figure.classList.add('is-leaving');
+      setTimeout(() => {
+        if (figure.classList.contains('is-leaving')) {
+          figure.remove();
+          if (!stage.querySelector('.cinema-reader-stage-character:not(.is-leaving)')) stage.hidden = true;
+        }
+      }, 180);
+    });
+    if (!actors.length && !existing.size) stage.hidden = true;
   }
 
   function getCurrentScene(chapter) {
@@ -349,6 +830,7 @@
     const chapter = session.chapters[session.chapterIndex];
     const hasNextChapter = session.chapterIndex < session.chapters.length - 1;
     const scene = getCurrentScene(chapter);
+    applyEntryPresentation(scene, chapter, Math.max(0, chapter.entries.length - 1));
     const completion = document.createElement('section');
     completion.className = 'cinema-reader-completion';
     const heading = document.createElement('h3');
@@ -382,8 +864,14 @@
     libraryAction.addEventListener('click', () => dialog.close());
     actions.append(chapterAction, libraryAction);
     completion.append(actions);
-    scene.querySelector('.cinema-reader-scene-body').replaceChildren(completion);
+    replaceSceneBodyContent(scene, completion);
     if (scene.parentElement !== scenes) scenes.replaceChildren(scene);
+  }
+
+  function replaceSceneBodyContent(scene, content) {
+    const body = scene.querySelector('.cinema-reader-scene-body');
+    const stage = body.querySelector('.cinema-reader-character-stage');
+    body.replaceChildren(...(stage ? [stage, content] : [content]));
   }
 
   function renderCurrentPosition() {
@@ -399,14 +887,15 @@
         ? `Chapter ${session.chapterIndex + 1} of ${session.chapters.length} · Entry ${session.entryIndex + 1} of ${entryCount}`
         : `Chapter ${session.chapterIndex + 1} of ${session.chapters.length} · No content`;
       const scene = getCurrentScene(chapter);
+      applyEntryPresentation(scene, chapter, session.entryIndex);
       const sceneBody = scene.querySelector('.cinema-reader-scene-body');
       if (!content) {
         const empty = document.createElement('p');
         empty.className = 'cinema-reader-empty-entry';
         empty.textContent = 'There is no readable content in this chapter.';
-        sceneBody.replaceChildren(empty);
+        replaceSceneBodyContent(scene, empty);
       } else {
-        sceneBody.replaceChildren(content);
+        replaceSceneBodyContent(scene, content);
       }
       if (scene.parentElement !== scenes) scenes.replaceChildren(scene);
     }
@@ -448,7 +937,7 @@
   function recordCurrentEntry() {
     const currentEntry = getCurrentReaderEntry();
     const chapter = session?.chapters[session.chapterIndex];
-    if (!currentEntry || !chapter) return;
+    if (!currentEntry || !chapter || session.preview || currentEntry.matches('.cinema-reader-character-change')) return;
     const dialogue = currentEntry.matches('.cinema-reader-dialogue');
     const speaker = dialogue ? currentEntry.querySelector('.cinema-reader-speaker')?.textContent.trim() || '' : '';
     readerExperience.recordDisplayedEntry({
@@ -524,7 +1013,15 @@
     updatePosition();
   }
 
-  function open({ entry, characters = [], places = [], progress = null, saveProgress = null }) {
+  function open({
+    entry,
+    characters = [],
+    places = [],
+    sceneOrganization = null,
+    progress = null,
+    saveProgress = null,
+    preview = false,
+  }) {
     if (!entry?.story || typeof entry.story.text !== 'string') {
       console.error('FictionCinema could not open a story with invalid content.');
       return;
@@ -536,13 +1033,23 @@
     const storyCharacterIds = Array.isArray(story.characterIds) ? story.characterIds : [];
     const storyPlaceIds = Array.isArray(story.placeIds) ? story.placeIds : [];
     const storyChapterPlaces = Array.isArray(story.chapterPlaces) ? story.chapterPlaces : [];
+    const presentationScenes = (Array.isArray(sceneOrganization?.chapters) ? sceneOrganization.chapters : [])
+      .flatMap((chapter) => Array.isArray(chapter?.scenes) ? chapter.scenes : []);
     const linkedCharacterIds = new Set([
       ...storyCharacterIds,
       ...storyChapterMeta.map((chapter) => chapter?.povCharacterId).filter(Boolean),
+      ...presentationScenes.flatMap((scene) => (Array.isArray(scene.blocks) ? scene.blocks : [])
+        .filter((block) => ['dialogue', 'thought', 'character'].includes(block?.type))
+        .map((block) => block.characterId).filter(Boolean)),
     ]);
     const linkedPlaceIds = new Set([
       ...storyPlaceIds,
       ...storyChapterPlaces.map((chapter) => chapter?.placeId).filter(Boolean),
+      ...presentationScenes.flatMap((scene) => [
+        scene.locationId,
+        ...(Array.isArray(scene.blocks) ? scene.blocks : [])
+          .filter((block) => block?.type === 'visual').map((block) => block.locationId),
+      ]).filter(Boolean),
     ]);
     const linkedCharacters = characters.filter((character) => linkedCharacterIds.has(character.id));
     const linkedPlaces = places.filter((place) => linkedPlaceIds.has(place.id));
@@ -553,9 +1060,9 @@
     title.textContent = story.title || 'Untitled story';
     context.textContent = contextParts.join('  ·  ');
     context.classList.toggle('hidden', !contextParts.length);
-    readerExperience.openStory(`${entry.projectId || ''}:${story.id}`);
+    if (!preview) readerExperience.openStory(`${entry.projectId || ''}:${story.id}`);
 
-    const chapters = buildChapters(normalizedStory, linkedCharacters, linkedPlaces);
+    const chapters = buildChapters(normalizedStory, linkedCharacters, linkedPlaces, sceneOrganization);
     chapterSelect.replaceChildren();
     chapters.forEach((chapter, index) => {
       const option = document.createElement('option');
@@ -585,6 +1092,7 @@
         && chapter.entries.length > 0
         && restoredEntryIndex === chapter.entries.length - 1,
       saveProgress,
+      preview,
       currentScene: null,
       currentSceneIndex: -1,
     };
@@ -594,6 +1102,30 @@
     savePosition();
     recordCurrentEntry();
     requestAnimationFrame(() => scenes.focus({ preventScroll: true }));
+  }
+
+  function previewScene({ storyId, storyTitle, chapterTitle, scene, characters = [], places = [] } = {}) {
+    if (!scene || typeof scene.id !== 'string' || typeof chapterTitle !== 'string' || !chapterTitle.trim()) {
+      console.error('FictionCinema could not preview an invalid scene.');
+      return;
+    }
+    open({
+      entry: {
+        projectId: '',
+        story: {
+          id: `preview-${storyId || 'story'}`,
+          title: storyTitle || 'Scene preview',
+          text: `# ${chapterTitle.trim()}`,
+        },
+      },
+      characters,
+      places,
+      sceneOrganization: {
+        version: 3,
+        chapters: [{ id: 'preview-chapter', title: chapterTitle.trim(), scenes: [scene] }],
+      },
+      preview: true,
+    });
   }
 
   readerExperience.connect({
@@ -640,5 +1172,5 @@
     if (event.target === dialog) dialog.close();
   });
 
-  window.FictionCinemaReader = Object.freeze({ open });
+  window.FictionCinemaReader = Object.freeze({ open, previewScene });
 })();
