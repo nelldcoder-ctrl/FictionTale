@@ -38,10 +38,14 @@ const restoreUnscopedCorruptedStorage = projectStorage.restoreCorrupted.bind(pro
 const clearUnscopedCorruptedStorage = projectStorage.clearCorrupted.bind(projectStorage);
 let projects = [];
 let activeProjectId = '';
+let activeEntryView = '';
 let selectedCinemaStoryKey = '';
 let projectInitializationError = '';
 let projectTouchTimer = 0;
 let projectNavigationPending = false;
+let featureModuleLoadPromise = null;
+let cinemaReaderLoadPromise = null;
+const initializedWorkspaceSections = new Set();
 let pendingProjectDeleteId = '';
 let pendingProjectDeleteFocus = null;
 const pendingStorageKeys = new Set();
@@ -2174,6 +2178,8 @@ function renderPlaces() {
       const cover = document.createElement('img');
       cover.className = 'story-card-cover';
       cover.alt = '';
+      cover.loading = 'lazy';
+      cover.decoding = 'async';
       setImageSource(cover, place.image, () => cover.classList.add('hidden'));
       card.append(cover);
     }
@@ -2251,7 +2257,7 @@ function renderPlaces() {
   document.querySelector('#place-empty').classList.toggle('hidden', places.length > 0);
   document.querySelector('#place-filter-bar').classList.toggle('hidden', places.length === 0);
   document.querySelector('#place-no-results').classList.toggle('hidden', !(places.length > 0 && items.length === 0));
-  renderBackupInformation();
+  if (document.querySelector('#settings-dialog')?.open) renderBackupInformation();
 }
 
 function renderWorldEntries() {
@@ -2336,7 +2342,7 @@ function renderWorldEntries() {
   document.querySelector('#world-entry-empty').classList.toggle('hidden', worldEntries.length > 0);
   document.querySelector('#world-entry-filter-bar').classList.toggle('hidden', worldEntries.length === 0);
   document.querySelector('#world-entry-no-results').classList.toggle('hidden', !(worldEntries.length > 0 && items.length === 0));
-  renderBackupInformation();
+  if (document.querySelector('#settings-dialog')?.open) renderBackupInformation();
 }
 
 function openWorldEntryEditor(id = '', returnFocus = document.activeElement) {
@@ -2536,7 +2542,7 @@ function closePlaceNow() {
   const dialog = document.querySelector('#place-dialog');
   if (!dialog.open || dialog.classList.contains('is-closing')) return;
   dialog.classList.add('is-closing');
-  const delay = getMotionDelay(400);
+  const delay = getMotionDelay(180);
   placeCloseTimer = window.setTimeout(() => {
     dialog.close();
     placeCloseTimer = null;
@@ -3594,6 +3600,13 @@ function setStoryEditingMode(mode, persist = true) {
   document.querySelector('#story-editor-mode-current').textContent =
     `Active mode: ${isProse ? 'Prose Editor' : 'Scene Studio'}`;
 
+  if (!isProse && dialog.open) {
+    ensureCinemaReader().then(() => renderLiveStoryScenePreview()).catch((error) => {
+      console.error('FictionCinema could not load the scene preview.', error);
+      showToast('FictionCinema preview could not be loaded.');
+    });
+  }
+
   if (persist) {
     const preferences = readStorage(UI_PREFS_KEY, {}) || {};
     preferences.storyEditingMode = nextMode;
@@ -4098,13 +4111,6 @@ function updateStoryFormatToolbar() {
   });
 }
 
-function replaceStoryEditorSelection(text) {
-  restoreStoryEditorSelection();
-  document.execCommand('insertText', false, text);
-  handleStoryEditorInput({ target: document.querySelector('#story-rich-text') });
-  saveStoryEditorSelection();
-}
-
 function applyStoryTextAppearance(kind, value) {
   const editor = document.querySelector('#story-rich-text');
   restoreStoryEditorSelection();
@@ -4541,7 +4547,17 @@ function renderLiveStoryScenePreview(scene = selectedCinemaScene()) {
     return;
   }
   if (!window.FictionCinemaReader?.renderScenePreview) {
-    preview.textContent = 'Live preview is unavailable until FictionCinema finishes loading.';
+    const storyDialog = document.querySelector('#story-dialog');
+    if (!storyDialog.open || storyEditingMode !== 'scene') {
+      preview.textContent = 'Select or add a scene to preview it here.';
+      return;
+    }
+    preview.textContent = 'Loading FictionCinema preview…';
+    ensureCinemaReader().then(() => renderLiveStoryScenePreview(scene)).catch((error) => {
+      console.error('FictionCinema could not load the scene preview.', error);
+      preview.textContent = 'Live preview could not be loaded. Try again after checking your connection.';
+      showToast('FictionCinema preview could not be loaded.');
+    });
     return;
   }
   const chapterTitle = currentCinemaSceneChapter()?.title || '';
@@ -4762,8 +4778,10 @@ function previewStoryScene() {
   const chapter = currentCinemaSceneChapter();
   if (!scene || !chapter) return;
   if (!window.FictionCinemaReader?.previewScene) {
-    console.error('FictionCinema reader did not finish loading.');
-    showToast('Scene preview is unavailable. Reload FictionTale and try again.');
+    ensureCinemaReader().then(() => previewStoryScene()).catch((error) => {
+      console.error('FictionCinema could not load the scene preview.', error);
+      showToast('Scene preview could not be loaded. Try again after checking your connection.');
+    });
     return;
   }
   window.FictionCinemaReader.previewScene({
@@ -6431,6 +6449,8 @@ function renderStories() {
       const cover = document.createElement('img');
       cover.className = 'story-card-cover';
       cover.alt = '';
+      cover.loading = 'lazy';
+      cover.decoding = 'async';
       setImageSource(cover, story.image, () => cover.classList.add('hidden'));
       card.append(cover);
     }
@@ -6490,7 +6510,7 @@ function renderStories() {
       settings.publishingUpdatedAt[story.id] = new Date().toISOString();
       if (!writeCinemaLibrarySettings(activeProjectId, settings)) return;
       renderStories();
-      renderCinemaLibrary();
+      if (document.body.classList.contains('fictioncinema-active')) renderCinemaLibrary();
       showToast(wasPublished
         ? 'Story unpublished. Its content and reading progress are unchanged.'
         : 'Story published to FictionCinema on this device.');
@@ -6528,7 +6548,7 @@ function renderStories() {
   document.querySelector('#story-empty').classList.toggle('hidden', all.length > 0);
   document.querySelector('#story-filter-bar').classList.toggle('hidden', all.length === 0);
   document.querySelector('#story-no-results').classList.toggle('hidden', !(all.length > 0 && items.length === 0));
-  renderBackupInformation();
+  if (document.querySelector('#settings-dialog')?.open) renderBackupInformation();
   library.classList.toggle('hidden', items.length === 0);
   const previewStory = all.find((story) => story.id === previewStoryId) || items[0] || all[0];
   if (previewStory) {
@@ -6538,8 +6558,9 @@ function renderStories() {
     previewStoryId = '';
     updateStoryPreview(null);
   }
-  renderSeriesLibrary();
-  renderProjectDashboard();
+  if (initializedWorkspaceSections.has('book-series')) renderSeriesLibrary();
+  if (initializedWorkspaceSections.has('project-dashboard')) renderProjectDashboard();
+  if (document.body.classList.contains('fictioncinema-active')) renderCinemaLibrary();
 }
 
 const CINEMA_READING_STATUS_LABELS = {
@@ -6603,6 +6624,17 @@ function createCinemaReadButton(entry) {
   return button;
 }
 
+function createCinemaExportButton(entry) {
+  const button = document.createElement('button');
+  button.className = 'cinema-export-action';
+  button.type = 'button';
+  button.textContent = 'Export Web Edition';
+  button.dataset.cinemaExport = 'true';
+  button.dataset.projectId = entry.projectId;
+  button.dataset.storyId = entry.story.id;
+  return button;
+}
+
 function createCinemaStoryCard(entry, selected, statusIndex) {
   const { projectId, story, status } = entry;
   const chapterInfo = cinemaStoryChapterInfo(story);
@@ -6652,7 +6684,7 @@ function createCinemaStoryCard(entry, selected, statusIndex) {
     statusSelect.add(option);
   });
   statusLabel.append(statusCopy, statusSelect);
-  actions.append(statusLabel, createCinemaReadButton(entry));
+  actions.append(statusLabel, createCinemaReadButton(entry), createCinemaExportButton(entry));
   card.append(selectStory, actions);
   return card;
 }
@@ -6698,7 +6730,7 @@ function createCinemaFeaturedStory(entry) {
   const statusText = document.createElement('span');
   statusText.className = 'cinema-featured-status';
   statusText.textContent = `Reading status · ${CINEMA_READING_STATUS_LABELS[status] || 'Not Started'}`;
-  meta.append(statusText, createCinemaReadButton(entry));
+  meta.append(statusText, createCinemaReadButton(entry), createCinemaExportButton(entry));
   copy.append(kicker, category, title, description, source, chapterList, meta);
   featured.append(cover, copy);
   featured.classList.remove('hidden');
@@ -6803,16 +6835,42 @@ window.FictionTaleStoryText = Object.freeze({
   validImageSource,
 });
 
-function openCinemaStoryReader(projectId, storyId) {
-  const entry = getPublishedCinemaStories().find((item) => item.projectId === projectId && item.story.id === storyId);
+function ensureCinemaReader() {
+  if (window.FictionCinemaReader?.open && window.FictionCinemaReaderExperience) return Promise.resolve();
+  if (!cinemaReaderLoadPromise) {
+    if (typeof window.FictionTaleLoadCinemaReader !== 'function') {
+      return Promise.reject(new Error('The FictionCinema reader loader is unavailable.'));
+    }
+    cinemaReaderLoadPromise = window.FictionTaleLoadCinemaReader().then(() => {
+      if (!window.FictionCinemaReader?.open || !window.FictionCinemaReaderExperience) {
+        throw new Error('The FictionCinema reader did not initialize.');
+      }
+    }).catch((error) => {
+      cinemaReaderLoadPromise = null;
+      throw error;
+    });
+  }
+  return cinemaReaderLoadPromise;
+}
+
+async function openCinemaStoryReader(projectId, storyId) {
+  let entry = getPublishedCinemaStories().find((item) => item.projectId === projectId && item.story.id === storyId);
   if (!entry) {
     showToast('This story is no longer available in FictionCinema.');
     renderCinemaLibrary();
     return;
   }
-  if (!window.FictionCinemaReader?.open) {
-    console.error('FictionCinema reader did not finish loading.');
-    showToast('The reader could not be opened. Reload FictionTale and try again.');
+  try {
+    await ensureCinemaReader();
+  } catch (error) {
+    console.error('FictionCinema reader could not be loaded.', error);
+    showToast('The reader could not be loaded. Try again after checking your connection.');
+    return;
+  }
+  entry = getPublishedCinemaStories().find((item) => item.projectId === projectId && item.story.id === storyId);
+  if (!entry) {
+    showToast('This story is no longer available in FictionCinema.');
+    renderCinemaLibrary();
     return;
   }
   selectedCinemaStoryKey = cinemaStoryKey(projectId, storyId);
@@ -6836,8 +6894,328 @@ function openCinemaStoryReader(projectId, storyId) {
   });
 }
 
+function replaceCinemaEditionImageSource(source, assetPaths) {
+  if (typeof source !== 'string' || source === '__default__') return source || '';
+  return assetPaths.get(source) || source;
+}
+
+function rewriteCinemaEditionStoryText(text, assetPaths) {
+  return String(text || '').replace(/\r\n?/g, '\n').split('\n').map((line) => {
+    const image = parseStoryImageLine(line);
+    if (!image) return line;
+    const source = replaceCinemaEditionImageSource(image.source, assetPaths);
+    return `![${image.alt}](${source})`;
+  }).join('\n');
+}
+
+async function fetchCinemaEditionSource(path, responseType = 'text') {
+  const response = await fetch(path, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`Could not include ${path} (HTTP ${response.status}).`);
+  return responseType === 'bytes'
+    ? new Uint8Array(await response.arrayBuffer())
+    : response.text();
+}
+
+async function prepareCinemaEditionFont(fontKey) {
+  const googleFamily = STORY_FONT_GOOGLE_FAMILIES[fontKey];
+  if (!googleFamily) return { css: '', files: [] };
+  const cssResponse = await fetch(
+    `https://fonts.googleapis.com/css2?family=${encodeURIComponent(googleFamily)}&display=swap`,
+  );
+  if (!cssResponse.ok) throw new Error(`Google Fonts returned HTTP ${cssResponse.status}.`);
+  let css = await cssResponse.text();
+  const matches = [...css.matchAll(/url\((['"]?)(https:\/\/fonts\.gstatic\.com\/[^)'"]+)\1\)/g)];
+  if (!matches.length) throw new Error('The selected font did not provide any portable font files.');
+  const files = [];
+  const paths = new Map();
+  for (const match of matches) {
+    const remotePath = match[2];
+    if (!paths.has(remotePath)) {
+      const response = await fetch(remotePath);
+      if (!response.ok) throw new Error(`A selected font file could not be retrieved (HTTP ${response.status}).`);
+      const mimeType = response.headers.get('content-type')?.split(';')[0] || 'font/woff2';
+      const extension = mimeType.includes('woff') ? 'woff2' : mimeType.includes('opentype') ? 'otf' : 'ttf';
+      const localPath = `fonts/reader-font-${files.length + 1}.${extension}`;
+      files.push({ name: localPath, content: new Uint8Array(await response.arrayBuffer()) });
+      paths.set(remotePath, localPath);
+    }
+    css = css.replaceAll(remotePath, paths.get(remotePath));
+  }
+  return { css, files };
+}
+
+function cinemaEditionReaderMarkup() {
+  const reader = document.querySelector('#cinema-reader-dialog').cloneNode(true);
+  reader.removeAttribute('open');
+  reader.querySelectorAll('dialog[open]').forEach((dialog) => dialog.removeAttribute('open'));
+  const scenes = reader.querySelector('#cinema-reader-scenes');
+  if (scenes) scenes.replaceChildren();
+  const history = reader.querySelector('#cinema-reader-history-list');
+  if (history) history.replaceChildren();
+  const title = reader.querySelector('#cinema-reader-title');
+  if (title) title.textContent = '';
+  const context = reader.querySelector('#cinema-reader-context');
+  if (context) context.textContent = '';
+  return reader.outerHTML;
+}
+
+async function exportCinemaWebEdition(projectId, storyId) {
+  const entry = getPublishedCinemaStories().find((item) => (
+    item.projectId === projectId && item.story.id === storyId
+  ));
+  if (!entry) {
+    showToast('This published story is no longer available to export.');
+    return;
+  }
+
+  showToast('Preparing the FictionCinema Web Edition…');
+  try {
+    const story = entry.story;
+    const resources = getCinemaStoryReaderResources(projectId, story);
+    const parsedChapters = parseStoryChapters(story.text);
+    const organizationsByTitle = new Map(resources.sceneOrganization.chapters.map((chapter) => (
+      [chapter.title.trim().toLocaleLowerCase(), chapter]
+    )));
+    const chapterTitles = new Set(parsedChapters.map((chapter) => chapter.title.trim().toLocaleLowerCase()));
+    const sceneOrganization = {
+      version: 3,
+      storyId: story.id,
+      chapters: parsedChapters.flatMap((chapter) => {
+        const organization = organizationsByTitle.get(chapter.title.trim().toLocaleLowerCase());
+        return organization ? [{ ...organization, projectId: '' }] : [];
+      }).filter((chapter) => chapterTitles.has(chapter.title.trim().toLocaleLowerCase())),
+    };
+    const chapterMeta = (Array.isArray(story.chapterMeta) ? story.chapterMeta : [])
+      .filter((item) => chapterTitles.has(String(item.title || '').trim().toLocaleLowerCase()))
+      .map((item) => ({
+        title: item.title,
+        summary: item.summary || '',
+        povCharacterId: item.povCharacterId || '',
+      }));
+    const chapterPlaces = (Array.isArray(story.chapterPlaces) ? story.chapterPlaces : [])
+      .filter((item) => chapterTitles.has(String(item.chapter || '').trim().toLocaleLowerCase()))
+      .map((item) => ({ chapter: item.chapter, placeId: item.placeId }));
+
+    const sources = new Map();
+    const addSource = (source, label) => {
+      if (typeof source !== 'string' || !source.trim() || source === '__default__'
+        || !validImageSource(source)) return;
+      const current = sources.get(source);
+      if (current) current.labels.add(label);
+      else sources.set(source, { labels: new Set([label]), assetSource: source.trim() });
+    };
+    addSource(story.image, `${story.title || 'Story'} cover`);
+    String(story.text || '').split(/\r?\n/).forEach((line) => {
+      const image = parseStoryImageLine(line);
+      if (image) addSource(image.source, image.alt || 'Inline story image');
+    });
+    resources.characters.forEach((character) => {
+      addSource(character.avatar, `${character.name} portrait`);
+      addSource(character.cover, `${character.name} cover appearance`);
+    });
+    resources.places.forEach((place) => addSource(place.image, `${place.name} background`));
+    sceneOrganization.chapters.forEach((chapter) => chapter.scenes.forEach((scene) => {
+      addSource(scene.backgroundSource, `${scene.title} background`);
+      scene.blocks.forEach((block) => {
+        addSource(block.backgroundSource, `${scene.title} visual-change background`);
+        addSource(block.portraitSource, `${scene.title} character appearance`);
+      });
+    }));
+
+    const assetPaths = new Map();
+    const zipFiles = [];
+    const assetManifest = [];
+    const assetFailures = [];
+    let totalAssetBytes = 0;
+    let assetIndex = 0;
+    for (const [source, record] of sources) {
+      assetIndex += 1;
+      const id = `cinema-image-${String(assetIndex).padStart(4, '0')}`;
+      const alt = [...record.labels].join(', ');
+      try {
+        const document = await loadStoryDocumentAssets({
+          images: [{ id, source: record.assetSource, alt, caption: '' }],
+        });
+        const asset = document.images[0];
+        const path = `assets/${id}.${asset.extension}`;
+        assetPaths.set(source, path);
+        zipFiles.push({ name: path, content: asset.bytes });
+        totalAssetBytes += asset.bytes.length;
+        assetManifest.push({
+          path,
+          type: asset.mimeType,
+          bytes: asset.bytes.length,
+          label: alt,
+        });
+      } catch (error) {
+        assetFailures.push(`${alt}: ${error instanceof Error ? error.message : 'asset could not be prepared'}`);
+      }
+      if (totalAssetBytes > MAX_BACKUP_FILE_BYTES) {
+        throw new Error('The edition exceeds the 100 MB export limit. Reduce the size or number of referenced images and try again.');
+      }
+    }
+    if (assetFailures.length) {
+      throw new Error(`The edition was not created because required media could not be included:\n${assetFailures.map((failure) => `• ${failure}`).join('\n')}`);
+    }
+
+    const rewrite = (source) => replaceCinemaEditionImageSource(source, assetPaths);
+    const serializedStory = {
+      id: story.id,
+      title: story.title || 'Untitled story',
+      text: rewriteCinemaEditionStoryText(story.text, assetPaths),
+      image: rewrite(story.image),
+      summary: story.summary || '',
+      setting: story.setting || '',
+      kind: story.kind || 'story',
+      progress: story.progress || 'finished',
+      characterIds: Array.isArray(story.characterIds) ? story.characterIds : [],
+      placeIds: Array.isArray(story.placeIds) ? story.placeIds : [],
+      chapterMeta,
+      chapterPlaces,
+    };
+    const serializedCharacters = resources.characters.map((character) => ({
+      id: character.id,
+      name: character.name,
+      avatar: rewrite(character.avatar),
+      cover: rewrite(character.cover),
+      avatarCrop: character.avatarCrop,
+      coverCrop: character.coverCrop,
+    }));
+    const serializedPlaces = resources.places.map((place) => ({
+      id: place.id,
+      name: place.name,
+      kind: place.kind,
+      description: place.description,
+      image: rewrite(place.image),
+    }));
+    const serializedOrganization = {
+      ...sceneOrganization,
+      chapters: sceneOrganization.chapters.map((chapter) => ({
+        ...chapter,
+        scenes: chapter.scenes.map((scene) => ({
+          ...scene,
+          backgroundSource: rewrite(scene.backgroundSource),
+          blocks: scene.blocks.map((block) => ({
+            ...block,
+            backgroundSource: rewrite(block.backgroundSource),
+            portraitSource: rewrite(block.portraitSource),
+          })),
+        })),
+      })),
+    };
+
+    const readerSettings = window.FictionCinemaReaderExperience?.getPresentationSettings
+      ? window.FictionCinemaReaderExperience.getPresentationSettings()
+      : { fontFamily: 'default', lineSpacing: 'default', textSize: 'normal', panelAppearance: 'default', autoAdvanceDelayMs: 5000 };
+    const warnings = [];
+    let readerFonts = { css: '', files: [] };
+    try {
+      readerFonts = await prepareCinemaEditionFont(readerSettings.fontFamily);
+    } catch (error) {
+      warnings.push(`The selected reader font could not be included; the edition uses its FictionCinema default font. (${error.message})`);
+      readerSettings.fontFamily = 'default';
+    }
+
+    const [readerCss, readerJs, readerExperienceJs, bootstrapJs] = await Promise.all([
+      fetchCinemaEditionSource('./styles.css'),
+      fetchCinemaEditionSource('./reader.js'),
+      fetchCinemaEditionSource('./reader-experience.js'),
+      fetchCinemaEditionSource('./cinema-edition-bootstrap.js'),
+    ]);
+    const localFontPaths = [
+      'fonts/eb-garamond-400-italic.woff2',
+      'fonts/eb-garamond-400-normal.woff2',
+      'fonts/eb-garamond-500-italic.woff2',
+      'fonts/eb-garamond-500-normal.woff2',
+      'fonts/eb-garamond-600-normal.woff2',
+      'fonts/karla-400-normal.woff2',
+      'fonts/karla-600-normal.woff2',
+    ];
+    const localFonts = await Promise.all(localFontPaths.map(async (path) => ({
+      name: path,
+      content: await fetchCinemaEditionSource(`./${path}`, 'bytes'),
+    })));
+    const payload = {
+      story: serializedStory,
+      characters: serializedCharacters,
+      places: serializedPlaces,
+      sceneOrganization: serializedOrganization,
+      readerSettings,
+    };
+    const json = JSON.stringify(payload).replace(/[<\u2028\u2029]/g, (character) => (
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
+    ));
+    const manifest = {
+      format: 'FictionCinema-Web-Edition',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      story: {
+        id: story.id,
+        title: serializedStory.title,
+        summary: serializedStory.summary,
+        setting: serializedStory.setting,
+        kind: serializedStory.kind,
+        chapters: parsedChapters.map((chapter) => chapter.title),
+      },
+      presentationSettings: readerSettings,
+      assets: assetManifest,
+      warnings,
+    };
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Standalone FictionCinema Web Edition">
+  <title>FictionCinema · Web Edition</title>
+  <link rel="stylesheet" href="reader.css">
+  <link rel="stylesheet" href="reader-fonts.css">
+</head>
+<body>
+  <p id="cinema-edition-status" role="status" style="margin:2rem auto;max-width:42rem;padding:1rem;text-align:center;color:#fff;background:#0c1523">Loading FictionCinema edition…</p>
+  ${cinemaEditionReaderMarkup()}
+  <script src="story-data.js"></script>
+  <script src="cinema-edition-bootstrap.js"></script>
+  <script src="reader-experience.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>`;
+    zipFiles.push(
+      { name: 'index.html', content: html },
+      { name: 'manifest.json', content: JSON.stringify(manifest, null, 2) },
+      { name: 'story-data.js', content: `window.FictionCinemaEditionData=${json};` },
+      { name: 'reader.css', content: readerCss },
+      { name: 'reader-fonts.css', content: readerFonts.css },
+      { name: 'cinema-edition-bootstrap.js', content: bootstrapJs },
+      { name: 'reader-experience.js', content: readerExperienceJs },
+      { name: 'reader.js', content: readerJs },
+      ...localFonts,
+      ...readerFonts.files,
+    );
+    if (zipFiles.length > 0xffff) throw new Error('This edition has too many files for the built-in ZIP writer.');
+    const totalBytes = zipFiles.reduce((total, file) => (
+      total + (typeof file.content === 'string' ? new TextEncoder().encode(file.content).length : file.content.length)
+    ), 0);
+    if (totalBytes > MAX_BACKUP_FILE_BYTES) {
+      throw new Error('The edition exceeds the 100 MB export limit. Reduce the size or number of referenced images and try again.');
+    }
+
+    downloadFile(
+      `${safeFilename(story.title || 'FictionCinema')}-web-edition.zip`,
+      zipBytes(zipFiles),
+      'application/zip',
+    );
+    showToast(warnings.length
+      ? `Web Edition exported with a font fallback. See the included manifest for details.`
+      : `FictionCinema Web Edition exported for “${serializedStory.title}”.`);
+  } catch (error) {
+    console.error('Could not export the FictionCinema Web Edition.', error);
+    showToast(error instanceof Error ? error.message : 'Could not create the FictionCinema Web Edition.');
+  }
+}
+
 document.querySelector('#cinema-library-search').addEventListener('input', renderCinemaLibrary);
-document.querySelector('#cinema-story-grid').addEventListener('click', (event) => {
+document.querySelector('#cinema-story-grid').addEventListener('click', async (event) => {
   const select = event.target.closest('[data-cinema-select]');
   if (select) {
     selectCinemaStory(select.dataset.projectId, select.dataset.storyId);
@@ -6845,6 +7223,8 @@ document.querySelector('#cinema-story-grid').addEventListener('click', (event) =
   }
   const action = event.target.closest('[data-cinema-read]');
   if (action) openCinemaStoryReader(action.dataset.projectId, action.dataset.storyId);
+  const exportAction = event.target.closest('[data-cinema-export]');
+  if (exportAction) await exportCinemaWebEdition(exportAction.dataset.projectId, exportAction.dataset.storyId);
 });
 document.querySelector('#cinema-story-grid').addEventListener('change', (event) => {
   const statusSelect = event.target.closest('[data-cinema-status]');
@@ -6865,6 +7245,8 @@ document.querySelector('#cinema-story-grid').addEventListener('change', (event) 
 document.querySelector('#cinema-featured').addEventListener('click', (event) => {
   const action = event.target.closest('[data-cinema-read]');
   if (action) openCinemaStoryReader(action.dataset.projectId, action.dataset.storyId);
+  const exportAction = event.target.closest('[data-cinema-export]');
+  if (exportAction) exportCinemaWebEdition(exportAction.dataset.projectId, exportAction.dataset.storyId);
 });
 document.querySelector('#cinema-reader-dialog').addEventListener('close', renderCinemaLibrary);
 
@@ -7605,6 +7987,12 @@ function openStoryEditor(storyId = '', returnFocus = document.activeElement) {
   setStoryDialogMode('edit');
   const dialog = document.querySelector('#story-dialog');
   if (!dialog.open) dialog.showModal();
+  if (storyEditingMode === 'scene') {
+    ensureCinemaReader().then(() => renderLiveStoryScenePreview()).catch((error) => {
+      console.error('FictionCinema could not load the scene preview.', error);
+      showToast('FictionCinema preview could not be loaded.');
+    });
+  }
   document.querySelector('#story-style-settings').open = Boolean(story.image
     || story.titleFont !== 'playfair' || story.bodyFont !== 'dm-sans'
     || story.backgroundColor !== DEFAULT_STORY_BACKGROUND);
@@ -9306,9 +9694,10 @@ function renderCastGroupPanel(group, isUngrouped = false) {
     const imageSource = character.avatar && (character.avatar.startsWith('data:image/') || validWebUrl(character.avatar));
     if (imageSource) {
       const image = document.createElement('img');
-      image.src = character.avatar;
       image.alt = '';
       image.loading = 'lazy';
+      image.decoding = 'async';
+      image.src = character.avatar;
       applyImageCrop(image, character.avatarCrop);
       image.addEventListener('error', () => image.remove(), { once: true });
       member.append(image);
@@ -9467,9 +9856,10 @@ function renderCharacters() {
     thumb.append(initial);
     if (character.avatar) {
       const image = document.createElement('img');
-      image.src = character.avatar;
       image.alt = '';
       image.loading = 'lazy';
+      image.decoding = 'async';
+      image.src = character.avatar;
       applyImageCrop(image, character.avatarCrop);
       image.addEventListener('error', () => {
         image.remove();
@@ -9578,14 +9968,14 @@ function renderCharacters() {
     emptyState.querySelector('button').classList.remove('hidden');
     clearFilters.classList.add('hidden');
   }
-  renderRelationEditors();
+  if (initializedWorkspaceSections.has('characters')) renderRelationEditors();
   const castSignature = characters.map((character) => `${character.id}:${character.name}`).join('|');
   if (castSignature !== lastCastSignature) {
     lastCastSignature = castSignature;
-    renderPlaces();
+    if (initializedWorkspaceSections.has('places')) renderPlaces();
   }
   renderCastGroups();
-  renderBackupInformation();
+  if (document.querySelector('#settings-dialog')?.open) renderBackupInformation();
 }
 
 var lastCastSignature = null;
@@ -10467,7 +10857,7 @@ function requestProfileClose(afterClose = null) {
   if (!characterDialog.open || characterDialog.classList.contains('is-closing')) return;
   profileAfterClose = typeof afterClose === 'function' ? afterClose : null;
   characterDialog.classList.add('is-closing');
-  const delay = getMotionDelay(400);
+  const delay = getMotionDelay(180);
   profileCloseTimer = window.setTimeout(() => {
     characterDialog.close();
     profileCloseTimer = null;
@@ -10911,13 +11301,12 @@ async function loadTutorial(key, container) {
   }
 }
 
-loadChangelog();
 document.querySelector('#landing-version').textContent = `Version ${window.FICTION_TALE_VERSION}`;
 
 function requestChangelogClose() {
   if (!changelogDialog.open || changelogDialog.classList.contains('is-closing')) return;
   changelogDialog.classList.add('is-closing');
-  const delay = getMotionDelay(400);
+  const delay = getMotionDelay(180);
   changelogCloseTimer = window.setTimeout(() => {
     changelogDialog.close();
     changelogCloseTimer = null;
@@ -10999,7 +11388,7 @@ document.querySelectorAll('[data-tutorial-back]').forEach((button) => {
 function requestAboutClose() {
   if (!aboutDialog.open || aboutDialog.classList.contains('is-closing')) return;
   aboutDialog.classList.add('is-closing');
-  const delay = getMotionDelay(400);
+  const delay = getMotionDelay(180);
   aboutCloseTimer = window.setTimeout(() => {
     aboutDialog.close();
     aboutCloseTimer = null;
@@ -12455,21 +12844,37 @@ function getProjectBackupData(projectId) {
     if (unchanged) delete drafts[currentDraft.id];
     else if (currentDraft.title || currentDraft.text.trim() || currentDraft.image) drafts[currentDraft.id] = currentDraft;
   }
+  const placeDraftSnapshot = { ...placeDrafts };
+  if (placeDraftPending && document.querySelector('#place-dialog').open) {
+    const currentDraft = currentPlaceDraft();
+    if (document.querySelector('#place-name').value.trim()
+      || currentDraft.description || currentDraft.lore || currentDraft.notes || currentDraft.summary || currentDraft.image) {
+      currentDraft.name = document.querySelector('#place-name').value.trim() || 'Untitled place';
+      placeDraftSnapshot[currentDraft.id] = currentDraft;
+    }
+  }
+  const dialogueDraftSnapshot = { ...dialogueDrafts };
+  if (dialogueDraftTimer && document.querySelector('#dialogue-workshop-form')) {
+    const currentDraft = currentDialogueDraft();
+    if (currentDraft.title || currentDraft.context || currentDraft.text.trim() || currentDraft.participantIds.length) {
+      dialogueDraftSnapshot[currentDraft.id] = currentDraft;
+    }
+  }
   Object.assign(data, {
     'characters.v1': characters,
     'stories.v1': savedStories,
     'story-drafts.v1': drafts,
     'book-series.v1': bookSeries,
-    'dialogue-drafts.v1': dialogueDrafts,
+    'dialogue-drafts.v1': dialogueDraftSnapshot,
     'writing-goals.v1': writingGoals,
     'cast-groups.v1': castGroups,
     'places.v1': places,
     'world-entries.v1': worldEntries,
     'recently-deleted.v1': recentlyDeleted,
     'planning.v1': window.FictionTalesPlanning?.getData() || readStorage('FictionTales.planning.v1', {}),
-    'place-draft.v1': placeDrafts,
+    'place-draft.v1': placeDraftSnapshot,
   });
-  const characterDraft = readStorage(DRAFT_KEY, null);
+  const characterDraft = draftSavePending ? currentProfile() : readStorage(DRAFT_KEY, null);
   if (characterDraft) data['draft.v1'] = characterDraft;
   return data;
 }
@@ -14734,6 +15139,279 @@ function saveProjectList(nextProjects, options) {
   return true;
 }
 
+const PROJECT_BACKUP_IMAGE_FIELDS = new Set([
+  'image', 'avatar', 'cover', 'gallery', 'backgroundsource', 'portraitsource', 'project-cover.v1',
+]);
+
+function collectProjectBackupImages(data) {
+  const images = new Map();
+  const add = (source, label) => {
+    if (typeof source !== 'string' || !source.trim() || source === '__default__') return;
+    const key = source.trim();
+    const current = images.get(key);
+    if (current) current.labels.add(label);
+    else images.set(key, { source: key, labels: new Set([label]) });
+  };
+  const visit = (value, key, path) => {
+    if (typeof value === 'string') {
+      if (key.toLowerCase() === 'gallery') {
+        value.split(/\r?\n/).forEach((source, index) => {
+          if (validImageSource(source.trim())) add(source, `${path}[${index + 1}]`);
+        });
+      } else if (PROJECT_BACKUP_IMAGE_FIELDS.has(key.toLowerCase())) add(value, path);
+      if (key.toLowerCase() === 'text') {
+        value.split(/\r?\n/).forEach((line) => {
+          const image = parseStoryImageLine(line);
+          if (image) add(image.source, `${path}${image.alt ? ` (${image.alt})` : ''}`);
+        });
+      }
+      return;
+    }
+    if (PROJECT_BACKUP_IMAGE_FIELDS.has(key.toLowerCase()) && value !== null && value !== undefined) {
+      throw new Error(`The project contains invalid image data at ${path}.`);
+    }
+    if (Array.isArray(value)) {
+      value.forEach((entry, index) => visit(entry, key, `${path}[${index}]`));
+      return;
+    }
+    if (!value || typeof value !== 'object') return;
+    Object.entries(value).forEach(([childKey, child]) => (
+      visit(child, childKey, `${path}.${childKey}`)
+    ));
+  };
+  Object.entries(data).forEach(([key, value]) => {
+    if (key === 'project-cover.v1') add(value, 'Project cover');
+    else visit(value, key, key);
+  });
+  return [...images.values()];
+}
+
+async function loadProjectBackupImage(source, label) {
+  let blob;
+  if (source.startsWith('data:image/')) {
+    blob = storyImageBlobFromDataUrl(source);
+  } else {
+    if (!validImageSource(source)) throw new Error('The image reference is not supported.');
+    const response = await fetch(source);
+    if (!response.ok) throw new Error(`The image could not be retrieved (HTTP ${response.status}).`);
+    blob = await response.blob();
+    if (!blob.type.toLowerCase().startsWith('image/')) {
+      const extension = new URL(source, location.href).pathname.split('.').pop().toLowerCase();
+      const mimeType = {
+        avif: 'image/avif',
+        bmp: 'image/bmp',
+        gif: 'image/gif',
+        jpeg: 'image/jpeg',
+        jpg: 'image/jpeg',
+        png: 'image/png',
+        svg: 'image/svg+xml',
+        webp: 'image/webp',
+      }[extension];
+      if (!mimeType) throw new Error('The image response has no supported image media type.');
+      blob = new Blob([blob], { type: mimeType });
+    }
+  }
+  if (!blob.type.toLowerCase().startsWith('image/') || !blob.size) {
+    throw new Error('The image data is empty or has an unsupported media type.');
+  }
+  if (blob.size > MAX_PROJECT_FILE_BYTES) throw new Error('An image exceeds the 100 MB project-file limit.');
+  const objectUrl = URL.createObjectURL(blob);
+  const image = new Image();
+  try {
+    image.src = objectUrl;
+    if (typeof image.decode === 'function') await image.decode();
+    else await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('The image could not be decoded.'));
+    });
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error('The image has no readable dimensions.');
+  } catch (error) {
+    throw new Error(`${label}: ${error instanceof Error ? error.message : 'the image could not be decoded'}`);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+  return blob;
+}
+
+async function projectBackupDataUrl(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return `data:${blob.type.toLowerCase()};base64,${btoa(binary)}`;
+}
+
+function rewriteProjectBackupImages(value, assetSources, key = '') {
+  if (typeof value === 'string') {
+    if (key.toLowerCase() === 'gallery') {
+      return value.split(/(\r?\n)/).map((line) => (
+        assetSources.get(line.trim()) || line
+      )).join('');
+    }
+    if (PROJECT_BACKUP_IMAGE_FIELDS.has(key.toLowerCase())) {
+      return assetSources.get(value.trim()) || value;
+    }
+    if (key.toLowerCase() === 'text') {
+      return value.split(/(\r?\n)/).map((line) => {
+        const match = line.match(/^(!\[[^\]]*\]\()(.+)(\))$/);
+        if (!match) return line;
+        const image = parseStoryImageLine(line);
+        const source = image && assetSources.get(image.source);
+        return source ? `${match[1]}${source}${match[3]}` : line;
+      }).join('');
+    }
+    return value;
+  }
+  if (Array.isArray(value)) return value.map((entry) => rewriteProjectBackupImages(entry, assetSources, key));
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([childKey, child]) => (
+    [childKey, rewriteProjectBackupImages(child, assetSources, childKey)]
+  )));
+}
+
+async function preparePortableProjectData(data) {
+  const imageSources = collectProjectBackupImages(data);
+  const assetSources = new Map();
+  const failures = [];
+  let totalImageBytes = 0;
+  for (const asset of imageSources) {
+    try {
+      if (!validImageSource(asset.source)) throw new Error('The image reference is not supported.');
+      const blob = await loadProjectBackupImage(asset.source, [...asset.labels].join(', '));
+      totalImageBytes += blob.size;
+      if (totalImageBytes > MAX_PROJECT_FILE_BYTES) {
+        throw new Error('The referenced images exceed the 100 MB project-file limit.');
+      }
+      assetSources.set(asset.source, asset.source.startsWith('data:image/')
+        ? asset.source : await projectBackupDataUrl(blob));
+    } catch (error) {
+      failures.push(`${[...asset.labels].join(', ')}: ${error instanceof Error ? error.message : 'asset could not be included'}`);
+    }
+  }
+  if (failures.length) {
+    throw new Error(`Project backup was not created because required images could not be included:\n${failures.map((failure) => `• ${failure}`).join('\n')}`);
+  }
+  return {
+    data: rewriteProjectBackupImages(data, assetSources),
+    imageCount: imageSources.length,
+    imageBytes: totalImageBytes,
+  };
+}
+
+function validateProjectSceneBackup(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('The project file contains invalid FictionCinema scene timeline data.');
+  }
+  Object.entries(value).forEach(([storyId, organization]) => {
+    if (!storyId || !organization || typeof organization !== 'object' || Array.isArray(organization)) {
+      throw new Error('The project file contains an invalid FictionCinema story timeline.');
+    }
+    if (organization.version === 3 && !Array.isArray(organization.chapters)) {
+      throw new Error('The project file contains invalid FictionCinema chapter ordering.');
+    }
+    if (organization.chapters !== undefined && !Array.isArray(organization.chapters)) {
+      throw new Error('The project file contains invalid FictionCinema chapter ordering.');
+    }
+    const chapterIds = new Set();
+    const sceneIds = new Set();
+    const blockIds = new Set();
+    (organization.chapters || []).forEach((chapter) => {
+      if (!chapter || typeof chapter !== 'object' || Array.isArray(chapter)
+        || (chapter.scenes !== undefined && !Array.isArray(chapter.scenes))) {
+        throw new Error('The project file contains an invalid FictionCinema chapter.');
+      }
+      if (organization.version === 3
+        && (typeof chapter.id !== 'string' || !chapter.id.trim()
+          || typeof chapter.title !== 'string' || !chapter.title.trim()
+          || chapterIds.has(chapter.id))) {
+        throw new Error('The project file contains invalid FictionCinema chapter details or ordering.');
+      }
+      if (chapter.id) chapterIds.add(chapter.id);
+      if (organization.version === 3 && !Array.isArray(chapter.scenes)) {
+        throw new Error('The project file contains invalid FictionCinema scene ordering.');
+      }
+      (chapter.scenes || []).forEach((scene) => {
+        if (!scene || typeof scene !== 'object' || Array.isArray(scene)
+          || (scene.blocks !== undefined && !Array.isArray(scene.blocks))) {
+          throw new Error('The project file contains an invalid FictionCinema scene.');
+        }
+        if (organization.version === 3
+          && (typeof scene.id !== 'string' || !scene.id.trim()
+            || typeof scene.title !== 'string' || !scene.title.trim()
+            || sceneIds.has(scene.id)
+            || (scene.order !== undefined && (!Number.isInteger(scene.order) || scene.order < 1)))) {
+          throw new Error('The project file contains invalid FictionCinema scene details or ordering.');
+        }
+        if (scene.id) sceneIds.add(scene.id);
+        if (organization.version === 3 && !Array.isArray(scene.blocks)) {
+          throw new Error('The project file contains invalid FictionCinema block ordering.');
+        }
+        (scene.blocks || []).forEach((block) => {
+          if (!block || typeof block !== 'object' || Array.isArray(block)) {
+            throw new Error('The project file contains an invalid FictionCinema scene block.');
+          }
+          if (organization.version === 3
+            && (typeof block.id !== 'string' || !block.id.trim()
+              || !['narration', 'dialogue', 'thought', 'visual', 'character'].includes(block.type)
+              || blockIds.has(block.id)
+              || (block.order !== undefined && (!Number.isInteger(block.order) || block.order < 1))
+              || (block.characterId !== undefined && typeof block.characterId !== 'string')
+              || (block.locationId !== undefined && typeof block.locationId !== 'string'))) {
+            throw new Error('The project file contains invalid FictionCinema block details or ordering.');
+          }
+          if (block.id) blockIds.add(block.id);
+        });
+      });
+    });
+  });
+}
+
+function validateProjectBackupDataTypes(data) {
+  const arraySuffixes = new Set([
+    'characters.v1', 'stories.v1', 'book-series.v1', 'recently-deleted.v1',
+    'places.v1', 'world-entries.v1', 'cast-groups.v1',
+  ]);
+  const objectSuffixes = new Set([
+    'draft.v1', 'story-drafts.v1', 'dialogue-drafts.v1', 'writing-goals.v1',
+    'story-versions.v1', 'character-versions.v1', 'place-draft.v1',
+    'planning.v1', 'lore.v1', 'cinema-library.v1', 'project-extensions.v1',
+    'cinema-scenes.v1',
+  ]);
+  for (const [key, value] of Object.entries(data)) {
+    const suffix = key.slice(STORAGE_PREFIX.length);
+    if (arraySuffixes.has(suffix) && (!Array.isArray(value) || value.some((record) => (
+      !record || typeof record !== 'object' || Array.isArray(record)
+    )))) {
+      throw new Error(`The project file contains invalid records in "${suffix}".`);
+    }
+    if (objectSuffixes.has(suffix) && (!value || typeof value !== 'object' || Array.isArray(value))) {
+      throw new Error(`The project file contains invalid data in "${suffix}".`);
+    }
+    if (suffix === 'project-cover.v1' && typeof value !== 'string') {
+      throw new Error('The project file contains an invalid project cover.');
+    }
+  }
+}
+
+async function validateProjectBackupImages(data) {
+  const externalImages = [];
+  for (const asset of collectProjectBackupImages(data)) {
+    if (asset.source.startsWith('data:image/')) {
+      try {
+        await loadProjectBackupImage(asset.source, [...asset.labels].join(', '));
+      } catch (error) {
+        throw new Error(`The project file contains an invalid embedded image: ${error instanceof Error ? error.message : 'image could not be read'}`);
+      }
+    } else if (validImageSource(asset.source)) {
+      externalImages.push(asset);
+    } else {
+      throw new Error(`The project file contains an unsupported image reference: ${[...asset.labels].join(', ')}.`);
+    }
+  }
+  return externalImages;
+}
+
 async function exportProjectFile(projectId) {
   const project = projects.find((entry) => entry.id === projectId);
   if (!project) {
@@ -14741,14 +15419,7 @@ async function exportProjectFile(projectId) {
     return;
   }
   try {
-    if (projectId === activeProjectId) flushPendingDrafts();
-    await projectStorage.flush();
-    const data = {};
-    for (const key of PROJECT_DATA_STORAGE_KEYS) {
-      const value = readUnscopedStorage(projectStorageKey(projectId, key), undefined);
-      if (value !== undefined) data[key.slice(STORAGE_PREFIX.length)] = value;
-    }
-    if (projectId === activeProjectId) data['cast-groups.v1'] = castGroups;
+    const { data, imageCount, imageBytes } = await preparePortableProjectData(getProjectBackupData(projectId));
     const bundle = {
       format: 'FictionTales-project',
       version: 1,
@@ -14756,12 +15427,16 @@ async function exportProjectFile(projectId) {
       project,
       data,
     };
+    const content = JSON.stringify(bundle, null, 2);
+    if (new Blob([content]).size > MAX_PROJECT_FILE_BYTES) {
+      throw new Error('The project file exceeds the 100 MB limit. Reduce the size of its referenced images and try again.');
+    }
     downloadFile(`FictionTales-${safeFilename(project.name)}.project.json`,
-      JSON.stringify(bundle, null, 2), 'application/json;charset=utf-8');
-    showToast(`“${project.name}” saved as a project file with its progress and drafts.`);
+      content, 'application/json;charset=utf-8');
+    showToast(`“${project.name}” exported with its project data and ${imageCount} embedded image${imageCount === 1 ? '' : 's'} (${Math.ceil(imageBytes / 1024)} KB).`);
   } catch (error) {
     console.error('FictionTale could not export this project.', error);
-    showToast('Project export failed. Check browser download permissions and try again.');
+    showToast(error instanceof Error ? error.message : 'Project export failed. Check browser download permissions and try again.');
   }
 }
 
@@ -14845,6 +15520,7 @@ async function importProjectFile(event) {
         addPreservedExtension(suffix, value);
       }
     }
+    validateProjectBackupDataTypes(Object.fromEntries(updates));
     if (Object.keys(preservedExtensions).length) {
       updates.push([PROJECT_EXTENSIONS_KEY, preservedExtensions]);
     }
@@ -14854,6 +15530,11 @@ async function importProjectFile(event) {
       && !validateCastGroupRecords(importedCastGroups, importedData.get(`${STORAGE_PREFIX}characters.v1`))) {
       throw new Error('The project file contains invalid cast groups or character references.');
     }
+    const sceneData = importedData.get(CINEMA_SCENES_KEY);
+    if (sceneData !== undefined) validateProjectSceneBackup(sceneData);
+    const externalImages = await validateProjectBackupImages(Object.fromEntries(
+      [...importedData].map(([key, value]) => [key.slice(STORAGE_PREFIX.length), value]),
+    ));
 
     importedProjectId = `project-${createId()}`;
     while (projects.some((project) => project.id === importedProjectId)) {
@@ -14898,9 +15579,14 @@ async function importProjectFile(event) {
     if (!saveProjectList([...projects, importedProject])) {
       throw new Error('The project data was imported, but its library entry could not be saved.');
     }
-    showToast(Object.keys(preservedExtensions).length
-      ? `“${importedProject.name}” imported. Unrecognized data was preserved for compatibility.`
-      : `“${importedProject.name}” imported with its saved progress and drafts.`);
+    const importDetails = [];
+    if (Object.keys(preservedExtensions).length) importDetails.push('unrecognized data was preserved for compatibility');
+    if (externalImages.length) {
+      importDetails.push(`${externalImages.length} image reference${externalImages.length === 1 ? '' : 's'} remain external and may be unavailable`);
+    }
+    showToast(importDetails.length
+      ? `“${importedProject.name}” imported; ${importDetails.join('; ')}.`
+      : `“${importedProject.name}” imported with its saved progress, drafts, scenes, and images.`);
   } catch (error) {
     if (importedProjectId && writtenKeys.length) {
       const removed = await removeImportedProjectData(importedProjectId, writtenKeys);
@@ -15595,6 +16281,7 @@ function openProjectLibrary() {
   document.body.classList.remove('workspace-active');
   document.body.classList.remove('experience-home-active', 'studio-landing-active', 'fictioncinema-active');
   document.body.classList.add('project-library-active');
+  transitionEntryView('project-library', '#project-library');
   document.querySelector('.project-library-page').scrollTo({ top: 0 });
   window.scrollTo({ top: 0, behavior: getMotionScrollBehavior() });
   setMobileNavigationOpen(false);
@@ -15608,6 +16295,8 @@ function openLandingPage() {
   if (location.hash !== '#landing-page') window.history.pushState(null, '', '#landing-page');
   document.body.classList.remove('workspace-active', 'project-library-active', 'experience-home-active', 'fictioncinema-active');
   document.body.classList.add('studio-landing-active');
+  transitionEntryView('landing', '#landing-page');
+  loadChangelog();
   window.scrollTo({ top: 0, behavior: getMotionScrollBehavior() });
   focusViewHeading(document.querySelector('#landing-start-title'));
   syncExperienceSwitcherState();
@@ -15618,6 +16307,7 @@ function openFictionCinema() {
   if (location.hash !== '#fictioncinema') window.history.pushState(null, '', '#fictioncinema');
   document.body.classList.remove('workspace-active', 'project-library-active', 'experience-home-active', 'studio-landing-active');
   document.body.classList.add('fictioncinema-active');
+  transitionEntryView('fictioncinema', '#fictioncinema');
   window.scrollTo({ top: 0, behavior: getMotionScrollBehavior() });
   renderCinemaLibrary();
   focusViewHeading(document.querySelector('#fictioncinema-title'));
@@ -15629,6 +16319,7 @@ function openExperienceHome() {
   if (location.hash !== '#home') window.history.pushState(null, '', '#home');
   document.body.classList.remove('workspace-active', 'project-library-active', 'studio-landing-active', 'fictioncinema-active');
   document.body.classList.add('experience-home-active');
+  transitionEntryView('experience-home', '#experience-home');
   window.scrollTo({ top: 0, behavior: getMotionScrollBehavior() });
   focusViewHeading(document.querySelector('#experience-home-title'));
   syncExperienceSwitcherState();
@@ -15794,35 +16485,53 @@ document.querySelector('#confirm-project-delete').addEventListener('click', asyn
   }
 });
 
+function transitionEntryView(view, selector) {
+  if (activeEntryView === view) return;
+  document.querySelectorAll('.entry-route-transition').forEach((element) => {
+    element.classList.remove('entry-route-transition');
+  });
+  if (activeEntryView && selector && !shouldReduceMotion()) {
+    document.querySelector(selector)?.classList.add('entry-route-transition');
+  }
+  activeEntryView = view;
+}
+
 function syncEntryRoute() {
   const route = location.hash.slice(1);
   if (route === 'studio' && activeProjectId
     && projects.some((project) => project.id === activeProjectId && !project.archivedAt)) {
     document.body.classList.add('workspace-active');
     document.body.classList.remove('project-library-active', 'experience-home-active', 'studio-landing-active', 'fictioncinema-active');
+    transitionEntryView('workspace', '#project-dashboard');
     activateWorkspaceSection('project-dashboard', { updateHistory: false });
   } else if (route === 'projects' || route === 'studio') {
     document.body.classList.remove('workspace-active', 'experience-home-active', 'studio-landing-active', 'fictioncinema-active');
     document.body.classList.add('project-library-active');
+    transitionEntryView('project-library', '#project-library');
     if (route === 'studio') window.history.replaceState(null, '', '#projects');
     renderProjectLibrary();
     focusViewHeading(document.querySelector('#project-library-title'));
   } else if (route === 'fictioncinema') {
     document.body.classList.remove('workspace-active', 'project-library-active', 'experience-home-active', 'studio-landing-active');
     document.body.classList.add('fictioncinema-active');
+    transitionEntryView('fictioncinema', '#fictioncinema');
     renderCinemaLibrary();
     focusViewHeading(document.querySelector('#fictioncinema-title'));
   } else if (!route || route === 'home') {
     document.body.classList.remove('workspace-active', 'project-library-active', 'studio-landing-active', 'fictioncinema-active');
     document.body.classList.add('experience-home-active');
+    transitionEntryView('experience-home', '#experience-home');
     focusViewHeading(document.querySelector('#experience-home-title'));
   } else if (navSections.some((section) => section.id === route)) {
     document.body.classList.remove('project-library-active', 'experience-home-active', 'studio-landing-active', 'fictioncinema-active');
     document.body.classList.add('workspace-active');
+    transitionEntryView('workspace', `#${CSS.escape(route)}`);
     activateWorkspaceSection(route, { updateHistory: false });
   } else {
     document.body.classList.remove('workspace-active', 'project-library-active', 'experience-home-active', 'fictioncinema-active');
     document.body.classList.add('studio-landing-active');
+    transitionEntryView('landing', '#landing-page');
+    loadChangelog();
     focusViewHeading(document.getElementById(route) || document.querySelector('#landing-start-title'));
   }
   syncExperienceSwitcherState();
@@ -15848,6 +16557,7 @@ let sectionInsertionPoint = document.querySelector('.project-workspace-header');
 const navSections = [...document.querySelectorAll('#main-navigation a[href]')]
   .map((link) => document.querySelector(link.getAttribute('href')))
   .filter(Boolean);
+navSections.forEach((section) => section.classList.add('workspace-route-view'));
 navSections.filter((section) => section.parentElement === mainContent).forEach((section) => {
   sectionInsertionPoint.after(section);
   sectionInsertionPoint = section;
@@ -15875,15 +16585,84 @@ let pendingNavigationTarget = '';
 let navigationFallbackTimer = 0;
 let activeWorkspaceSectionId = 'project-dashboard';
 
+function ensurePlanningFeatureModule() {
+  if (window.FictionTalesPlanning) return Promise.resolve();
+  if (!featureModuleLoadPromise) {
+    if (typeof window.FictionTaleLoadFeatures !== 'function') {
+      return Promise.reject(new Error('The planning feature loader is unavailable.'));
+    }
+    featureModuleLoadPromise = window.FictionTaleLoadFeatures().then(() => {
+      if (!window.FictionTalesPlanning) throw new Error('The planning feature module did not initialize.');
+    }).catch((error) => {
+      featureModuleLoadPromise = null;
+      throw error;
+    });
+  }
+  return featureModuleLoadPromise;
+}
+
+function requestPlanningFeatureModule() {
+  ensurePlanningFeatureModule().catch((error) => {
+    console.error('FictionTale could not load its planning features.', error);
+    showToast('Planning tools could not be loaded. Try again after checking your connection.');
+  });
+}
+
+function initializeWorkspaceSection(sectionId) {
+  if (initializedWorkspaceSections.has(sectionId)) return;
+  initializedWorkspaceSections.add(sectionId);
+
+  if (sectionId === 'characters') {
+    renderCharacterSnapshotsEditor();
+    renderCharacterQuestionnaireEditor();
+    rememberImageSources();
+    renderCharacters();
+    updatePreview();
+  } else if (sectionId === 'cast') {
+    renderCharacters();
+    renderCastGroups();
+    requestPlanningFeatureModule();
+  } else if (sectionId === 'cast-groups') {
+    renderCastGroups();
+  } else if (sectionId === 'lore') {
+    renderStories();
+  } else if (sectionId === 'book-series') {
+    renderSeriesLibrary();
+  } else if (sectionId === 'places') {
+    renderPlaces();
+  } else if (sectionId === 'world-entries') {
+    renderWorldEntries();
+  } else if (sectionId === 'planning') {
+    requestPlanningFeatureModule();
+  }
+}
+
 function activateWorkspaceSection(sectionId, options = {}) {
   if (sectionId === 'studio') sectionId = 'characters';
   const section = document.querySelector(`#${CSS.escape(sectionId)}`);
   if (!section) return;
 
+  const animateSectionChange = activeWorkspaceSectionId !== sectionId && !shouldReduceMotion();
   activeWorkspaceSectionId = sectionId;
   navSections.forEach((workspaceSection) => {
-    workspaceSection.classList.toggle('hidden', workspaceSection !== section);
+    const isActiveSection = workspaceSection === section;
+    workspaceSection.classList.toggle('hidden', !isActiveSection);
+    workspaceSection.classList.toggle('is-transitioning-in', isActiveSection && animateSectionChange);
   });
+
+  if (sectionId === 'project-dashboard') {
+    initializedWorkspaceSections.add(sectionId);
+    renderProjectDashboard();
+  } else if (sectionId === 'dialogue-workshop') {
+    flushDialogueDraft();
+    renderDialogueCharacters(currentDialogueDraft().participantIds);
+    renderDialogueStories(currentDialogueDraft().storyId);
+    renderDialogueDraftList();
+    updateDialogueSaveButton();
+    initializedWorkspaceSections.add(sectionId);
+  } else {
+    initializeWorkspaceSection(sectionId);
+  }
 
   setActiveNavigation(sectionId);
   if (document.body.classList.contains('workspace-active')) focusViewHeading(section);
@@ -15992,9 +16771,7 @@ document.querySelector('.project-library-main').addEventListener('click', (event
   else if (button.dataset.projectAction === 'delete') requestProjectDelete(button.dataset.projectId, button);
 });
 window.addEventListener('popstate', syncEntryRoute);
-renderProjectLibrary();
-renderProjectDashboard();
-renderCinemaLibrary();
+renderNavigationContentCounts();
 
 function setMobileNavigationOpen(isOpen) {
   sidebar.classList.toggle('is-open', isOpen);
@@ -16405,16 +17182,6 @@ navLinks.forEach((link) => link.addEventListener('click', (event) => {
   if (navSections.includes(target)) {
     activateWorkspaceSection(target.id);
   }
-  if (target.id === 'dialogue-workshop') {
-    flushDialogueDraft();
-    const current = currentDialogueDraft();
-    renderDialogueCharacters(current.participantIds);
-    renderDialogueStories(current.storyId);
-    renderDialogueDraftList();
-    updateDialogueSaveButton();
-  } else if (target.id === 'project-dashboard') {
-    renderProjectDashboard();
-  }
   setMobileNavigationOpen(false);
   pendingNavigationTarget = window.matchMedia('(min-width: 781px)').matches ? target.id : '';
   window.clearTimeout(navigationFallbackTimer);
@@ -16439,16 +17206,7 @@ window.addEventListener('hashchange', () => {
     activateWorkspaceSection(sectionId, { updateHistory: false });
   } else syncEntryRoute();
 });
-const initialWorkspaceHash = location.hash.slice(1);
-activateWorkspaceSection(
-  initialWorkspaceHash === 'studio'
-    ? 'project-dashboard'
-    : navSections.some((section) => section.id === initialWorkspaceHash)
-    ? initialWorkspaceHash
-    : 'project-dashboard',
-  { updateHistory: false }
-);
-syncExperienceSwitcherState();
+syncEntryRoute();
 syncNavigationToScroll();
 
 const savedDraft = readStorage(DRAFT_KEY, null);
@@ -16479,29 +17237,23 @@ if (savedDraft) {
   }
   setCharacterDisclosure(savedDraft);
 }
-renderTimelineEditor();
-renderCharacterSnapshotsEditor();
-renderCharacterQuestionnaireEditor();
-rememberImageSources();
 initUiPrefs();
 initGlobalSearch();
 initPwa();
-renderCharacters();
-renderStories();
-renderDialogueCharacters();
-renderDialogueStories();
-renderDialogueDraftList();
-updateDialogueSaveButton();
-renderPlaces();
-renderWorldEntries();
-renderRecentlyDeleted();
-renderBackupInformation();
-updateStorageMeter();
-updateStoragePersistenceStatus();
 openProjectOverviewOnEntry();
 window.addEventListener('storage', updateStorageMeterSoon);
-updatePreview();
-initializeDataFolder();
+const scheduleStartupMaintenance = (callback) => {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(callback, { timeout: 1500 });
+  } else {
+    window.setTimeout(callback, 0);
+  }
+};
+scheduleStartupMaintenance(() => {
+  updateStorageMeter();
+  updateStoragePersistenceStatus();
+  initializeDataFolder();
+});
 if (window.FictionTaleStorage.hasUnavailableIndexedData()) {
   storageAvailabilityError = 'Some existing saved data could not be loaded. Avoid editing or resetting content until browser storage is available again, or restore from a backup.';
   storageProblemKeys.add('unavailable indexed data');

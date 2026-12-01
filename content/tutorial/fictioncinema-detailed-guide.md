@@ -106,3 +106,16 @@ FictionCinema presents stories authored in Creative Studio as a visual reading e
 5. Navigate with Previous/Next or the chapter selector. Your reading position is saved on this device.
 
 **Result:** Text and opacity changes take effect immediately. Text and delay preferences are saved on this device; Auto-Advance itself applies to the current reading session. When you return to an unfinished story, choose **Continue Reading** to resume.
+
+## 8. Export a standalone Web Edition
+
+**Purpose:** Share a published story as a self-contained reader package.
+
+**Find it:** In the FictionCinema library, choose **Export Web Edition** on a published story.
+
+**Steps:**
+1. Export the story and save the ZIP archive.
+2. Extract the archive and open `index.html` in a browser, or upload the extracted package to a static host.
+3. Check `manifest.json` for story metadata, included assets, and any font fallback warning.
+
+**Result:** The edition preserves the story's chapter and scene order, reader presentation settings, and referenced media. Its HTML, CSS, JavaScript, fonts, and assets are packaged independently of the FictionTale application. Exporting does not modify the source project; the edition is a reader copy, not an editable project backup.

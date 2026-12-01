@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#c8d6e2">
   <meta name="description" content="A private, offline-friendly home for your characters and stories.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-nozwHkDHrUVwxgIKLyCen9EogJhmoPRuZ2+2LtLQ+uE=' 'sha256-vzx4LjZkvVRKAO1wckQPYn5w8clohes/rIQ8a1ID7bE=' 'sha256-4+uHdFSTCC/rhb7a1opnl4g6rqJU66xy5VvF19nsO88='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-nozwHkDHrUVwxgIKLyCen9EogJhmoPRuZ2+2LtLQ+uE=' 'sha256-GWWf2PqZlThv0NBDoEeb+5j7VF800+IMJH85vcAytAA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
   <script>
     (() => {
       let theme;
@@ -27,9 +27,10 @@
   <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="icon-192.png">
   <title>Fiction Tale</title>
-  <script src="app-version.js"></script>
-  <script src="storage.js"></script>
   <link rel="stylesheet" href="styles.css">
+  <link rel="preload" href="script.js" as="script">
+  <script defer src="app-version.js"></script>
+  <script defer src="storage.js"></script>
 </head>
 <body>
   <script>
@@ -2683,26 +2684,36 @@
     <button type="button" id="multi-tab-warning-dismiss" aria-label="Dismiss multiple tabs warning">Dismiss</button>
   </aside>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="reader-experience.js"></script>
   <script>
-    const loadAppScript = (source) => new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = source;
-      script.addEventListener('load', resolve, { once: true });
-      script.addEventListener('error', () => reject(new Error(`Could not load ${source}.`)), { once: true });
-      document.body.append(script);
-    });
+    const appScriptLoads = new Map();
+    const loadAppScript = (source) => {
+      if (appScriptLoads.has(source)) return appScriptLoads.get(source);
+      const request = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = source;
+        script.addEventListener('load', resolve, { once: true });
+        script.addEventListener('error', () => {
+          appScriptLoads.delete(source);
+          script.remove();
+          reject(new Error(`Could not load ${source}.`));
+        }, { once: true });
+        document.body.append(script);
+      });
+      appScriptLoads.set(source, request);
+      return request;
+    };
 
-    window.FictionTaleStorage.ready.then(async () => {
-      try {
-        await loadAppScript('script.js');
-        await loadAppScript('features.js');
-        await loadAppScript('reader.js');
-      } catch (error) {
+    window.FictionTaleLoadFeatures = () => loadAppScript('features.js');
+    window.FictionTaleLoadCinemaReader = () => loadAppScript('reader-experience.js')
+      .then(() => loadAppScript('reader.js'));
+
+    document.addEventListener('DOMContentLoaded', () => {
+      window.FictionTaleStorage.ready.then(() => loadAppScript('script.js')).catch((error) => {
         console.error('Fiction Tale could not finish loading.', error);
-        document.querySelector('#autosave-status').textContent = 'App failed to load';
-      }
-    });
+        const status = document.querySelector('#autosave-status');
+        if (status) status.textContent = 'App failed to load';
+      });
+    }, { once: true });
   </script>
 </body>
 </html>

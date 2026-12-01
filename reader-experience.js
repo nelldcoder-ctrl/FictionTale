@@ -352,5 +352,6 @@
     recordDisplayedEntry,
     closeStory,
     onManualNavigation,
+    getPresentationSettings: () => ({ ...preferences }),
   });
 })();
