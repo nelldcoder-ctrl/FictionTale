@@ -5,6 +5,7 @@ const PROJECTS_STORAGE_KEY = 'FictionTales.projects.v1';
 const ACTIVE_PROJECT_STORAGE_KEY = 'FictionTales.active-project.v1';
 const PROJECT_COVER_STORAGE_KEY = 'FictionTales.project-cover.v1';
 const CINEMA_LIBRARY_STORAGE_KEY = 'FictionTales.cinema-library.v1';
+const CINEMA_SCENES_KEY = 'FictionTales.cinema-scenes.v1';
 const PROJECT_DATA_STORAGE_KEYS = new Set([
   'FictionTales.characters.v1',
   'FictionTales.draft.v1',
@@ -17,6 +18,7 @@ const PROJECT_DATA_STORAGE_KEYS = new Set([
   'FictionTales.story-versions.v1',
   'FictionTales.character-versions.v1',
   'FictionTales.cast-groups.v1',
+  CINEMA_SCENES_KEY,
   'FictionTales.places.v1',
   'FictionTales.place-draft.v1',
   'FictionTales.world-entries.v1',
@@ -597,6 +599,79 @@ function normalizeStoryMeta(record = {}) {
     chapterMeta: normalizeStoryChapterMeta(record.chapterMeta),
     notes: normalizeStoryNotes(record.notes),
     todos: normalizeStoryTodos(record.todos),
+  };
+}
+
+function normalizeCinemaSceneOrganization(value, projectId = '', storyId = '') {
+  const record = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const chapterIds = new Set();
+  const sceneIds = new Set();
+  const blockIds = new Set();
+  const chapters = (Array.isArray(record.chapters) ? record.chapters : []).slice(0, 200).flatMap((chapter) => {
+    if (!chapter || typeof chapter !== 'object' || Array.isArray(chapter)) return [];
+    const id = typeof chapter.id === 'string' && /^[\w-]{1,100}$/.test(chapter.id) ? chapter.id : '';
+    const title = typeof chapter.title === 'string' ? chapter.title.trim().slice(0, 100) : '';
+    if (!id || !title || chapterIds.has(id)) return [];
+    chapterIds.add(id);
+    const scenes = (Array.isArray(chapter.scenes) ? chapter.scenes : []).slice(0, 100).flatMap((scene, index) => {
+      if (!scene || typeof scene !== 'object' || Array.isArray(scene)) return [];
+      const sceneId = typeof scene.id === 'string' && /^[\w-]{1,100}$/.test(scene.id) ? scene.id : '';
+      const sceneTitle = typeof scene.title === 'string' ? scene.title.trim().replace(/\s+/g, ' ').slice(0, 100) : '';
+      const order = Number.isInteger(scene.order) && scene.order > 0 ? scene.order : index + 1;
+      const backgroundSource = typeof scene.backgroundSource === 'string'
+        && scene.backgroundSource.length <= MAX_IMAGE_DATA_URL_LENGTH
+        && (!scene.backgroundSource || validImageSource(scene.backgroundSource))
+        ? scene.backgroundSource : '';
+      if (!sceneId || !sceneTitle || sceneIds.has(sceneId)) return [];
+      sceneIds.add(sceneId);
+      const blocks = (Array.isArray(scene.blocks) ? scene.blocks : []).slice(0, 200).flatMap((block, blockIndex) => {
+        if (!block || typeof block !== 'object' || Array.isArray(block)) return [];
+        const blockId = typeof block.id === 'string' && /^[\w-]{1,100}$/.test(block.id) ? block.id : '';
+        const type = ['narration', 'dialogue', 'thought', 'visual', 'character'].includes(block.type) ? block.type : '';
+        const blockOrder = Number.isInteger(block.order) && block.order > 0 ? block.order : blockIndex + 1;
+        if (!blockId || !type || blockIds.has(blockId)) return [];
+        blockIds.add(blockId);
+        const source = typeof block.backgroundSource === 'string'
+          && block.backgroundSource.length <= MAX_IMAGE_DATA_URL_LENGTH
+          && (!block.backgroundSource || validImageSource(block.backgroundSource))
+          ? block.backgroundSource : '';
+        const portraitSource = typeof block.portraitSource === 'string'
+          && block.portraitSource.length <= MAX_IMAGE_DATA_URL_LENGTH
+          && (block.portraitSource === '__default__' || !block.portraitSource || validImageSource(block.portraitSource))
+          ? block.portraitSource : '';
+        return [{
+          id: blockId,
+          type,
+          order: blockOrder,
+          text: typeof block.text === 'string' ? block.text.slice(0, 20000) : '',
+          characterId: typeof block.characterId === 'string' ? block.characterId.slice(0, 100) : '',
+          action: ['show', 'hide', 'expression', 'position'].includes(block.action) ? block.action : 'show',
+          expression: typeof block.expression === 'string' ? block.expression.trim().slice(0, 40) : '',
+          portraitSource,
+          position: ['left', 'center', 'right'].includes(block.position) ? block.position : '',
+          locationId: typeof block.locationId === 'string' ? block.locationId.slice(0, 100) : '',
+          backgroundSource: source,
+          clearLocation: block.clearLocation === true,
+          clearBackground: block.clearBackground === true,
+        }];
+      }).sort((a, b) => a.order - b.order).map((block, index) => ({ ...block, order: index + 1 }));
+      return [{
+        id: sceneId,
+        title: sceneTitle,
+        order,
+        locationId: typeof scene.locationId === 'string' ? scene.locationId.slice(0, 100) : '',
+        backgroundSource,
+        description: typeof scene.description === 'string' ? scene.description.trim().slice(0, 500) : '',
+        blocks,
+      }];
+    }).sort((a, b) => a.order - b.order).map((scene, index) => ({ ...scene, order: index + 1 }));
+    return [{ id, title, scenes }];
+  });
+  return {
+    version: 3,
+    projectId: typeof record.projectId === 'string' ? record.projectId : projectId,
+    storyId: typeof record.storyId === 'string' ? record.storyId : storyId,
+    chapters,
   };
 }
 
@@ -1220,6 +1295,9 @@ let activeStoryId = '';
 let storyEditorMode = 'writing';
 let storyToResumeAfterCharacterCreate = '';
 let activeStoryChapterIndex = -1;
+let activeStorySceneId = '';
+let activeStoryContentBlockId = '';
+let cinemaSceneOrganization = normalizeCinemaSceneOrganization({});
 let editingSeriesEvents = [];
 let storyReturnFocus = null;
 let previewStoryId = '';
@@ -3487,8 +3565,10 @@ function openStoryPreview() {
 
 let storyEditorSavedRange = null;
 let storyAutoFormatTypingBoundary = null;
+let storyEditorQuoteBreakPlaceholder = null;
 
 function renderStoryEditorContent(text) {
+  storyEditorQuoteBreakPlaceholder = null;
   const editor = document.querySelector('#story-rich-text');
   renderStoryMarkdown(editor, text || '');
   editor.querySelector('.story-toc')?.remove();
@@ -3571,11 +3651,15 @@ function encodeStoryEditorSourceText(text) {
 }
 
 function serializeStoryEditorInline(node) {
-  if (node.nodeType === Node.TEXT_NODE) return encodeStoryEditorSourceText(node.nodeValue || '');
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = node === storyEditorQuoteBreakPlaceholder && node.nodeValue.endsWith('\n')
+      ? node.nodeValue.slice(0, -1) : node.nodeValue || '';
+    return encodeStoryEditorSourceText(text);
+  }
   if (node.nodeType !== Node.ELEMENT_NODE) return '';
   const content = [...node.childNodes].map(serializeStoryEditorInline).join('');
   const tag = node.tagName.toLowerCase();
-  if (tag === 'br') return '\n';
+  if (tag === 'br') return node === storyEditorQuoteBreakPlaceholder ? '' : '\n';
   if (tag === 'strong' || tag === 'b') return `<strong>${content}</strong>`;
   if (tag === 'em' || tag === 'i') return `<em>${content}</em>`;
   if (tag === 'u') return `<u>${content}</u>`;
@@ -3753,6 +3837,145 @@ function storyEditorRangeState(range, format) {
   return values.every((value) => value === values[0]) ? values[0] : null;
 }
 
+function storyEditorQuoteRootsForRange(range) {
+  const editor = document.querySelector('#story-rich-text');
+  const quotes = new Set();
+  const collect = (node) => {
+    let element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+    let quote = null;
+    while (element && element !== editor) {
+      if (element.tagName === 'BLOCKQUOTE') quote = element;
+      element = element.parentElement;
+    }
+    if (quote) quotes.add(quote);
+  };
+  collect(range.startContainer);
+  collect(range.endContainer);
+  if (!range.collapsed) {
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (range.intersectsNode(node)) collect(node);
+    }
+  }
+  return [...quotes];
+}
+
+function toggleStoryEditorQuote() {
+  const editor = document.querySelector('#story-rich-text');
+  const selection = getSelection();
+  const range = selection?.rangeCount && editor.contains(selection.anchorNode)
+    ? selection.getRangeAt(0) : null;
+  if (!range || !editor.contains(range.endContainer)) return false;
+  const quotes = storyEditorQuoteRootsForRange(range);
+  if (storyEditorRangeState(range, 'quote') === true) {
+    const outdentLimit = Math.max(1, quotes.reduce(
+      (total, quote) => total + 1 + quote.querySelectorAll('blockquote').length,
+      0,
+    ));
+    let inputObserved = false;
+    for (let attempt = 0; attempt < outdentLimit; attempt += 1) {
+      const activeSelection = getSelection();
+      const activeRange = activeSelection?.rangeCount && editor.contains(activeSelection.anchorNode)
+        ? activeSelection.getRangeAt(0) : null;
+      if (!activeRange || !storyEditorQuoteRootsForRange(activeRange).length) break;
+      const result = executeStoryEditorCommand('outdent');
+      inputObserved = inputObserved || result.inputObserved;
+      if (!result.executed && !result.inputObserved) break;
+    }
+    const activeSelection = getSelection();
+    const activeRange = activeSelection?.rangeCount && editor.contains(activeSelection.anchorNode)
+      ? activeSelection.getRangeAt(0) : null;
+    if (activeRange && storyEditorQuoteRootsForRange(activeRange).length) {
+      console.error('Could not remove quotation formatting from the story selection.');
+      showToast('Could not remove quotation formatting. Try selecting the quoted lines again.');
+    }
+    return inputObserved;
+  }
+  quotes.forEach((quote) => {
+    [...quote.querySelectorAll('blockquote')].reverse().forEach((nested) => {
+      nested.replaceWith(...nested.childNodes);
+    });
+    quote.replaceWith(...quote.childNodes);
+  });
+  const result = executeStoryEditorCommand('formatBlock', 'blockquote');
+  if (!result.executed && !result.inputObserved) {
+    console.error('Could not apply quotation formatting to the story selection.');
+    showToast('Could not apply quotation formatting. Try selecting the lines again.');
+  }
+  return result.inputObserved;
+}
+
+function trackStoryEditorQuoteBreakPlaceholder(range, quote) {
+  storyEditorQuoteBreakPlaceholder = null;
+  const textAfterCaret = document.createRange();
+  textAfterCaret.setStart(range.startContainer, range.startOffset);
+  textAfterCaret.setEnd(quote, quote.childNodes.length);
+  const trailingText = textAfterCaret.toString();
+  const trailingNewlines = quote.textContent.match(/\n+$/)?.[0].length || 0;
+  if (/^\n+$/.test(trailingText) && trailingNewlines >= 2) {
+    const walker = document.createTreeWalker(quote, NodeFilter.SHOW_TEXT);
+    let textNode;
+    while ((textNode = walker.nextNode())) {
+      if (textNode.nodeValue.endsWith('\n')) storyEditorQuoteBreakPlaceholder = textNode;
+    }
+    if (storyEditorQuoteBreakPlaceholder) return;
+  }
+  const container = range.startContainer;
+  const trailing = [];
+  if (container.nodeType === Node.TEXT_NODE) {
+    if (range.startOffset !== container.nodeValue.length) return;
+  } else {
+    trailing.push(...[...container.childNodes].slice(range.startOffset));
+  }
+  let node = container;
+  while (node !== quote) {
+    const parent = node.parentNode;
+    if (!parent) return;
+    const siblings = [...parent.childNodes];
+    trailing.push(...siblings.slice(siblings.indexOf(node) + 1));
+    node = parent;
+  }
+  const isBreak = (candidate) => candidate?.nodeType === Node.ELEMENT_NODE && candidate.tagName === 'BR';
+  if (trailing.length < 1 || !trailing.every(isBreak)) return;
+  const previousBreak = container.nodeType === Node.ELEMENT_NODE
+    ? container.childNodes[range.startOffset - 1] : null;
+  if (trailing.length === 1 && !isBreak(previousBreak)) return;
+  storyEditorQuoteBreakPlaceholder = trailing[trailing.length - 1];
+  if (trailing.length > 1 && !isBreak(previousBreak)) {
+    const caret = document.createRange();
+    caret.setStartBefore(storyEditorQuoteBreakPlaceholder);
+    caret.collapse(true);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(caret);
+  }
+}
+
+function insertStoryEditorQuoteLineBreak() {
+  const editor = document.querySelector('#story-rich-text');
+  const selection = getSelection();
+  const range = selection?.rangeCount && editor.contains(selection.anchorNode)
+    ? selection.getRangeAt(0) : null;
+  if (!range || !editor.contains(range.endContainer)) return false;
+  const quotes = storyEditorQuoteRootsForRange(range);
+  const quote = quotes.length === 1 ? quotes[0] : null;
+  if (!quote || !quote.contains(range.startContainer) || !quote.contains(range.endContainer)) return false;
+  const result = executeStoryEditorCommand('insertLineBreak');
+  if (!result.executed && !result.inputObserved) {
+    console.error('Could not insert a line break in the story quotation.');
+    showToast('Could not add a line break in the quotation. Try again.');
+    return true;
+  }
+  const updatedSelection = getSelection();
+  const updatedRange = updatedSelection?.rangeCount ? updatedSelection.getRangeAt(0) : null;
+  if (updatedRange) trackStoryEditorQuoteBreakPlaceholder(updatedRange, quote);
+  handleStoryEditorInput({ target: editor });
+  saveStoryEditorSelection();
+  updateStoryFormatToolbar();
+  return true;
+}
+
 function updateStoryFormatToolbar() {
   const editor = document.querySelector('#story-rich-text');
   const toolbar = document.querySelector('#story-format-bar');
@@ -3867,7 +4090,7 @@ function applyStoryFormat(kind) {
   } else if (kind === 'bold' || kind === 'italic' || kind === 'underline' || kind === 'strikethrough') {
     inputObserved = executeStoryEditorCommand(kind === 'strikethrough' ? 'strikeThrough' : kind).inputObserved;
   } else if (kind === 'quote') {
-    inputObserved = executeStoryEditorCommand('formatBlock', 'blockquote').inputObserved;
+    inputObserved = toggleStoryEditorQuote();
   } else if (kind === 'break') {
     inputObserved = executeStoryEditorCommand('insertHTML', '<hr><p><br></p>').inputObserved;
   } else if (kind === 'chapter') {
@@ -4094,6 +4317,458 @@ function renderStoryChapters() {
   if (chapters.length) document.querySelector('#story-chapters-panel').open = true;
   renderStoryChapterDetails(chapters, metadata, placeMap);
   renderStoryContinuity(chapters, placeMap);
+  renderStorySceneManager(chapters);
+}
+
+function syncCinemaSceneChapterRecords(chapters) {
+  const existing = cinemaSceneOrganization.chapters;
+  const used = new Set();
+  const current = chapters.map((chapter, index) => {
+    let recordIndex = existing.findIndex((item, candidateIndex) => (
+      !used.has(candidateIndex) && item.title.toLocaleLowerCase() === chapter.title.toLocaleLowerCase()
+    ));
+    if (recordIndex < 0 && existing.length === chapters.length && existing[index] && !used.has(index)) {
+      recordIndex = index;
+    }
+    if (recordIndex >= 0) used.add(recordIndex);
+    const record = recordIndex >= 0 ? existing[recordIndex] : { id: createId(), scenes: [] };
+    return { ...record, title: chapter.title };
+  });
+  const archived = existing.filter((item, index) => !used.has(index));
+  cinemaSceneOrganization = normalizeCinemaSceneOrganization({
+    ...cinemaSceneOrganization,
+    projectId: activeProjectId,
+    storyId: activeStoryId,
+    chapters: [...current, ...archived],
+  }, activeProjectId, activeStoryId);
+}
+
+function currentCinemaSceneChapter() {
+  return cinemaSceneOrganization.chapters.find((item) => (
+    item.title.toLocaleLowerCase() === parseStoryChapters(document.querySelector('#story-text').value)
+      [activeStoryChapterIndex]?.title.toLocaleLowerCase()
+  )) || null;
+}
+
+function selectedCinemaScene() {
+  return currentCinemaSceneChapter()?.scenes.find((scene) => scene.id === activeStorySceneId) || null;
+}
+
+function persistCinemaSceneOrganization() {
+  const organizations = readStorage(CINEMA_SCENES_KEY, {});
+  const next = organizations && typeof organizations === 'object' && !Array.isArray(organizations)
+    ? { ...organizations } : {};
+  const normalized = normalizeCinemaSceneOrganization(cinemaSceneOrganization, activeProjectId, activeStoryId);
+  normalized.projectId = activeProjectId;
+  normalized.storyId = activeStoryId;
+  next[activeStoryId] = normalized;
+  if (!writeStorage(CINEMA_SCENES_KEY, next)) {
+    document.querySelector('#story-scene-save-status').textContent = 'Scene changes could not be saved.';
+    showToast('Could not save scene presentation data. Your browser storage may be full.');
+    return false;
+  }
+  cinemaSceneOrganization = normalized;
+  document.querySelector('#story-scene-save-status').textContent = 'Scene changes saved separately from chapter text.';
+  scheduleFolderBackup();
+  return true;
+}
+
+function loadCinemaSceneOrganization(storyId) {
+  const organizations = readStorage(CINEMA_SCENES_KEY, {});
+  const record = organizations && typeof organizations === 'object' && !Array.isArray(organizations)
+    ? organizations[storyId] : null;
+  const normalized = normalizeCinemaSceneOrganization(record, activeProjectId, storyId);
+  cinemaSceneOrganization = normalized.projectId && normalized.projectId !== activeProjectId
+    ? normalizeCinemaSceneOrganization({}, activeProjectId, storyId)
+    : normalized;
+  activeStorySceneId = '';
+}
+
+function storySceneImageChoices() {
+  const choices = new Map();
+  const add = (label, source) => {
+    const image = typeof source === 'string' ? source.trim() : '';
+    if (image && image.length <= MAX_IMAGE_DATA_URL_LENGTH && validImageSource(image) && !choices.has(image)) {
+      choices.set(image, label);
+    }
+  };
+  places.forEach((place) => add(`Location · ${place.name}`, place.image));
+  characters.forEach((character) => {
+    add(`Character · ${character.name} · portrait`, character.avatar);
+    add(`Character · ${character.name} · cover`, character.cover);
+  });
+  add('Story cover', document.querySelector('#story-image-url').value);
+  const saved = savedStories.find((story) => story.id === activeStoryId);
+  add('Story cover', saved?.image);
+  return [...choices.entries()];
+}
+
+function storyCharacterAppearanceChoices(characterId) {
+  const character = characters.find((item) => item.id === characterId);
+  if (!character) return [];
+  const defaultSource = character.avatar && validImageSource(character.avatar)
+    ? character.avatar
+    : character.cover && validImageSource(character.cover) ? character.cover : '';
+  const choices = [];
+  const seen = new Set(defaultSource ? [defaultSource] : []);
+  const add = (label, source) => {
+    const image = typeof source === 'string' ? source.trim() : '';
+    if (!image || image.length > MAX_IMAGE_DATA_URL_LENGTH || !validImageSource(image) || seen.has(image)) return;
+    seen.add(image);
+    choices.push([image, label]);
+  };
+  add('Profile cover', character.cover);
+  (character.gallery || '').split(/\r?\n/).forEach((source, index) => {
+    add(`Gallery image ${index + 1}`, source);
+  });
+  return choices;
+}
+
+function selectedStoryContentBlock(scene = selectedCinemaScene()) {
+  return scene?.blocks.find((block) => block.id === activeStoryContentBlockId) || null;
+}
+
+function renderStoryContentBlocks(scene) {
+  const list = document.querySelector('#story-scene-block-list');
+  const editor = document.querySelector('#story-scene-block-editor');
+  const blocks = scene?.blocks || [];
+  list.replaceChildren();
+  document.querySelector('#story-scene-block-count').textContent =
+    `${blocks.length} block${blocks.length === 1 ? '' : 's'}`;
+  document.querySelectorAll('[data-story-block-add]').forEach((button) => {
+    button.disabled = !scene || blocks.length >= 200;
+  });
+  if (!blocks.some((block) => block.id === activeStoryContentBlockId)) {
+    activeStoryContentBlockId = blocks[0]?.id || '';
+  }
+  blocks.forEach((block, index) => {
+    const row = document.createElement('li');
+    const select = document.createElement('button');
+    select.type = 'button';
+    select.className = 'story-scene-block-select';
+    select.setAttribute('aria-current', block.id === activeStoryContentBlockId ? 'true' : 'false');
+    select.textContent = `${index + 1}. ${{
+      narration: 'Narration',
+      dialogue: 'Dialogue',
+      thought: 'Inner thought',
+      visual: 'Visual change',
+      character: 'Character presentation',
+    }[block.type]}`;
+    select.addEventListener('click', () => {
+      activeStoryContentBlockId = block.id;
+      renderStoryContentBlocks(scene);
+    });
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'story-scene-block-move';
+    up.textContent = '↑';
+    up.disabled = index === 0;
+    up.setAttribute('aria-label', `Move block ${index + 1} up`);
+    up.addEventListener('click', () => moveStoryContentBlock(index, -1));
+    const down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'story-scene-block-move';
+    down.textContent = '↓';
+    down.disabled = index === blocks.length - 1;
+    down.setAttribute('aria-label', `Move block ${index + 1} down`);
+    down.addEventListener('click', () => moveStoryContentBlock(index, 1));
+    row.append(select, up, down);
+    list.append(row);
+  });
+
+  const block = selectedStoryContentBlock(scene);
+  editor.classList.toggle('hidden', !block);
+  if (!block) return;
+  const typeSelect = document.querySelector('#story-scene-block-type');
+  typeSelect.value = block.type;
+  const characterField = document.querySelector('#story-scene-block-character-field');
+  const characterActionField = document.querySelector('#story-scene-block-character-action-field');
+  const appearanceField = document.querySelector('#story-scene-block-appearance-field');
+  const expressionField = document.querySelector('#story-scene-block-expression-field');
+  const positionField = document.querySelector('#story-scene-block-position-field');
+  const textField = document.querySelector('#story-scene-block-text-field');
+  const locationField = document.querySelector('#story-scene-block-location-field');
+  const backgroundField = document.querySelector('#story-scene-block-background-field');
+  const needsCharacter = ['dialogue', 'thought', 'character'].includes(block.type);
+  const isVisual = block.type === 'visual';
+  const actionSelect = document.querySelector('#story-scene-block-character-action');
+  actionSelect.value = block.action || 'show';
+  const showsAppearance = block.type === 'dialogue'
+    || (block.type === 'character' && ['show', 'expression'].includes(actionSelect.value));
+  const showsPosition = block.type === 'dialogue'
+    || (block.type === 'character' && ['show', 'position'].includes(actionSelect.value));
+  characterActionField.classList.toggle('hidden', block.type !== 'character');
+  appearanceField.classList.toggle('hidden', !showsAppearance);
+  positionField.classList.toggle('hidden', !showsPosition);
+  characterField.classList.toggle('hidden', !needsCharacter);
+  textField.classList.toggle('hidden', isVisual || block.type === 'character');
+  locationField.classList.toggle('hidden', !isVisual);
+  backgroundField.classList.toggle('hidden', !isVisual);
+  document.querySelector('#story-scene-block-text-label').textContent = ({
+    narration: 'Narration text',
+    dialogue: 'Dialogue text',
+    thought: 'Thought text',
+  })[block.type] || 'Text';
+  const textInput = document.querySelector('#story-scene-block-text');
+  if (document.activeElement !== textInput) textInput.value = block.text;
+
+  const characterSelect = document.querySelector('#story-scene-block-character');
+  characterSelect.replaceChildren(new Option('Select a character', ''));
+  characters.forEach((character) => characterSelect.add(new Option(character.name, character.id)));
+  if (block.characterId && !characters.some((character) => character.id === block.characterId)) {
+    characterSelect.add(new Option('Unavailable character (reference preserved)', block.characterId));
+  }
+  characterSelect.value = block.characterId;
+
+  const appearanceSelect = document.querySelector('#story-scene-block-appearance');
+  appearanceSelect.replaceChildren(
+    new Option(block.type === 'dialogue' ? 'Keep current appearance' : 'Use current appearance', ''),
+    new Option('Default portrait', '__default__'),
+  );
+  const appearanceChoices = storyCharacterAppearanceChoices(block.characterId);
+  appearanceChoices.forEach(([source, label]) => appearanceSelect.add(new Option(label, source)));
+  if (block.portraitSource && block.portraitSource !== '__default__'
+    && ![...appearanceSelect.options].some((option) => option.value === block.portraitSource)) {
+    appearanceSelect.add(new Option('Saved image (no longer in profile)', block.portraitSource));
+  }
+  appearanceSelect.value = block.portraitSource;
+  const hasAlternateAppearance = Boolean(block.portraitSource && block.portraitSource !== '__default__');
+  expressionField.classList.toggle('hidden', !showsAppearance || !hasAlternateAppearance);
+  const expressionInput = document.querySelector('#story-scene-block-expression');
+  if (document.activeElement !== expressionInput) expressionInput.value = block.expression || '';
+  document.querySelector('#story-scene-block-position').value = block.position || '';
+
+  const locationSelect = document.querySelector('#story-scene-block-location');
+  locationSelect.replaceChildren(
+    new Option('Keep current location', ''),
+    new Option('Clear location', '__clear__'),
+  );
+  places.forEach((place) => locationSelect.add(new Option(place.name, place.id)));
+  if (block.locationId && !places.some((place) => place.id === block.locationId)) {
+    locationSelect.add(new Option('Unavailable location (reference preserved)', block.locationId));
+  }
+  locationSelect.value = block.clearLocation ? '__clear__' : block.locationId;
+
+  const backgroundSelect = document.querySelector('#story-scene-block-background');
+  backgroundSelect.replaceChildren(
+    new Option('Keep current background', ''),
+    new Option('Clear background', '__clear__'),
+  );
+  storySceneImageChoices().forEach(([source, label]) => backgroundSelect.add(new Option(label, source)));
+  if (block.backgroundSource && ![...backgroundSelect.options].some((option) => option.value === block.backgroundSource)) {
+    backgroundSelect.add(new Option('Unavailable image reference (preserved)', block.backgroundSource));
+  }
+  backgroundSelect.value = block.clearBackground ? '__clear__' : block.backgroundSource;
+}
+
+function normalizeStoryContentBlockOrder(scene) {
+  scene.blocks = scene.blocks.map((block, index) => ({ ...block, order: index + 1 }));
+}
+
+function moveStoryContentBlock(index, direction) {
+  const scene = selectedCinemaScene();
+  const target = index + direction;
+  if (!scene || target < 0 || target >= scene.blocks.length) return;
+  [scene.blocks[index], scene.blocks[target]] = [scene.blocks[target], scene.blocks[index]];
+  normalizeStoryContentBlockOrder(scene);
+  persistCinemaSceneOrganization();
+  renderStorySceneManager();
+}
+
+function addStoryContentBlock(type) {
+  const scene = selectedCinemaScene();
+  if (!scene || scene.blocks.length >= 200 || !['narration', 'dialogue', 'thought', 'visual', 'character'].includes(type)) return;
+  const block = {
+    id: createId(),
+    type,
+    order: scene.blocks.length + 1,
+    text: '',
+    characterId: '',
+    action: 'show',
+    expression: '',
+    portraitSource: '',
+    position: '',
+    locationId: '',
+    backgroundSource: '',
+    clearLocation: false,
+    clearBackground: false,
+  };
+  scene.blocks.push(block);
+  activeStoryContentBlockId = block.id;
+  persistCinemaSceneOrganization();
+  renderStorySceneManager();
+  if (type === 'character') document.querySelector('#story-scene-block-character').focus();
+  else if (type !== 'visual') document.querySelector('#story-scene-block-text').focus();
+}
+
+function updateSelectedStoryContentBlock(changes) {
+  const block = selectedStoryContentBlock();
+  if (!block) return;
+  Object.assign(block, changes);
+  persistCinemaSceneOrganization();
+}
+
+function previewStoryScene() {
+  const scene = selectedCinemaScene();
+  const chapter = currentCinemaSceneChapter();
+  if (!scene || !chapter) return;
+  if (!window.FictionCinemaReader?.previewScene) {
+    console.error('FictionCinema reader did not finish loading.');
+    showToast('Scene preview is unavailable. Reload FictionTale and try again.');
+    return;
+  }
+  window.FictionCinemaReader.previewScene({
+    storyId: activeStoryId,
+    storyTitle: document.querySelector('#story-title').value.trim() || 'Untitled story',
+    chapterTitle: chapter.title,
+    scene,
+    characters,
+    places,
+  });
+}
+
+function renderStorySceneManager(chapters = parseStoryChapters(document.querySelector('#story-text').value)) {
+  const list = document.querySelector('#story-scene-list');
+  syncCinemaSceneChapterRecords(chapters);
+  const chapter = currentCinemaSceneChapter();
+  const selectedScene = chapter?.scenes.find((item) => item.id === activeStorySceneId) || null;
+  const addButton = document.querySelector('#story-scene-add');
+  const details = document.querySelector('#story-scene-details');
+  const chapterSelect = document.querySelector('#story-scene-chapter');
+  const locationSelect = document.querySelector('#story-scene-location');
+  const backgroundSelect = document.querySelector('#story-scene-background');
+  const titleInput = document.querySelector('#story-scene-title');
+  const descriptionInput = document.querySelector('#story-scene-description');
+  list.replaceChildren();
+  document.querySelector('#story-scene-count').textContent = chapter
+    ? `${chapter.scenes.length} scene${chapter.scenes.length === 1 ? '' : 's'}`
+    : 'No chapter';
+  document.querySelector('#story-scene-empty').classList.toggle('hidden', Boolean(chapter?.scenes.length));
+  addButton.disabled = !chapters.length;
+  chapterSelect.replaceChildren(...chapters.map((item, index) => new Option(`Chapter ${index + 1} · ${item.title}`, item.title)));
+  if (chapter && !chapters.some((item) => item.title === chapter.title)) chapterSelect.add(new Option(chapter.title, chapter.title));
+  chapterSelect.value = chapters[activeStoryChapterIndex]?.title || '';
+  if (chapter) {
+    chapter.scenes.forEach((item, index) => {
+      const row = document.createElement('li');
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'story-scene-select';
+      select.dataset.sceneId = item.id;
+      select.setAttribute('aria-current', item.id === activeStorySceneId ? 'true' : 'false');
+      select.textContent = `Scene ${String(index + 1).padStart(2, '0')} · ${item.title}`;
+      select.addEventListener('click', () => {
+        activeStorySceneId = item.id;
+        renderStorySceneManager(chapters);
+      });
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'story-scene-move';
+      up.textContent = '↑';
+      up.disabled = index === 0;
+      up.setAttribute('aria-label', `Move ${item.title} up`);
+      up.addEventListener('click', () => moveStoryScene(index, -1));
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'story-scene-move';
+      down.textContent = '↓';
+      down.disabled = index === chapter.scenes.length - 1;
+      down.setAttribute('aria-label', `Move ${item.title} down`);
+      down.addEventListener('click', () => moveStoryScene(index, 1));
+      row.append(select, up, down);
+      list.append(row);
+    });
+  }
+  details.classList.toggle('hidden', !selectedScene);
+  chapterSelect.disabled = !selectedScene;
+  if (!selectedScene) {
+    activeStoryContentBlockId = '';
+    renderStoryContentBlocks(null);
+    return;
+  }
+  if (document.activeElement !== titleInput) titleInput.value = selectedScene.title;
+  if (document.activeElement !== descriptionInput) descriptionInput.value = selectedScene.description;
+  chapterSelect.value = chapter?.title || '';
+  locationSelect.replaceChildren(new Option('No location', ''));
+  places.forEach((place) => locationSelect.add(new Option(place.name, place.id)));
+  if (selectedScene.locationId && !places.some((place) => place.id === selectedScene.locationId)) {
+    locationSelect.add(new Option('Missing location (select to clear)', selectedScene.locationId));
+  }
+  locationSelect.value = selectedScene.locationId;
+  backgroundSelect.replaceChildren(new Option('Use selected location image', ''));
+  storySceneImageChoices().forEach(([source, label]) => backgroundSelect.add(new Option(label, source)));
+  if (selectedScene.backgroundSource && ![...backgroundSelect.options].some((option) => option.value === selectedScene.backgroundSource)) {
+    backgroundSelect.add(new Option('Saved image reference', selectedScene.backgroundSource));
+  }
+  backgroundSelect.value = selectedScene.backgroundSource;
+  const location = places.find((item) => item.id === selectedScene.locationId);
+  const locationInfo = document.querySelector('#story-scene-location-info');
+  locationInfo.textContent = location
+    ? `${location.name}${location.description ? ` · ${location.description}` : ''}${location.image ? ' · Location image available' : ' · No location image'}`
+    : selectedScene.locationId ? 'The linked location is no longer available.' : 'No location assigned.';
+  renderStoryContentBlocks(selectedScene);
+}
+
+function normalizeCinemaSceneOrder(chapter) {
+  chapter.scenes = chapter.scenes.map((scene, index) => ({ ...scene, order: index + 1 }));
+}
+
+function moveStoryScene(index, direction) {
+  const chapter = currentCinemaSceneChapter();
+  const target = index + direction;
+  if (!chapter || target < 0 || target >= chapter.scenes.length) return;
+  [chapter.scenes[index], chapter.scenes[target]] = [chapter.scenes[target], chapter.scenes[index]];
+  normalizeCinemaSceneOrder(chapter);
+  persistCinemaSceneOrganization();
+  renderStorySceneManager();
+}
+
+function addStoryScene() {
+  const chapters = parseStoryChapters(document.querySelector('#story-text').value);
+  const chapter = currentCinemaSceneChapter();
+  if (!chapters.length || !chapter) return;
+  const scene = {
+    id: createId(),
+    title: `Scene ${String(chapter.scenes.length + 1).padStart(2, '0')}`,
+    order: chapter.scenes.length + 1,
+    locationId: '',
+    backgroundSource: '',
+    description: '',
+    blocks: [],
+  };
+  chapter.scenes.push(scene);
+  activeStorySceneId = scene.id;
+  persistCinemaSceneOrganization();
+  renderStorySceneManager(chapters);
+  document.querySelector('#story-scene-title').focus();
+  document.querySelector('#story-scene-title').select();
+}
+
+function updateSelectedStoryScene(changes) {
+  const scene = selectedCinemaScene();
+  if (!scene) return;
+  Object.assign(scene, changes);
+  if (!persistCinemaSceneOrganization()) return;
+  if (changes.title !== undefined) {
+    const button = [...document.querySelectorAll('#story-scene-list [data-scene-id]')]
+      .find((item) => item.dataset.sceneId === scene.id);
+    if (button) button.textContent = `Scene ${String(scene.order).padStart(2, '0')} · ${scene.title}`;
+  }
+}
+
+function reassignStoryScene(title) {
+  const currentChapter = currentCinemaSceneChapter();
+  const targetChapter = cinemaSceneOrganization.chapters.find((item) => item.title === title);
+  const scene = selectedCinemaScene();
+  if (!currentChapter || !targetChapter || !scene || currentChapter === targetChapter) return;
+  currentChapter.scenes = currentChapter.scenes.filter((item) => item.id !== scene.id);
+  normalizeCinemaSceneOrder(currentChapter);
+  scene.order = targetChapter.scenes.length + 1;
+  targetChapter.scenes.push(scene);
+  activeStoryChapterIndex = parseStoryChapters(document.querySelector('#story-text').value)
+    .findIndex((item) => item.title === targetChapter.title);
+  persistCinemaSceneOrganization();
+  renderStoryChapters();
 }
 
 function parseStoryChapterPlaces(value) {
@@ -4786,6 +5461,83 @@ let storyMentionDismissed = false;
 let storyPeekKind = 'character';
 let storyCompareSelection = [];
 
+function storyMentionCaretRect(editor) {
+  const selection = getSelection();
+  if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return null;
+  const range = selection.getRangeAt(0).cloneRange();
+  range.collapse(true);
+  let rect = range.getBoundingClientRect();
+  if (rect.height > 0) return rect;
+  const node = selection.anchorNode;
+  if (node.nodeType === Node.TEXT_NODE && selection.anchorOffset > 0) {
+    range.setStart(node, selection.anchorOffset - 1);
+    range.setEnd(node, selection.anchorOffset);
+  } else if (node.nodeType === Node.ELEMENT_NODE && selection.anchorOffset > 0) {
+    range.selectNodeContents(node.childNodes[selection.anchorOffset - 1]);
+  } else {
+    return node.parentElement?.getBoundingClientRect() || editor.getBoundingClientRect();
+  }
+  rect = range.getBoundingClientRect();
+  return rect.height > 0 ? {
+    left: rect.right,
+    right: rect.right,
+    top: rect.top,
+    bottom: rect.bottom,
+    height: rect.height,
+  } : editor.getBoundingClientRect();
+}
+
+function positionStoryMentionSuggestions() {
+  const editor = document.querySelector('#story-rich-text');
+  const suggestions = document.querySelector('#story-mention-suggestions');
+  if (suggestions.classList.contains('hidden')) return;
+  const composer = editor.closest('.story-compose-main');
+  const caret = storyMentionCaretRect(editor);
+  if (!composer || !caret) return;
+  const visualViewport = window.visualViewport;
+  const viewportLeft = visualViewport?.offsetLeft || 0;
+  const viewportTop = visualViewport?.offsetTop || 0;
+  const viewportWidth = visualViewport?.width || document.documentElement.clientWidth;
+  const viewportHeight = visualViewport?.height || window.innerHeight;
+  const margin = 8;
+  const gap = 6;
+  const composerRect = composer.getBoundingClientRect();
+  const contentLeft = composerRect.left + composer.clientLeft;
+  const contentTop = composerRect.top + composer.clientTop;
+  const leftLimit = Math.max(contentLeft + margin, viewportLeft + margin);
+  const rightLimit = Math.min(
+    contentLeft + composer.clientWidth - margin,
+    viewportLeft + viewportWidth - margin,
+  );
+  const rightSpace = Math.max(0, rightLimit - caret.left);
+  const leftSpace = Math.max(0, caret.left - leftLimit - gap);
+  const placeRight = rightSpace >= Math.min(250, rightLimit - leftLimit) || rightSpace >= leftSpace;
+  const width = Math.max(0, Math.min(250, placeRight ? rightSpace : leftSpace));
+  suggestions.style.width = `${width}px`;
+  suggestions.style.maxHeight = `${Math.min(190, viewportHeight * 0.35)}px`;
+  const naturalHeight = suggestions.getBoundingClientRect().height;
+  const below = Math.max(0, viewportTop + viewportHeight - margin - caret.bottom - gap);
+  const above = Math.max(0, caret.top - gap - viewportTop - margin);
+  const placeAbove = below < Math.min(naturalHeight, 100) && above > below;
+  const availableHeight = placeAbove ? above : below;
+  suggestions.style.maxHeight = `${Math.max(32, Math.min(190, viewportHeight * 0.35, availableHeight))}px`;
+  const box = suggestions.getBoundingClientRect();
+  const desiredLeft = placeRight ? caret.left : caret.left - box.width - gap;
+  const left = Math.max(leftLimit, Math.min(desiredLeft, rightLimit - box.width));
+  const top = placeAbove ? caret.top - gap - box.height : caret.bottom + gap;
+  const clampedTop = Math.max(
+    viewportTop + margin,
+    Math.min(top, viewportTop + viewportHeight - box.height - margin),
+  );
+  suggestions.style.left = `${left - contentLeft + composer.scrollLeft}px`;
+  suggestions.style.top = `${clampedTop - contentTop + composer.scrollTop}px`;
+}
+
+window.addEventListener('resize', positionStoryMentionSuggestions, { passive: true });
+document.addEventListener('scroll', positionStoryMentionSuggestions, true);
+window.visualViewport?.addEventListener('resize', positionStoryMentionSuggestions, { passive: true });
+window.visualViewport?.addEventListener('scroll', positionStoryMentionSuggestions, { passive: true });
+
 function renderStoryMentionSuggestions() {
   const editor = document.querySelector('#story-rich-text');
   const suggestions = document.querySelector('#story-mention-suggestions');
@@ -4839,6 +5591,7 @@ function renderStoryMentionSuggestions() {
     suggestions.append(option);
   });
   suggestions.classList.remove('hidden');
+  positionStoryMentionSuggestions();
 }
 
 function insertStoryMention(character) {
@@ -5765,17 +6518,33 @@ function selectCinemaStory(projectId, storyId) {
 }
 
 function getCinemaStoryReaderResources(projectId, story) {
+  const sceneOrganizations = readUnscopedStorage(projectStorageKey(projectId, CINEMA_SCENES_KEY), {});
+  const sceneOrganization = normalizeCinemaSceneOrganization(
+    sceneOrganizations && typeof sceneOrganizations === 'object' && !Array.isArray(sceneOrganizations)
+      ? sceneOrganizations[story.id] : null,
+    projectId,
+    story.id,
+  );
   const characterIds = new Set([
     ...(story.characterIds || []),
     ...(story.chapterMeta || []).map((chapter) => chapter.povCharacterId).filter(Boolean),
+    ...sceneOrganization.chapters.flatMap((chapter) => chapter.scenes.flatMap((scene) => (
+      scene.blocks.filter((block) => ['dialogue', 'thought', 'character'].includes(block.type))
+        .map((block) => block.characterId).filter(Boolean)
+    ))),
   ]);
   const placeIds = new Set([
     ...(story.placeIds || []),
     ...(story.chapterPlaces || []).map((chapter) => chapter.placeId),
+    ...sceneOrganization.chapters.flatMap((chapter) => chapter.scenes.flatMap((scene) => [
+      scene.locationId,
+      ...scene.blocks.filter((block) => block.type === 'visual').map((block) => block.locationId),
+    ])),
   ]);
   const rawCharacters = readUnscopedStorage(projectStorageKey(projectId, STORAGE_KEY), []);
   const rawPlaces = readUnscopedStorage(projectStorageKey(projectId, PLACES_STORAGE_KEY), []);
   return {
+    sceneOrganization,
     characters: (Array.isArray(rawCharacters) ? rawCharacters : [])
       .filter((character) => character && characterIds.has(character.id))
       .map(normalizeCharacter)
@@ -6449,6 +7218,7 @@ function openStoryEditor(storyId = '', returnFocus = document.activeElement) {
   document.querySelector('#story-chapter-places').value = JSON.stringify(meta.chapterPlaces);
   document.querySelector('#story-chapter-meta-data').value = JSON.stringify(meta.chapterMeta);
   activeStoryChapterIndex = meta.chapterMeta.length ? 0 : -1;
+  loadCinemaSceneOrganization(activeStoryId);
   renderStoryNotesAndTodos(meta);
   renderStoryCharacterPicker(meta.characterIds);
   renderStoryPlacePicker([...new Set([...meta.placeIds, ...meta.chapterPlaces.map((entry) => entry.placeId)])]);
@@ -12916,6 +13686,90 @@ document.querySelector('#story-chapter-location').addEventListener('change', (ev
   if (linkedPlace && event.currentTarget.value) linkedPlace.checked = true;
   handleStoryEditorInput();
 });
+document.querySelector('#story-scene-add').addEventListener('click', addStoryScene);
+document.querySelector('#story-scene-title').addEventListener('input', (event) => {
+  const title = event.currentTarget.value.trim().replace(/\s+/g, ' ').slice(0, 100);
+  if (title) updateSelectedStoryScene({ title });
+});
+document.querySelector('#story-scene-title').addEventListener('change', () => renderStorySceneManager());
+document.querySelector('#story-scene-description').addEventListener('input', (event) => {
+  updateSelectedStoryScene({ description: event.currentTarget.value });
+});
+document.querySelector('#story-scene-location').addEventListener('change', (event) => {
+  updateSelectedStoryScene({ locationId: event.currentTarget.value });
+  renderStorySceneManager();
+});
+document.querySelector('#story-scene-background').addEventListener('change', (event) => {
+  updateSelectedStoryScene({ backgroundSource: event.currentTarget.value });
+});
+document.querySelector('#story-scene-chapter').addEventListener('change', (event) => {
+  reassignStoryScene(event.currentTarget.value);
+});
+document.querySelector('#story-scene-delete').addEventListener('click', () => {
+  const chapter = currentCinemaSceneChapter();
+  const scene = selectedCinemaScene();
+  if (!chapter || !scene) return;
+  chapter.scenes = chapter.scenes.filter((item) => item.id !== scene.id);
+  normalizeCinemaSceneOrder(chapter);
+  activeStorySceneId = chapter.scenes[0]?.id || '';
+  persistCinemaSceneOrganization();
+  renderStorySceneManager();
+});
+document.querySelector('#story-scene-preview').addEventListener('click', previewStoryScene);
+document.querySelectorAll('[data-story-block-add]').forEach((button) => {
+  button.addEventListener('click', () => addStoryContentBlock(button.dataset.storyBlockAdd));
+});
+document.querySelector('#story-scene-block-type').addEventListener('change', (event) => {
+  updateSelectedStoryContentBlock({ type: event.currentTarget.value });
+  renderStorySceneManager();
+});
+document.querySelector('#story-scene-block-character-action').addEventListener('change', (event) => {
+  updateSelectedStoryContentBlock({ action: event.currentTarget.value });
+  renderStorySceneManager();
+});
+document.querySelector('#story-scene-block-text').addEventListener('input', (event) => {
+  updateSelectedStoryContentBlock({ text: event.currentTarget.value });
+});
+document.querySelector('#story-scene-block-character').addEventListener('change', (event) => {
+  updateSelectedStoryContentBlock({ characterId: event.currentTarget.value });
+  renderStorySceneManager();
+});
+document.querySelector('#story-scene-block-appearance').addEventListener('change', (event) => {
+  const portraitSource = event.currentTarget.value;
+  updateSelectedStoryContentBlock({
+    portraitSource,
+    expression: portraitSource && portraitSource !== '__default__'
+      ? selectedStoryContentBlock()?.expression || '' : '',
+  });
+  renderStorySceneManager();
+});
+document.querySelector('#story-scene-block-expression').addEventListener('input', (event) => {
+  updateSelectedStoryContentBlock({ expression: event.currentTarget.value });
+});
+document.querySelector('#story-scene-block-position').addEventListener('change', (event) => {
+  updateSelectedStoryContentBlock({ position: event.currentTarget.value });
+});
+document.querySelector('#story-scene-block-location').addEventListener('change', (event) => {
+  updateSelectedStoryContentBlock({
+    locationId: event.currentTarget.value === '__clear__' ? '' : event.currentTarget.value,
+    clearLocation: event.currentTarget.value === '__clear__',
+  });
+});
+document.querySelector('#story-scene-block-background').addEventListener('change', (event) => {
+  updateSelectedStoryContentBlock({
+    backgroundSource: event.currentTarget.value === '__clear__' ? '' : event.currentTarget.value,
+    clearBackground: event.currentTarget.value === '__clear__',
+  });
+});
+document.querySelector('#story-scene-block-delete').addEventListener('click', () => {
+  const scene = selectedCinemaScene();
+  if (!scene) return;
+  scene.blocks = scene.blocks.filter((block) => block.id !== activeStoryContentBlockId);
+  normalizeStoryContentBlockOrder(scene);
+  activeStoryContentBlockId = scene.blocks[0]?.id || '';
+  persistCinemaSceneOrganization();
+  renderStorySceneManager();
+});
 document.querySelector('#story-daily-target').addEventListener('change', (event) => setWritingGoalTarget(Number(event.currentTarget.value)));
 document.querySelector('#settings-writing-goal').addEventListener('change', (event) => setWritingGoalTarget(Number(event.currentTarget.value)));
 document.querySelector('#story-writing-mode').addEventListener('click', () => setStoryEditorMode('writing'));
@@ -12989,21 +13843,39 @@ document.querySelector('#story-rich-text').addEventListener('keydown', (event) =
     }
   }
   const suggestions = document.querySelector('#story-mention-suggestions');
-  if (suggestions.classList.contains('hidden') || !storyMentionMatches.length) return;
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault();
-    const direction = event.key === 'ArrowDown' ? 1 : -1;
-    storyMentionActiveIndex = (storyMentionActiveIndex + direction + storyMentionMatches.length) % storyMentionMatches.length;
-    [...suggestions.querySelectorAll('.story-mention-option')].forEach((option, index) => {
-      option.setAttribute('aria-selected', String(index === storyMentionActiveIndex));
-    });
-  } else if (event.key === 'Enter' || event.key === 'Tab') {
-    event.preventDefault();
-    insertStoryMention(storyMentionMatches[storyMentionActiveIndex]);
-  } else if (event.key === 'Escape') {
-    suggestions.classList.add('hidden');
-    storyMentionMatches = [];
-    storyMentionDismissed = true;
+  if (!suggestions.classList.contains('hidden') && storyMentionMatches.length) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      storyMentionActiveIndex = (storyMentionActiveIndex + direction + storyMentionMatches.length) % storyMentionMatches.length;
+      [...suggestions.querySelectorAll('.story-mention-option')].forEach((option, index) => {
+        option.setAttribute('aria-selected', String(index === storyMentionActiveIndex));
+      });
+      return;
+    }
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault();
+      insertStoryMention(storyMentionMatches[storyMentionActiveIndex]);
+      return;
+    }
+    if (event.key === 'Escape') {
+      suggestions.classList.add('hidden');
+      storyMentionMatches = [];
+      storyMentionDismissed = true;
+      return;
+    }
+  }
+  if (event.key === 'Enter' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const selection = getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    if (range && document.querySelector('#story-rich-text').contains(range.startContainer)
+      && document.querySelector('#story-rich-text').contains(range.endContainer)) {
+      const quotes = storyEditorQuoteRootsForRange(range);
+      if (quotes.length === 1 && quotes[0].contains(range.startContainer) && quotes[0].contains(range.endContainer)) {
+        event.preventDefault();
+        insertStoryEditorQuoteLineBreak();
+      }
+    }
   }
 });
 document.querySelector('#story-rich-text').addEventListener('keyup', (event) => {

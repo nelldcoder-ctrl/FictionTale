@@ -138,10 +138,6 @@
         <p class="cinema-library-no-results hidden" id="cinema-library-no-results" role="status">No published stories match your search.</p>
       </section>
     </main>
-    <footer class="cinema-footer">
-      <a href="#landing-page" data-experience="studio">← Back to Creative Studio</a>
-      <span>FictionTale <span aria-hidden="true">·</span> FictionCinema</span>
-    </footer>
   </div>
   <dialog class="cinema-reader-dialog" id="cinema-reader-dialog" aria-labelledby="cinema-reader-title">
     <div class="cinema-reader-shell">
@@ -1983,6 +1979,100 @@
                 <h4 id="story-previous-summary-title">Previous chapter</h4>
                 <p id="story-previous-summary-text"></p>
               </section>
+            </section>
+            <section class="story-scene-manager" id="story-scene-manager" aria-labelledby="story-scene-heading">
+              <div class="story-chapter-sidebar-heading"><strong id="story-scene-heading">FictionCinema scenes</strong><span id="story-scene-count">No chapter</span></div>
+              <p class="story-chapter-sidebar-hint">Organize presentation separately; the original chapter text stays unchanged.</p>
+              <label class="story-scene-chapter-label" for="story-scene-chapter">Assign selected scene to chapter</label>
+              <select id="story-scene-chapter" aria-label="Assign selected scene to chapter"></select>
+              <ol class="story-scene-list" id="story-scene-list"></ol>
+              <p class="story-scene-empty" id="story-scene-empty">No scenes in this chapter yet.</p>
+              <button class="button button-outline story-scene-add" id="story-scene-add" type="button">＋ Add Scene</button>
+              <section class="story-scene-details hidden" id="story-scene-details" aria-label="Selected scene details">
+                <label for="story-scene-title">Scene title
+                  <input id="story-scene-title" type="text" maxlength="100" placeholder="Give this scene a title">
+                </label>
+                <label for="story-scene-location">Location
+                  <select id="story-scene-location"><option value="">No location</option></select>
+                </label>
+                <p class="story-scene-location-info" id="story-scene-location-info"></p>
+                <label for="story-scene-background">Background image
+                  <select id="story-scene-background"><option value="">Use selected location image</option></select>
+                </label>
+                <label for="story-scene-description">Short description
+                  <textarea id="story-scene-description" maxlength="500" rows="2" placeholder="Optional presentation note"></textarea>
+                </label>
+                <div class="story-scene-actions">
+                  <button class="button button-outline story-scene-preview" id="story-scene-preview" type="button">Preview Scene</button>
+                  <button class="story-scene-delete" id="story-scene-delete" type="button">Delete Scene</button>
+                </div>
+                <section class="story-scene-blocks" aria-labelledby="story-scene-blocks-heading">
+                  <div class="story-scene-blocks-heading">
+                    <strong id="story-scene-blocks-heading">Scene content</strong>
+                    <span id="story-scene-block-count">0 blocks</span>
+                  </div>
+                  <p class="story-scene-blocks-hint">Add entries in reading order. Character expression labels name existing profile images; they do not create artwork.</p>
+                  <div class="story-scene-block-add-actions" aria-label="Add scene content">
+                    <button type="button" data-story-block-add="narration">＋ Narration</button>
+                    <button type="button" data-story-block-add="dialogue">＋ Dialogue</button>
+                    <button type="button" data-story-block-add="thought">＋ Inner Thought</button>
+                    <button type="button" data-story-block-add="visual">＋ Visual Change</button>
+                    <button type="button" data-story-block-add="character">＋ Character Presentation</button>
+                  </div>
+                  <ol class="story-scene-block-list" id="story-scene-block-list"></ol>
+                  <section class="story-scene-block-editor hidden" id="story-scene-block-editor" aria-label="Selected content block">
+                    <label for="story-scene-block-type">Block type
+                      <select id="story-scene-block-type">
+                        <option value="narration">Narration</option>
+                        <option value="dialogue">Dialogue</option>
+                        <option value="thought">Inner thought</option>
+                        <option value="visual">Visual change</option>
+                        <option value="character">Character presentation</option>
+                      </select>
+                    </label>
+                    <label class="hidden" id="story-scene-block-character-field" for="story-scene-block-character">Character
+                      <select id="story-scene-block-character"><option value="">Select a character</option></select>
+                    </label>
+                    <label class="hidden" id="story-scene-block-character-action-field" for="story-scene-block-character-action">Presentation action
+                      <select id="story-scene-block-character-action">
+                        <option value="show">Show character</option>
+                        <option value="hide">Hide character</option>
+                        <option value="expression">Change expression</option>
+                        <option value="position">Change position</option>
+                      </select>
+                    </label>
+                    <label class="hidden" id="story-scene-block-appearance-field" for="story-scene-block-appearance">Portrait / expression image
+                      <select id="story-scene-block-appearance"><option value="">Keep current appearance</option></select>
+                    </label>
+                    <label class="hidden" id="story-scene-block-expression-field" for="story-scene-block-expression">Expression label
+                      <input id="story-scene-block-expression" type="text" maxlength="40" placeholder="e.g. Happy">
+                    </label>
+                    <label class="hidden" id="story-scene-block-position-field" for="story-scene-block-position">Character position
+                      <select id="story-scene-block-position">
+                        <option value="">Keep current position</option>
+                        <option value="left">Left</option>
+                        <option value="center">Center</option>
+                        <option value="right">Right</option>
+                      </select>
+                    </label>
+                    <label class="hidden" id="story-scene-block-text-field" for="story-scene-block-text">
+                      <span id="story-scene-block-text-label">Text</span>
+                      <textarea id="story-scene-block-text" maxlength="20000" rows="4" placeholder="Write this entry"></textarea>
+                    </label>
+                    <label class="hidden" id="story-scene-block-location-field" for="story-scene-block-location">Location change
+                      <select id="story-scene-block-location"><option value="">Keep current location</option></select>
+                    </label>
+                    <label class="hidden" id="story-scene-block-background-field" for="story-scene-block-background">Background change
+                      <select id="story-scene-block-background"><option value="">Keep current background</option></select>
+                    </label>
+                    <p class="story-scene-block-reference-note">Missing characters, locations, and images are safely preserved or skipped in the reader.</p>
+                    <div class="story-scene-block-actions">
+                      <button class="story-scene-block-delete" id="story-scene-block-delete" type="button">Delete Block</button>
+                    </div>
+                  </section>
+                </section>
+              </section>
+              <p class="story-scene-save-status" id="story-scene-save-status" role="status" aria-live="polite"></p>
             </section>
           </aside>
           <div class="story-compose-main">
