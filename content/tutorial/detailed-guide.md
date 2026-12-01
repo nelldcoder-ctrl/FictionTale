@@ -127,13 +127,13 @@
 
 **Use it for:** Tracking writing tasks and continuity for one story, or preparing staged scenes for FictionCinema.
 
-**Find it:** Open a story from **Writing → Stories**, then switch from **Writing** to **Planning**.
+**Find it:** Open a story from **Writing → Stories**. Use the **Chapter Workspace** selector to open **Scene Studio**; use the separate **Planning** workspace view for notes, goals, and continuity tools.
 
 **Steps**
 1. Set a daily word target and use **Margin notes & to-do** to keep reminders and tasks separate from the manuscript.
 2. Open **Pacing & continuity** to review chapter timing, locations, and character snapshots. Checks are suggestions; they do not rewrite the story.
 3. Under **Additional story options**, open **Version history** to compare saved versions or restore one into the editor. A restored version does not replace the saved story until you save.
-4. For staged FictionCinema scenes, open **Scene Studio**, choose a chapter, and add scenes and timeline blocks. Use its preview while arranging narration, dialogue, thoughts, character presentation, and visual changes.
+4. For staged FictionCinema scenes, choose **Scene Studio** in the **Chapter Workspace** selector, select a chapter, and add scenes and timeline blocks. Use its preview while arranging narration, dialogue, thoughts, character presentation, and visual changes.
 
 **What you'll see:** Story-specific notes and checks stay with the story. Scene Studio presentation is authored separately from the manuscript; use the **FictionCinema Detailed Guide** for block-by-block scene instructions.
 

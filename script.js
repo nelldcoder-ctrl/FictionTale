@@ -4,6 +4,7 @@ const LEGACY_STORAGE_PREFIX = 'fable.';
 const PROJECTS_STORAGE_KEY = 'FictionTales.projects.v1';
 const ACTIVE_PROJECT_STORAGE_KEY = 'FictionTales.active-project.v1';
 const PROJECT_COVER_STORAGE_KEY = 'FictionTales.project-cover.v1';
+const PROJECT_EXTENSIONS_KEY = 'FictionTales.project-extensions.v1';
 const CINEMA_LIBRARY_STORAGE_KEY = 'FictionTales.cinema-library.v1';
 const CINEMA_SCENES_KEY = 'FictionTales.cinema-scenes.v1';
 const PROJECT_DATA_STORAGE_KEYS = new Set([
@@ -26,6 +27,7 @@ const PROJECT_DATA_STORAGE_KEYS = new Set([
   'FictionTales.lore.v1',
   CINEMA_LIBRARY_STORAGE_KEY,
   PROJECT_COVER_STORAGE_KEY,
+  PROJECT_EXTENSIONS_KEY,
 ]);
 const projectStorage = window.FictionTaleStorage;
 const readUnscopedStorage = projectStorage.read.bind(projectStorage);
@@ -79,6 +81,22 @@ function projectStorageKey(projectId, key) {
     : key;
   if (!projectId || !PROJECT_DATA_STORAGE_KEYS.has(canonicalKey)) return key;
   return `FictionTales.projects.${projectId}.${canonicalKey.slice(STORAGE_PREFIX.length)}`;
+}
+
+function normalizeProjectFileDataKey(suffix) {
+  if (typeof suffix !== 'string' || !suffix) return '';
+  let key = suffix;
+  const scopedPrefixes = [`${STORAGE_PREFIX}projects.`, `${LEGACY_STORAGE_PREFIX}projects.`];
+  const scopedPrefix = scopedPrefixes.find((prefix) => key.startsWith(prefix));
+  if (scopedPrefix) {
+    const scopedKey = key.slice(scopedPrefix.length).match(/^[\w-]{1,100}\.(.+)$/);
+    if (!scopedKey) return '';
+    key = scopedKey[1];
+  }
+  if (key.startsWith(LEGACY_STORAGE_PREFIX)) {
+    return `${STORAGE_PREFIX}${key.slice(LEGACY_STORAGE_PREFIX.length)}`;
+  }
+  return key.startsWith(STORAGE_PREFIX) ? key : `${STORAGE_PREFIX}${key}`;
 }
 
 function normalizeCinemaLibrarySettings(value) {
@@ -1307,6 +1325,7 @@ let worldEntryHasChanges = false;
 let worldEntryReturnFocus = null;
 let activeStoryId = '';
 let storyEditorMode = 'writing';
+let storyEditingMode = 'prose';
 let storyToResumeAfterCharacterCreate = '';
 let activeStoryChapterIndex = -1;
 let activeStorySceneId = '';
@@ -3552,6 +3571,36 @@ function setStoryEditorMode(mode) {
   document.querySelector('#story-planning-mode').classList.toggle('is-active', !writing);
 }
 
+function setStoryEditingMode(mode, persist = true) {
+  const nextMode = mode === 'scene' ? 'scene' : 'prose';
+  const dialog = document.querySelector('#story-dialog');
+  const modeChanged = nextMode !== storyEditingMode;
+  if (modeChanged && dialog.open && storyEditingMode === 'prose' && !flushStoryDraft()) {
+    showToast('Your prose draft could not be saved. Stay in Prose Editor and check browser storage before switching.');
+    return false;
+  }
+
+  storyEditingMode = nextMode;
+  const isProse = nextMode === 'prose';
+  dialog.classList.toggle('is-prose-editor-mode', isProse);
+  dialog.classList.toggle('is-scene-studio-mode', !isProse);
+  document.querySelector('#story-prose-mode').setAttribute('aria-pressed', String(isProse));
+  document.querySelector('#story-scene-studio-mode').setAttribute('aria-pressed', String(!isProse));
+  document.querySelector('#story-prose-mode').classList.toggle('is-active', isProse);
+  document.querySelector('#story-scene-studio-mode').classList.toggle('is-active', !isProse);
+  document.querySelector('#story-editor-mode-current').textContent =
+    `Active mode: ${isProse ? 'Prose Editor' : 'Scene Studio'}`;
+
+  if (persist) {
+    const preferences = readStorage(UI_PREFS_KEY, {}) || {};
+    preferences.storyEditingMode = nextMode;
+    if (!writeStorage(UI_PREFS_KEY, preferences)) {
+      showToast('The editing-mode preference could not be saved. Your content remains unchanged.');
+    }
+  }
+  return true;
+}
+
 function updateStoryReaderFontSize() {
   document.querySelector('#story-reading-text').style.setProperty('--story-reader-font-size', `${storyReaderFontSize}px`);
   document.querySelector('#story-reader-font-size').textContent = `${storyReaderFontSize} px`;
@@ -4285,8 +4334,14 @@ function renderStoryChapters() {
   const text = document.querySelector('#story-text').value;
   const chapters = parseStoryChapters(text);
   const list = document.querySelector('#story-chapter-list');
+  const chapterSelect = document.querySelector('#story-editing-chapter');
   const placeMap = parseStoryChapterPlaces(document.querySelector('#story-chapter-places').value);
   activeStoryChapterIndex = chapters.length ? Math.min(Math.max(activeStoryChapterIndex, 0), chapters.length - 1) : -1;
+  chapterSelect.replaceChildren(...(chapters.length
+    ? chapters.map((chapter, index) => new Option(chapter.title, String(index)))
+    : [new Option('No chapters in manuscript', '')]));
+  chapterSelect.disabled = chapters.length === 0;
+  chapterSelect.value = chapters.length ? String(activeStoryChapterIndex) : '';
   const metadata = storyChapterMetadata(chapters);
   renderStoryNoteChapterOptions(chapters);
   const totalWords = countWords(text);
@@ -4722,7 +4777,16 @@ function renderStorySceneManager(chapters = parseStoryChapters(document.querySel
   const list = document.querySelector('#story-scene-list');
   syncCinemaSceneChapterRecords(chapters);
   const chapter = currentCinemaSceneChapter();
-  const selectedScene = chapter?.scenes.find((item) => item.id === activeStorySceneId) || null;
+  const selectedScene = chapter?.scenes.find((item) => item.id === activeStorySceneId)
+    || chapter?.scenes[0] || null;
+  if (selectedScene) {
+    activeStorySceneId = selectedScene.id;
+    if (!selectedScene.blocks.some((block) => block.id === activeStoryContentBlockId)) {
+      activeStoryContentBlockId = selectedScene.blocks[0]?.id || '';
+    }
+  } else {
+    activeStoryContentBlockId = '';
+  }
   const addButton = document.querySelector('#story-scene-add');
   const details = document.querySelector('#story-scene-details');
   const chapterSelect = document.querySelector('#story-scene-chapter');
@@ -7960,6 +8024,7 @@ function initUiPrefs() {
     ? prefs.theme
     : document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
   applyTheme(savedTheme);
+  setStoryEditingMode(prefs.storyEditingMode === 'scene' ? 'scene' : 'prose', false);
   document.querySelector('#theme-toggle').addEventListener('click', () => {
     const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     applyTheme(theme);
@@ -12490,7 +12555,7 @@ function validateProjectLibraryBackup(parsed) {
   ]);
   const objectSuffixes = new Set([
     'draft.v1', 'story-drafts.v1', 'dialogue-drafts.v1', 'writing-goals.v1',
-    'story-versions.v1', 'character-versions.v1', 'place-draft.v1', 'planning.v1',
+    'story-versions.v1', 'character-versions.v1', 'place-draft.v1', 'planning.v1', 'project-extensions.v1',
   ]);
   const sourceIds = new Set();
   return parsed.projects.map((entry) => {
@@ -14303,6 +14368,17 @@ document.querySelector('#story-daily-target').addEventListener('change', (event)
 document.querySelector('#settings-writing-goal').addEventListener('change', (event) => setWritingGoalTarget(Number(event.currentTarget.value)));
 document.querySelector('#story-writing-mode').addEventListener('click', () => setStoryEditorMode('writing'));
 document.querySelector('#story-planning-mode').addEventListener('click', () => setStoryEditorMode('planning'));
+document.querySelector('#story-prose-mode').addEventListener('click', () => setStoryEditingMode('prose'));
+document.querySelector('#story-scene-studio-mode').addEventListener('click', () => setStoryEditingMode('scene'));
+document.querySelector('#story-editing-chapter').addEventListener('change', (event) => {
+  const chapters = parseStoryChapters(document.querySelector('#story-text').value);
+  const index = Number(event.currentTarget.value);
+  const chapter = chapters[index];
+  if (!chapter) return;
+  activeStoryChapterIndex = index;
+  renderStoryChapters();
+  if (storyEditingMode === 'prose') jumpToStoryPosition(chapter.start, chapter.headingLength);
+});
 document.querySelector('#story-note-add').addEventListener('click', () => {
   const input = document.querySelector('#story-note-input');
   const noteText = input.value.trim();
@@ -14738,23 +14814,58 @@ async function importProjectFile(event) {
     const [sourceProject] = normalizeProjects([parsed.project]);
     if (!sourceProject) throw new Error('The project file does not contain valid project details.');
     if (projects.length >= 500) throw new Error('Your project library is full. Archive or delete a project before importing another.');
-    if (parsed.data['cast-groups.v1'] !== undefined
-      && !validateCastGroupRecords(parsed.data['cast-groups.v1'], parsed.data['characters.v1'])) {
-      throw new Error('The project file contains invalid cast groups or character references.');
-    }
-
     const updates = [];
-    for (const [suffix, value] of Object.entries(parsed.data)) {
-      const key = `${STORAGE_PREFIX}${suffix}`;
-      if (!PROJECT_DATA_STORAGE_KEYS.has(key)) {
-        throw new Error('The project file contains unsupported project data and was not imported.');
+    const seenKeys = new Set();
+    const preservedExtensions = Object.create(null);
+    const addPreservedExtension = (suffix, value) => {
+      if (Object.prototype.hasOwnProperty.call(preservedExtensions, suffix)) {
+        throw new Error('The project file contains duplicate unrecognized data sections.');
       }
-      updates.push([key, value]);
+      preservedExtensions[suffix] = value;
+    };
+    for (const [suffix, value] of Object.entries(parsed.data)) {
+      const key = normalizeProjectFileDataKey(suffix);
+      if (key === PROJECT_EXTENSIONS_KEY) {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+          throw new Error('The project file contains invalid preserved extension data.');
+        }
+        Object.entries(value).forEach(([extensionSuffix, extensionValue]) => (
+          addPreservedExtension(extensionSuffix, extensionValue)
+        ));
+      } else if (PROJECT_DATA_STORAGE_KEYS.has(key)) {
+        if (seenKeys.has(key)) {
+          throw new Error('The project file contains duplicate versions of the same project data.');
+        }
+        seenKeys.add(key);
+        updates.push([key, value]);
+      } else {
+        addPreservedExtension(suffix, value);
+      }
+    }
+    if (Object.keys(preservedExtensions).length) {
+      updates.push([PROJECT_EXTENSIONS_KEY, preservedExtensions]);
+    }
+    const importedData = new Map(updates);
+    const importedCastGroups = importedData.get(`${STORAGE_PREFIX}cast-groups.v1`);
+    if (importedCastGroups !== undefined
+      && !validateCastGroupRecords(importedCastGroups, importedData.get(`${STORAGE_PREFIX}characters.v1`))) {
+      throw new Error('The project file contains invalid cast groups or character references.');
     }
 
     importedProjectId = `project-${createId()}`;
     while (projects.some((project) => project.id === importedProjectId)) {
       importedProjectId = `project-${createId()}`;
+    }
+    const sceneDataIndex = updates.findIndex(([key]) => key === CINEMA_SCENES_KEY);
+    if (sceneDataIndex >= 0) {
+      const [key, organizations] = updates[sceneDataIndex];
+      if (organizations && typeof organizations === 'object' && !Array.isArray(organizations)) {
+        updates[sceneDataIndex] = [key, Object.fromEntries(Object.entries(organizations).map(([storyId, organization]) => (
+          organization && typeof organization === 'object' && !Array.isArray(organization)
+            ? [storyId, { ...organization, projectId: importedProjectId }]
+            : [storyId, organization]
+        )))];
+      }
     }
     const now = new Date().toISOString();
     const importedProject = {
@@ -14784,7 +14895,9 @@ async function importProjectFile(event) {
     if (!saveProjectList([...projects, importedProject])) {
       throw new Error('The project data was imported, but its library entry could not be saved.');
     }
-    showToast(`“${importedProject.name}” imported with its saved progress and drafts.`);
+    showToast(Object.keys(preservedExtensions).length
+      ? `“${importedProject.name}” imported. Unrecognized data was preserved for compatibility.`
+      : `“${importedProject.name}” imported with its saved progress and drafts.`);
   } catch (error) {
     if (importedProjectId && writtenKeys.length) {
       const removed = await removeImportedProjectData(importedProjectId, writtenKeys);

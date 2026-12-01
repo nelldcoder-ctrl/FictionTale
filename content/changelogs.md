@@ -10,6 +10,10 @@ Release date: 2026/12/01
 - Modernized portrait and cover image framing with accessible controls and live profile previews, while preserving existing images and crop data.
 - Strengthened storage-corruption warnings and backup recovery while maintaining compatibility with existing project data.
 
+### Fixed bugs
+- Project imports now accept recognized legacy storage-key formats and preserve unrecognized data for re-export instead of rejecting the entire project.
+- Imported Scene Studio organizations now reference the newly created project ID, keeping their scenes visible after import.
+
 ## Version 1.9.8
 Release date: 2026/12/01
 

@@ -4,6 +4,6 @@
 4. **Build the setting.** Under **Worldbuilding**, add a **Place** for a location and link it to stories or characters when useful. Add a separate **World Entry** for things like a group, artifact, rule, species, or language.
 5. **Group related stories.** Choose **Writing → Series → Create a series**. Add existing stories and set their book order; the stories remain their own records.
 6. **Plan your next step.** Choose **Planning** in the sidebar. On **Start here**, make a prompt or add a scene card. Open **Advanced planning** for the relationship map, master timeline, mood boards, more prompts, and plot outline.
-7. **Plan inside a story.** Open a story and switch to **Planning** for its writing goal, notes and to-do list, continuity checks, and **Scene Studio**. Scene Studio stages the scenes that will appear in FictionCinema; its scene blocks are separate from the manuscript text.
+7. **Write and stage a story.** In an open story, use the **Chapter Workspace** selector to switch between **Prose Editor** and **Scene Studio**. The two formats stay separate; choose **Planning** for writing goals, notes and to-do lists, and continuity checks.
 
 For clear steps and the expected result of each tool, open **Help & guides → Creative Studio Detailed Guide**. To keep a separate copy of your work, open **Settings → Data & Storage** and export a backup.

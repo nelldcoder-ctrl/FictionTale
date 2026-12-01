@@ -1838,7 +1838,7 @@
           <label class="visually-hidden" for="story-title">Story title</label>
           <input class="story-title-input" id="story-title" form="story-form" name="title" type="text" maxlength="100" placeholder="Give your story a name" aria-label="Story title" required>
         </div>
-        <div class="story-mode-toggle" id="story-mode-toggle" role="group" aria-label="Story editor mode">
+        <div class="story-mode-toggle" id="story-mode-toggle" role="group" aria-label="Story workspace view">
           <button class="is-active" id="story-writing-mode" type="button" aria-pressed="true">Writing</button>
           <button id="story-planning-mode" type="button" aria-pressed="false">Planning</button>
         </div>
@@ -2010,7 +2010,26 @@
             </section>
           </div>
         </section>
-        <div class="story-compose-layout">
+        <section class="story-editor-mode-selector" aria-label="Chapter editing mode">
+          <div class="story-editor-mode-selector-row">
+            <div class="story-editor-mode-copy">
+              <p class="story-scene-kicker">CHAPTER WORKSPACE</p>
+              <h2>Choose an editing mode</h2>
+              <p id="story-editor-mode-current" aria-live="polite">Active mode: Prose Editor</p>
+            </div>
+            <label class="story-editor-mode-chapter" for="story-editing-chapter">Chapter
+              <select id="story-editing-chapter" aria-label="Choose a chapter to edit"></select>
+            </label>
+            <div class="story-mode-toggle story-editor-mode-toggle" id="story-editing-mode-toggle" role="group" aria-label="Chapter editing mode">
+              <button class="is-active" id="story-prose-mode" type="button" aria-pressed="true" aria-controls="story-compose-layout">Prose Editor</button>
+              <button id="story-scene-studio-mode" type="button" aria-pressed="false" aria-controls="story-scene-manager">Scene Studio</button>
+            </div>
+          </div>
+          <p class="story-editor-mode-notice" id="story-editor-mode-notice">
+            Manuscript prose and Scene Studio blocks are stored separately. Switching modes does not copy, convert, or overwrite either. FictionCinema uses structured scene blocks for a chapter when usable blocks are present.
+          </p>
+        </section>
+        <div class="story-compose-layout" id="story-compose-layout">
           <aside class="story-chapter-sidebar" aria-label="Chapter navigation and details">
             <div class="story-chapter-sidebar-heading"><strong>Chapters</strong><span id="story-chapter-count">None yet</span></div>
             <p class="story-chapter-sidebar-hint">Drag to reorder. Select a chapter to edit its summary and details.</p>
