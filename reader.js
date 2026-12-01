@@ -1151,6 +1151,7 @@
     chapterSelect.value = String(session.chapterIndex);
     renderCurrentPosition();
     dialog.showModal();
+    window.FictionTaleSyncModalScrollLock();
     savePosition();
     recordCurrentEntry();
     requestAnimationFrame(() => scenes.focus({ preventScroll: true }));

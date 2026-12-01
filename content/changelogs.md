@@ -9,6 +9,7 @@ Release date: 2026/12/01
 - Expanded step-by-step tutorials for Creative Studio and FictionCinema.
 - Modernized portrait and cover image framing with accessible controls and live profile previews, while preserving existing images and crop data.
 - Strengthened storage-corruption warnings and backup recovery while maintaining compatibility with existing project data.
+- Refined FictionCinema reader scrolling, responsive spacing, and character-stage labels.
 
 ### Fixed bugs
 - Project imports now accept recognized legacy storage-key formats and preserve unrecognized data for re-export instead of rejecting the entire project.

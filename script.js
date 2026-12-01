@@ -1356,6 +1356,7 @@ const modalDialogs = [
   projectDeleteDialog,
   imageCropDialog,
   document.querySelector('#story-dialog'),
+  document.querySelector('#cinema-reader-dialog'),
 ];
 let lockedScrollY = null;
 let bodyScrollStyles = null;
@@ -1393,6 +1394,8 @@ function syncModalScrollLock() {
     document.documentElement.style.scrollBehavior = scrollBehavior;
   }
 }
+
+window.FictionTaleSyncModalScrollLock = syncModalScrollLock;
 
 function hasWorkInProgress() {
   const characterDraft = readStorage(DRAFT_KEY, null);
