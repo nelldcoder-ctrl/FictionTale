@@ -775,7 +775,11 @@
 
   document.querySelectorAll('[data-relationship-view]').forEach((button) => {
     button.addEventListener('click', () => {
-      document.querySelectorAll('[data-relationship-view]').forEach((view) => view.classList.toggle('active', view === button));
+      document.querySelectorAll('[data-relationship-view]').forEach((view) => {
+        const active = view === button;
+        view.classList.toggle('active', active);
+        view.setAttribute('aria-pressed', String(active));
+      });
       const matrix = document.querySelector('#relationship-matrix');
       matrix.classList.toggle('matrix-active', button.dataset.relationshipView === 'matrix');
       renderRelationshipMap();
