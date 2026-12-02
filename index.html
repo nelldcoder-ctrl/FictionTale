@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="app-booting">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#c8d6e2">
   <meta name="description" content="A private, offline-friendly home for your characters and stories.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-nozwHkDHrUVwxgIKLyCen9EogJhmoPRuZ2+2LtLQ+uE=' 'sha256-GWWf2PqZlThv0NBDoEeb+5j7VF800+IMJH85vcAytAA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-pADd24koSFtYD4XeYlCVwyvS5nt1x7cmp/Tc7LeSNUU=' 'sha256-nozwHkDHrUVwxgIKLyCen9EogJhmoPRuZ2+2LtLQ+uE=' 'sha256-deeHSAxMWl7xoX1yUpvrkVc2eKvegICylnsrtFNVMDc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'">
   <script>
     (() => {
       let theme;
@@ -29,10 +29,16 @@
   <title>Fiction Tale</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preload" href="script.js" as="script">
+  <script defer src="domain.js"></script>
   <script defer src="app-version.js"></script>
   <script defer src="storage.js"></script>
 </head>
 <body>
+  <div class="app-bootstrap-status" id="app-bootstrap-status" role="status" aria-live="polite" aria-atomic="true">
+    <span class="app-bootstrap-indicator" aria-hidden="true"></span>
+    <p class="app-bootstrap-message" id="app-bootstrap-message">Checking your saved work before opening FictionTale.</p>
+    <button class="app-bootstrap-retry" id="app-bootstrap-retry" type="button" hidden>Reload and try again</button>
+  </div>
   <script>
     const route = location.hash.slice(1);
     if (route === 'projects') {
@@ -1369,7 +1375,7 @@
             </div>
             <div class="planning-advanced-panels">
         <div class="planning-panel hidden" id="planning-relationships" data-planning-panel="relationships">
-          <div class="planning-panel-heading"><div><p class="eyebrow">YOUR CAST AT A GLANCE</p><h3>Character relationship map</h3></div><div class="planning-view-toggle"><button type="button" class="active" data-relationship-view="map">Connection map</button><button type="button" data-relationship-view="matrix">Matrix</button></div></div>
+          <div class="planning-panel-heading"><div><p class="eyebrow">YOUR CAST AT A GLANCE</p><h3>Character relationship map</h3></div><div class="planning-view-toggle" role="group" aria-label="Relationship view"><button type="button" class="active" data-relationship-view="map" aria-pressed="true">Connection map</button><button type="button" data-relationship-view="matrix" aria-pressed="false">Matrix</button></div></div>
           <p class="planning-hint">Connections use each character profile’s relationship type, current status, and shared history. Line color shows relationship type and line style shows status. Select a character or matrix cell to inspect the details.</p>
           <div id="relationship-graph" class="relationship-graph"></div>
           <div class="relationship-legend" aria-label="Relationship line colors">
@@ -2707,12 +2713,51 @@
     window.FictionTaleLoadCinemaReader = () => loadAppScript('reader-experience.js')
       .then(() => loadAppScript('reader.js'));
 
+    const bootstrap = document.querySelector('#app-bootstrap-status');
+    const bootstrapMessage = document.querySelector('#app-bootstrap-message');
+    const bootstrapRetry = document.querySelector('#app-bootstrap-retry');
+    let appReady = false;
+    let bootstrapFailed = false;
+    const showBootstrapFailure = (error) => {
+      if (appReady || bootstrapFailed) return;
+      bootstrapFailed = true;
+      console.error('FictionTale could not finish loading.', error);
+      bootstrap.dataset.state = 'error';
+      bootstrap.setAttribute('role', 'alert');
+      bootstrap.setAttribute('aria-live', 'assertive');
+      bootstrapMessage.textContent = 'FictionTale could not safely open your saved work. Your existing data has not been deleted.';
+      bootstrapRetry.hidden = false;
+    };
+
+    window.addEventListener('fictiontale-app-ready', () => {
+      appReady = true;
+      document.documentElement.classList.remove('app-booting');
+      bootstrap.hidden = true;
+    }, { once: true });
+
+    window.addEventListener('error', (event) => {
+      if (event.filename || event.target instanceof HTMLScriptElement) {
+        showBootstrapFailure(event.error || event.message);
+      }
+    }, true);
+
+    bootstrapRetry.addEventListener('click', () => window.location.reload());
+
     document.addEventListener('DOMContentLoaded', () => {
-      window.FictionTaleStorage.ready.then(() => loadAppScript('script.js')).catch((error) => {
-        console.error('Fiction Tale could not finish loading.', error);
-        const status = document.querySelector('#autosave-status');
-        if (status) status.textContent = 'App failed to load';
-      });
+      Promise.resolve()
+        .then(() => {
+          if (!window.FictionTaleStorage?.ready) {
+            throw new Error('Browser storage did not initialize.');
+          }
+          return window.FictionTaleStorage.ready;
+        })
+        .then(() => loadAppScript('script.js'))
+        .then(() => {
+          if (!appReady) throw new Error('The application did not finish initializing.');
+        })
+        .catch((error) => {
+          showBootstrapFailure(error);
+        });
     }, { once: true });
   </script>
 </body>
