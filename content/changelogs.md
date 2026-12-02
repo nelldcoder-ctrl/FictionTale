@@ -1,5 +1,17 @@
 # FictionTale Changelog
 
+## Version 2.1
+Release date: 2026/12/02
+
+### Changes made
+- Expanded offline availability to include Creative Studio planning, FictionCinema reading and export modules, and local application fonts.
+- Versioned application caches so updates are installed as a complete shell before replacing the previous version.
+- Added optional offline copies of tutorials, changelogs, manifest artwork, and screenshots.
+
+### Fixed bugs
+- Prevented failed updates from removing the last working application cache and stopped caching arbitrary same-origin resources.
+- Returned readable offline failures for uncached resources without caching user-generated or remote assets.
+
 ## Version 2.0
 Release date: 2026/12/01
 
