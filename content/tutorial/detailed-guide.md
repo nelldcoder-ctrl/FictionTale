@@ -127,7 +127,7 @@
 
 **Use it for:** Tracking writing tasks and continuity for one story, or preparing staged scenes for FictionCinema.
 
-**Find it:** Open a story from **Writing → Stories**. Use the **Chapter Workspace** selector to open **Scene Studio**; use the separate **Planning** workspace view for notes, goals, and continuity tools.
+**Find it:** Open a story from **Writing → Stories**. In the **Chapter Workspace**, choose the **Scene Studio** button; use the separate **Planning** workspace view for notes, goals, and continuity tools.
 
 **Steps**
 1. Set a daily word target and use **Margin notes & to-do** to keep reminders and tasks separate from the manuscript.
@@ -141,11 +141,23 @@
 
 **Use it for:** Keeping a separate copy of projects stored in this browser.
 
-**Find it:** Open the save-status button in the workspace header, then choose **Settings → Data & Storage**.
+**Find it:** Choose **Settings** in the sidebar, or use the **Storage and backup status** button in the workspace header to open Settings directly at **Data & Storage**.
 
 **Steps**
 1. Choose the export or backup option and save the file somewhere outside this browser.
-2. To restore one project, use **Project Library → Export project** and later choose **Import project file**. The project file includes FictionCinema scene timelines and embeds referenced images when they can be read. Import adds a separate project; it does not overwrite existing projects.
-3. To restore or transfer the whole library, return to **Data & Storage** and import the full backup. Review the confirmation before replacing or combining existing library data.
+2. To restore one project, choose **Project Library → Import project file** and select its `.project.json` file. Project exports include FictionCinema scene timelines and embed referenced images when they can be read. Images that cannot be retrieved remain linked to their original URLs and are listed in the export warning. Import adds a separate project; it does not overwrite existing projects.
+3. To restore or transfer the whole library, open **Settings → Data & Storage → Import backup** and select the full-backup `.json` file. You can also choose **Project Library → Import project file** for a library backup. Current library backups add restored projects alongside existing projects; they do not replace them. Older backup formats may ask before matching records are replaced or combined, so review that confirmation carefully.
 
-**What you'll get:** A portable, editable project backup or full-library backup. FictionTale stores work on this device; it is not automatically backed up online. A project file with an unreadable required image is not exported; older project files with external image links may show an availability warning when imported.
+**What you'll get:** An editable project backup or full-library backup. FictionTale stores work on this device; it is not automatically backed up online. Unavailable external image URLs are preserved but may not work on another device or while offline.
+
+## 09 · Use FictionTale offline
+
+**Use it for:** Continuing to work when a connection is unavailable.
+
+**Steps**
+1. Open the hosted app online once and let it finish loading. Service-worker offline caching requires an HTTPS site or `localhost`; opening `index.html` as a `file://` page does not install the service worker.
+2. After installation, the app shell, feature modules, and bundled fonts are cached for later visits. Optional resources such as tutorials may not be available if their cache request failed.
+3. Projects and uploaded image data are stored in this browser, separately from the service-worker cache. Keep a full backup somewhere outside this device; clearing browser site data can remove your work.
+4. Linked external images and other remote resources may still need a network connection. FictionCinema Web Editions include assets that were successfully packaged; any external image URLs listed in the edition manifest may not display offline.
+
+**What to expect:** Offline support covers the cached application and locally stored project data, not every remote asset or browser-held copy of your work.

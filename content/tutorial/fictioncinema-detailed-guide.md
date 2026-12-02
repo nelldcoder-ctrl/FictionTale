@@ -39,7 +39,7 @@ FictionCinema presents stories authored in Creative Studio as a visual reading e
 
 **Purpose:** Put a character on stage beside structured scene dialogue, with control over their position and portrait.
 
-**Find it:** Open the story editor and choose **Scene Studio** in the **Chapter Workspace** selector. This is separate from the **Writing / Planning** workspace view.
+**Find it:** Open the story editor and choose the **Scene Studio** button in the **Chapter Workspace**. This is separate from the **Writing / Planning** workspace view.
 
 **Steps:**
 1. Select the chapter, choose **＋ Add Scene**, then add a **＋ Dialogue** block to its timeline.
@@ -59,7 +59,7 @@ FictionCinema presents stories authored in Creative Studio as a visual reading e
 **Steps:**
 1. Create or edit the place in **Worldbuilding → Places**. Open **Advanced details**, add an image in **Image** by uploading a file or pasting an image link, then save the place.
 2. For a chapter-wide location, edit the story, select a chapter in the **Chapter Workspace** picker, then choose the place from **Location** in that chapter's details.
-3. To set a scene-specific background, choose **Scene Studio** in the **Chapter Workspace** selector, select or add a scene, and choose the place in **Scene setup → Location**.
+3. To set a scene-specific background, choose the **Scene Studio** button in the **Chapter Workspace**, select or add a scene, and choose the place in **Scene setup → Location**.
 4. In **Scene setup → Background image**, leave **Use selected location image** to use that place's image. To use another existing image instead, select it from the list; it can come from a place, character profile, or story cover.
 5. Use **Live Scene Preview** or **Open Reader Preview** to check the image.
 
@@ -116,6 +116,6 @@ FictionCinema presents stories authored in Creative Studio as a visual reading e
 **Steps:**
 1. Export the story and save the ZIP archive.
 2. Extract the archive and open `index.html` in a browser, or upload the extracted package to a static host.
-3. Check `manifest.json` for story metadata, included assets, and any font fallback warning.
+3. Check `manifest.json` for story metadata, included assets, and warnings. If an external image cannot be retrieved with CORS, its original link is retained rather than replaced; it may need an internet connection and may not display offline. If the selected Google Font cannot be packaged, the edition uses its FictionCinema default font.
 
 **Result:** The edition preserves the story's chapter and scene order, reader presentation settings, and referenced media. Its HTML, CSS, JavaScript, fonts, and assets are packaged independently of the FictionTale application. Exporting does not modify the source project; the edition is a reader copy, not an editable project backup.
