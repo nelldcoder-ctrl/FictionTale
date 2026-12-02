@@ -457,20 +457,71 @@
     flushAll();
   }
 
-  function chapterLocation(story, chapter, index, places) {
-    const normalize = (value) => value.trim().toLocaleLowerCase()
-      .replace(/^chapter[ \t]+\d+[ \t]*[:—–-]?[ \t]*/i, '')
-      .replace(/^\d+[ \t]*[:—–-][ \t]*/, '');
-    const chapterKey = normalize(chapter.title);
-    const chapterPlaces = Array.isArray(story.chapterPlaces) ? story.chapterPlaces : [];
-    const mapped = chapterPlaces.find((item) => {
-      const key = typeof item?.chapter === 'string' ? normalize(item.chapter) : '';
-      return key && key === chapterKey;
-    }) || chapterPlaces.find((item) => (
-      typeof item?.chapter === 'string'
-      && (new RegExp(`^chapter[ \t]+${index + 1}(?:\\b|[ \t]*[:—–-])`, 'i').test(item.chapter)
-        || item.chapter.trim() === String(index + 1))
-    ));
+  function normalizeChapterKey(title) {
+    return String(title || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  }
+
+  function matchChapterRecords(chapters, records, getTitle, normalizeTitle = normalizeChapterKey) {
+    const matches = Array(chapters.length).fill(null);
+    const usedRecords = new Set();
+    const chaptersById = new Map(chapters
+      .map((chapter, index) => [chapter.id, index])
+      .filter(([id]) => typeof id === 'string' && id));
+    records.forEach((record, recordIndex) => {
+      if (typeof record?.chapterId !== 'string') return;
+      const chapterIndex = chaptersById.get(record.chapterId);
+      if (chapterIndex === undefined || matches[chapterIndex]) return;
+      matches[chapterIndex] = record;
+      usedRecords.add(recordIndex);
+    });
+    const chaptersByTitle = new Map();
+    chapters.forEach((chapter, chapterIndex) => {
+      if (matches[chapterIndex]) return;
+      const key = normalizeTitle(chapter.title);
+      if (!key) return;
+      if (!chaptersByTitle.has(key)) chaptersByTitle.set(key, []);
+      chaptersByTitle.get(key).push(chapterIndex);
+    });
+    const recordsByTitle = new Map();
+    records.forEach((record, recordIndex) => {
+      if (usedRecords.has(recordIndex)) return;
+      const key = normalizeTitle(getTitle(record));
+      if (!key) return;
+      if (!recordsByTitle.has(key)) recordsByTitle.set(key, []);
+      recordsByTitle.get(key).push(recordIndex);
+    });
+    chaptersByTitle.forEach((chapterIndexes, key) => {
+      const recordIndexes = recordsByTitle.get(key) || [];
+      if (chapterIndexes.length !== recordIndexes.length) return;
+      chapterIndexes.forEach((chapterIndex, occurrence) => {
+        const recordIndex = recordIndexes[occurrence];
+        matches[chapterIndex] = records[recordIndex];
+        usedRecords.add(recordIndex);
+      });
+    });
+    const unmatchedChapters = chapters
+      .map((chapter, index) => matches[index] ? -1 : index)
+      .filter((index) => index >= 0);
+    const unmatchedRecords = records
+      .map((record, index) => usedRecords.has(index) ? -1 : index)
+      .filter((index) => index >= 0);
+    if (chapters.length === records.length && unmatchedChapters.length === 1 && unmatchedRecords.length === 1) {
+      const unmatchedChapter = unmatchedChapters[0];
+      const titleKey = normalizeTitle(chapters[unmatchedChapter].title);
+      if ((chaptersByTitle.get(titleKey) || []).length === 1) {
+        matches[unmatchedChapter] = records[unmatchedRecords[0]];
+      }
+    }
+    return matches;
+  }
+
+  function normalizeChapterLocationKey(title) {
+    return normalizeChapterKey(title)
+      .replace(/^chapter[ \t]+\d+[ \t]*[:—–·-]?[ \t]*/i, '')
+      .replace(/^\d+[ \t]*[:—–·-][ \t]*/, '');
+  }
+
+  function chapterLocation(story, places, mapped) {
     if (mapped) return places.find((place) => place.id === mapped.placeId) || null;
     return Array.isArray(story.placeIds) && story.placeIds.length === 1
       ? places.find((place) => place.id === story.placeIds[0]) || null
@@ -483,24 +534,48 @@
       ? parsedChapters
       : [{ title: '', start: 0, end: story.text.length, headingLength: 0 }];
     const presentationChapters = Array.isArray(sceneOrganization?.chapters) ? sceneOrganization.chapters : [];
+    const chapterMetadata = matchChapterRecords(
+      sourceChapters,
+      Array.isArray(story.chapterMeta) ? story.chapterMeta : [],
+      (item) => item.title,
+    );
+    const storedChapterPlaces = Array.isArray(story.chapterPlaces) ? story.chapterPlaces : [];
+    const exactChapterPlaces = matchChapterRecords(
+      sourceChapters,
+      storedChapterPlaces,
+      (item) => item.chapter,
+    );
+    const usedChapterPlaces = new Set(exactChapterPlaces.filter(Boolean));
+    const unmatchedChapterPlaces = storedChapterPlaces.filter((item) => !usedChapterPlaces.has(item));
+    const unmatchedChapters = sourceChapters.filter((_, index) => !exactChapterPlaces[index]);
+    const relaxedChapterPlaces = matchChapterRecords(
+      unmatchedChapters,
+      unmatchedChapterPlaces,
+      (item) => item.chapter,
+      normalizeChapterLocationKey,
+    );
+    const chapterPlaces = exactChapterPlaces.map((item, index) => {
+      if (item) return item;
+      const unmatchedIndex = unmatchedChapters.indexOf(sourceChapters[index]);
+      return unmatchedIndex >= 0 ? relaxedChapterPlaces[unmatchedIndex] : null;
+    });
+    const presentationMatches = matchChapterRecords(
+      sourceChapters,
+      presentationChapters,
+      (item) => item.title,
+    );
     return sourceChapters.map((chapter, index) => {
       const body = document.createElement('div');
       body.className = 'cinema-reader-copy';
       const contentStart = chapter.start + chapter.headingLength;
       renderContent(body, story.text.slice(contentStart, chapter.end).trim(), characters);
-      const metadata = (Array.isArray(story.chapterMeta) ? story.chapterMeta : []).find((item) => (
-        typeof item.title === 'string'
-        && item.title.trim().toLocaleLowerCase() === chapter.title.trim().toLocaleLowerCase()
-      ));
-      const presentation = presentationChapters.find((item) => (
-        typeof item?.title === 'string'
-        && item.title.trim().toLocaleLowerCase() === chapter.title.trim().toLocaleLowerCase()
-      ));
+      const metadata = chapterMetadata[index];
+      const presentation = presentationMatches[index];
       const presentationScenes = (Array.isArray(presentation?.scenes) ? presentation.scenes : [])
         .filter((item) => item && typeof item.id === 'string' && typeof item.title === 'string' && item.title.trim())
         .slice()
         .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
-      const location = chapterLocation(story, chapter, index, places);
+      const location = chapterLocation(story, places, chapterPlaces[index]);
       const structured = presentationScenes.some((scene) => (
         Array.isArray(scene.blocks) && scene.blocks.some((block) => (
           block && ['narration', 'dialogue', 'thought', 'visual'].includes(block.type) && isUsableBlock(block)

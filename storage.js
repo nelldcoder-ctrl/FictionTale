@@ -11,6 +11,7 @@
   let storageInitialized = false;
   let localStorageAvailable = false;
   let unavailableIndexedData = false;
+  let initializationPromise = null;
 
   function probeLocalStorage() {
     const key = 'FictionTales.__storage_probe__';
@@ -55,10 +56,18 @@
         return;
       }
       const request = indexedDB.open(DB_NAME, 1);
+      let settled = false;
       request.addEventListener('upgradeneeded', () => {
-        request.result.createObjectStore(STORE_NAME);
+        if (!request.result.objectStoreNames.contains(STORE_NAME)) {
+          request.result.createObjectStore(STORE_NAME);
+        }
       });
       request.addEventListener('success', () => {
+        if (settled) {
+          request.result.close();
+          return;
+        }
+        settled = true;
         database = request.result;
         database.addEventListener('versionchange', () => {
           database.close();
@@ -66,8 +75,16 @@
         });
         resolve(database);
       });
-      request.addEventListener('error', () => reject(request.error));
-      request.addEventListener('blocked', () => reject(new Error('Opening IndexedDB was blocked.')));
+      request.addEventListener('error', () => {
+        if (settled) return;
+        settled = true;
+        reject(request.error);
+      });
+      request.addEventListener('blocked', () => {
+        if (settled) return;
+        settled = true;
+        reject(new Error('Opening IndexedDB was blocked by another open connection.'));
+      });
     });
   }
 
@@ -81,6 +98,31 @@
   function getRecord(key) {
     const transaction = database.transaction(STORE_NAME, 'readonly');
     return requestResult(transaction.objectStore(STORE_NAME).get(key));
+  }
+
+  function getRecords(keys) {
+    if (!keys.length) return Promise.resolve(new Map());
+    return new Promise((resolve, reject) => {
+      let transaction;
+      try {
+        transaction = database.transaction(STORE_NAME, 'readonly');
+      } catch (error) {
+        reject(error);
+        return;
+      }
+
+      const records = new Map();
+      const objectStore = transaction.objectStore(STORE_NAME);
+      keys.forEach((key) => {
+        const request = objectStore.get(key);
+        request.addEventListener('success', () => records.set(key, request.result), { once: true });
+      });
+      transaction.addEventListener('complete', () => resolve(records), { once: true });
+      transaction.addEventListener('error', () => reject(transaction.error), { once: true });
+      transaction.addEventListener('abort', () => {
+        reject(transaction.error || new Error('IndexedDB read was aborted.'));
+      }, { once: true });
+    });
   }
 
   function putRecord(key, value) {
@@ -128,6 +170,69 @@
     }
   }
 
+  function valuesMatch(first, second) {
+    try {
+      return JSON.stringify(first) === JSON.stringify(second);
+    } catch {
+      return false;
+    }
+  }
+
+  function addRecordIfAbsent(key, value) {
+    return new Promise((resolve, reject) => {
+      let transaction;
+      try {
+        transaction = database.transaction(STORE_NAME, 'readwrite');
+      } catch (error) {
+        reject(error);
+        return;
+      }
+
+      let inserted = false;
+      const request = transaction.objectStore(STORE_NAME).add(value, key);
+      request.addEventListener('success', () => { inserted = true; }, { once: true });
+      request.addEventListener('error', (event) => {
+        if (request.error?.name === 'ConstraintError') {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }, { once: true });
+      transaction.addEventListener('complete', () => resolve(inserted), { once: true });
+      transaction.addEventListener('error', () => reject(transaction.error), { once: true });
+      transaction.addEventListener('abort', () => {
+        reject(transaction.error || new Error('IndexedDB migration write was aborted.'));
+      }, { once: true });
+    });
+  }
+
+  async function ensureRecord(key, value) {
+    let storedValue = (await getRecords([key])).get(key);
+    if (storedValue === undefined) {
+      await addRecordIfAbsent(key, value);
+      storedValue = (await getRecords([key])).get(key);
+    }
+    if (storedValue === undefined || !valuesMatch(storedValue, value)) {
+      throw new Error(`IndexedDB verification failed for "${key}".`);
+    }
+  }
+
+  async function runInBatches(items, batchSize, action) {
+    for (let offset = 0; offset < items.length; offset += batchSize) {
+      await Promise.all(items.slice(offset, offset + batchSize).map(action));
+    }
+  }
+
+  function getAppStorageSnapshot() {
+    const entries = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key || !isAppKey(key)) continue;
+      const raw = localStorage.getItem(key);
+      if (raw !== null) entries.push({ key, raw });
+    }
+    return entries;
+  }
+
   function reportCorruptedValue(key, raw) {
     if (corruptedValues.has(key)) return;
     corruptedValues.set(key, raw);
@@ -166,104 +271,127 @@
     return true;
   }
 
-  async function migrateLegacyKeys() {
-    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-      .filter((key) => key && key.startsWith('fable.'));
-    for (const legacyKey of keys) {
+  async function migrateLegacyKeys(entries) {
+    const legacyEntries = entries.filter(({ key }) => key.startsWith('fable.'));
+    await runInBatches(legacyEntries, 8, async ({ key: legacyKey }) => {
       try {
         const currentKey = `FictionTales.${legacyKey.slice('fable.'.length)}`;
         const legacyRaw = localStorage.getItem(legacyKey);
-        if (legacyRaw === null) continue;
+        if (legacyRaw === null) return;
         const currentRaw = localStorage.getItem(currentKey);
         if (currentRaw !== null) {
-          if (currentRaw === legacyRaw) {
-            await deleteRecord(legacyKey);
+          if (currentRaw !== legacyRaw) return;
+          if (legacyRaw === MARKER) {
+            const records = await getRecords([legacyKey, currentKey]);
+            const legacyValue = records.get(legacyKey);
+            let currentValue = records.get(currentKey);
+            if (legacyValue === undefined) return;
+            if (currentValue === undefined) {
+              await ensureRecord(currentKey, legacyValue);
+              currentValue = (await getRecords([currentKey])).get(currentKey);
+            }
+            if (!valuesMatch(currentValue, legacyValue)) return;
+          }
+          await deleteRecord(legacyKey);
+          if (localStorage.getItem(legacyKey) === legacyRaw) {
             localStorage.removeItem(legacyKey);
           }
-          continue;
+          return;
         }
 
         if (isMarker(legacyRaw)) {
           const legacyValue = await getRecord(legacyKey);
-          if (legacyValue === undefined) continue;
-          await putRecord(currentKey, legacyValue);
+          if (legacyValue === undefined || localStorage.getItem(currentKey) !== null) return;
+          await ensureRecord(currentKey, legacyValue);
           localStorage.setItem(currentKey, MARKER);
         } else if (legacyRaw.length * 2 >= LARGE_RECORD_BYTES) {
           const legacyValue = parseJson(legacyRaw);
           if (legacyValue === undefined) {
             reportCorruptedValue(legacyKey, legacyRaw);
-            continue;
+            return;
           }
-          await putRecord(currentKey, legacyValue);
+          if (localStorage.getItem(currentKey) !== null) return;
+          await ensureRecord(currentKey, legacyValue);
           localStorage.setItem(currentKey, MARKER);
         } else {
+          if (localStorage.getItem(currentKey) !== null) return;
           localStorage.setItem(currentKey, legacyRaw);
+          if (localStorage.getItem(currentKey) !== legacyRaw) return;
         }
         await deleteRecord(legacyKey);
-        localStorage.removeItem(legacyKey);
+        if (localStorage.getItem(legacyKey) === legacyRaw) localStorage.removeItem(legacyKey);
       } catch (error) {
-        console.error(`Could not migrate legacy data from "${legacyKey}".`, error);
+        console.error(`Could not migrate legacy data from "${legacyKey}". The original data was left in place.`, error);
       }
-    }
+    });
   }
 
-  async function migrateLargeRecords() {
-    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-      .filter((key) => key && key.startsWith('FictionTales.'));
-    for (const key of keys) {
+  async function migrateLargeRecords(entries) {
+    const currentEntries = entries.filter(({ key }) => key.startsWith('FictionTales.'));
+    await runInBatches(currentEntries, 8, async ({ key }) => {
       try {
         const raw = localStorage.getItem(key);
-        if (raw === null || isMarker(raw) || raw.length * 2 < LARGE_RECORD_BYTES) continue;
+        if (raw === null || isMarker(raw) || raw.length * 2 < LARGE_RECORD_BYTES) return;
         const value = parseJson(raw);
         if (value === undefined) {
           reportCorruptedValue(key, raw);
-          continue;
+          return;
         }
-        await putRecord(key, value);
+        await ensureRecord(key, value);
+        if (localStorage.getItem(key) !== raw) return;
         localStorage.setItem(key, MARKER);
       } catch (error) {
         console.error(`Could not migrate "${key}" to IndexedDB. Existing data was left in place.`, error);
       }
-    }
+    });
   }
 
-  async function loadIndexedRecords() {
-    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-      .filter((key) => key && isAppKey(key) && isMarker(localStorage.getItem(key)));
-    for (const key of keys) {
+  async function loadIndexedRecords(entries) {
+    const keys = entries.filter(({ raw }) => isMarker(raw)).map(({ key }) => key);
+    for (let offset = 0; offset < keys.length; offset += 100) {
+      const batch = keys.slice(offset, offset + 100);
+      let records;
       try {
-        const value = await getRecord(key);
-        if (value !== undefined) values.set(key, value);
-        else {
+        records = await getRecords(batch);
+      } catch (error) {
+        records = new Map();
+        for (const key of batch) {
+          try {
+            records.set(key, await getRecord(key));
+          } catch (recordError) {
+            console.error(`Could not load "${key}" from IndexedDB.`, recordError || error);
+          }
+        }
+      }
+
+      batch.forEach((key) => {
+        const value = records.get(key);
+        if (value === undefined) {
           unavailableIndexedData = true;
           console.error(`IndexedDB data for "${key}" is missing; the saved marker was preserved.`);
-        }
-      } catch (error) {
-        unavailableIndexedData = true;
-        console.error(`Could not load "${key}" from IndexedDB.`, error);
-      }
+        } else values.set(key, value);
+      });
     }
   }
 
-  function scanLocalStorageCorruption() {
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (!key || !isAppKey(key)) continue;
-      const raw = localStorage.getItem(key);
-      if (raw !== null && !isMarker(raw) && parseJson(raw) === undefined) {
+  function scanLocalStorageCorruption(entries) {
+    entries.forEach(({ key, raw }) => {
+      if (!isMarker(raw) && parseJson(raw) === undefined) {
         reportCorruptedValue(key, raw);
       }
-    }
+    });
   }
 
-  async function initialize() {
+  async function initializeStorage() {
     localStorageAvailable = probeLocalStorage();
     try {
       await openDatabase();
-      await migrateLegacyKeys();
-      await migrateLargeRecords();
-      scanLocalStorageCorruption();
-      await loadIndexedRecords();
+      const initialEntries = getAppStorageSnapshot();
+      await migrateLegacyKeys(initialEntries);
+      await migrateLargeRecords(initialEntries);
+      const finalEntries = getAppStorageSnapshot();
+      scanLocalStorageCorruption(finalEntries);
+      await loadIndexedRecords(finalEntries);
       storageInitialized = true;
       return true;
     } catch (error) {
@@ -279,6 +407,11 @@
       console.error('IndexedDB storage could not be initialized. Existing browser data was left in place.', error);
       return false;
     }
+  }
+
+  function initialize() {
+    if (!initializationPromise) initializationPromise = initializeStorage();
+    return initializationPromise;
   }
 
   function read(key, fallback) {

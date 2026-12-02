@@ -272,8 +272,20 @@
   }
 
   function closeReaderOverlay() {
-    if (readerDialog.open) menu.querySelector('summary').focus();
+    if (readerDialog.open) {
+      window.requestAnimationFrame(() => {
+        if (readerDialog.open && !historyDialog.open && !settingsDialog.open) {
+          menu.querySelector('summary').focus({ preventScroll: true });
+        }
+      });
+    }
     scheduleAutoAdvance();
+  }
+
+  function closeReaderOverlayOnEscape(event) {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.currentTarget.close();
   }
 
   function updateAutoAdvance() {
@@ -323,6 +335,8 @@
   settingsButton.addEventListener('click', openSettings);
   document.querySelector('#cinema-reader-history-close').addEventListener('click', () => historyDialog.close());
   document.querySelector('#cinema-reader-settings-close').addEventListener('click', () => settingsDialog.close());
+  historyDialog.addEventListener('keydown', closeReaderOverlayOnEscape);
+  settingsDialog.addEventListener('keydown', closeReaderOverlayOnEscape);
   historyDialog.addEventListener('close', closeReaderOverlay);
   settingsDialog.addEventListener('close', closeReaderOverlay);
   readerDialog.addEventListener('close', closeStory);
