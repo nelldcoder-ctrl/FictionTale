@@ -1,5 +1,5 @@
 # FictionTale 
-### Version Currently Running 2.0
+### Version Currently Running 2.1
 A Tool website for creating Stories, Characters, Lore and WorldBuilding!
 
 ## NOT GONNA UPDATE THIS INSTRUCTION THING, REFER TO THE WEBSITE CHANGELOGS!
