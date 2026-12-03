@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff0d6">
+    <meta
+      name="description"
+      content="Create original stories, memorable characters, and fictional worlds with FictionTale."
+    >
+    <title>FictionTale — Create Worlds, Share Stories, Step Inside</title>
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="FictionTale">
+    <meta property="og:title" content="FictionTale — Create Worlds, Share Stories, Step Inside">
+    <meta
+      property="og:description"
+      content="Create original stories, memorable characters, and fictional worlds with FictionTale."
+    >
+
+    <link rel="icon" href="assets/images/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+
+    <link rel="preload" href="fonts/karla-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/karla-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/eb-garamond-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Kept synchronous on purpose: applies the saved theme before first paint (no flash). -->
+    <script src="js/app-version.js"></script>
+    <script src="js/script.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="page-shell" id="landing-page">
+      <header class="site-header">
+        <a class="brand" href="#landing-page" aria-label="FictionTale home">
+          <span class="brand__logo" data-show="light">
+            <img
+              class="brand__word"
+              src="assets/images/banner.svg"
+              width="1920"
+              height="1080"
+              decoding="async"
+              alt="FictionTale"
+            >
+            <img
+              class="brand__mark"
+              src="assets/images/banner.svg"
+              width="1920"
+              height="1080"
+              decoding="async"
+              alt=""
+            >
+          </span>
+          <span class="brand__logo" data-show="dark">
+            <img
+              class="brand__word"
+              src="assets/images/banner-alternative.svg"
+              width="1920"
+              height="1080"
+              decoding="async"
+              alt="FictionTale"
+            >
+            <img
+              class="brand__mark"
+              src="assets/images/banner-alternative.svg"
+              width="1920"
+              height="1080"
+              decoding="async"
+              alt=""
+            >
+          </span>
+        </a>
+        <div class="header-divider" aria-hidden="true"></div>
+      </header>
+
+      <main class="main-content" id="main">
+        <section class="hero" aria-labelledby="hero-title">
+          <h1 id="hero-title">Create Worlds, Share Stories, Step Inside</h1>
+          <p class="hero__introduction">
+            <span>Bring your own creative ideas to life.</span>
+            <span>Develop original stories, memorable characters, and worlds waiting to be explored.</span>
+          </p>
+        </section>
+
+        <section class="destinations" aria-label="Choose a FictionTale experience">
+          <a
+            class="destination-card"
+            href="https://nelldcoder-ctrl.github.io/FictionTale/#landing-page"
+            aria-label="Enter Creative Studio: create and develop stories, characters, and fictional worlds."
+          >
+            <img src="assets/images/CreativeStudio-banner.png" width="1920" height="1080" decoding="async" alt="">
+            <span class="destination-card__action">Enter Creative Studio</span>
+          </a>
+          <a
+            class="destination-card"
+            href="https://nelldcoder-ctrl.github.io/FictionTale/#fictioncinema"
+            aria-label="Enter FictionCinema: explore a visual-novel-inspired reading experience."
+          >
+            <img src="assets/images/FictionCinema-banner.png" width="1920" height="1080" loading="lazy" decoding="async" alt="">
+            <span class="destination-card__action">Enter FictionCinema</span>
+          </a>
+        </section>
+
+        <section class="accordion-list" aria-label="Explore FictionTale">
+          <details class="accordion-item">
+            <summary>
+              <span>What is FictionTale?</span>
+              <span class="accordion-item__indicator" aria-hidden="true"></span>
+            </summary>
+            <div class="accordion-item__content">
+              <p>
+                FictionTale is a creative workspace for developing stories, characters, and
+                fictional worlds. Its connected experiences help you create in Creative Studio
+                and explore scene-based stories in FictionCinema.
+              </p>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span>Creative Studio</span>
+              <span class="accordion-item__indicator" aria-hidden="true"></span>
+            </summary>
+            <div class="accordion-item__content">
+              <p>Build and organize the pieces of an original story:</p>
+              <ul>
+                <li>Write stories and chapters.</li>
+                <li>Develop characters and relationships.</li>
+                <li>Create places, worldbuilding, and lore.</li>
+                <li>Plan projects and keep ideas organized.</li>
+              </ul>
+              <a class="text-link" href="https://nelldcoder-ctrl.github.io/FictionTale/#landing-page">
+                Open Creative Studio
+              </a>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span>FictionCinema</span>
+              <span class="accordion-item__indicator" aria-hidden="true"></span>
+            </summary>
+            <div class="accordion-item__content">
+              <p>Explore a visual-novel-inspired reading experience with:</p>
+              <ul>
+                <li>Scene-based storytelling.</li>
+                <li>Narration and dialogue.</li>
+                <li>Character presentation.</li>
+                <li>A focused, customizable reading experience.</li>
+              </ul>
+              <a class="text-link" href="https://nelldcoder-ctrl.github.io/FictionTale/#fictioncinema">
+                Enter FictionCinema
+              </a>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span>From imagination to experience</span>
+              <span class="accordion-item__indicator" aria-hidden="true"></span>
+            </summary>
+            <div class="accordion-item__content">
+              <ol>
+                <li>Capture an idea as a story, character, or place.</li>
+                <li>Connect the pieces and develop them in Creative Studio.</li>
+                <li>Present scenes and follow the story in FictionCinema.</li>
+              </ol>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span>Explore the features</span>
+              <span class="accordion-item__indicator" aria-hidden="true"></span>
+            </summary>
+            <div class="accordion-item__content">
+              <p>Keep the tools for your fictional worlds together:</p>
+              <ul>
+                <li>Stories, chapters, and scene writing.</li>
+                <li>Character profiles, casts, and relationships.</li>
+                <li>Places, world entries, and lore.</li>
+                <li>Series, timelines, and planning tools.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span>Getting Started</span>
+              <span class="accordion-item__indicator" aria-hidden="true"></span>
+            </summary>
+            <div class="accordion-item__content">
+              <p>Choose a resource and take your first step:</p>
+              <ul class="resource-list">
+                <li>
+                  <a
+                    class="text-link"
+                    href="https://github.com/nelldcoder-ctrl/FictionTale/blob/main/content/tutorial/quick-start.md"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Creative Studio Quick Start
+                  </a>
+                </li>
+                <li>
+                  <a class="text-link" href="https://nelldcoder-ctrl.github.io/FictionTale/#getting-started">
+                    Open the app's Getting Started section
+                  </a>
+                </li>
+                <li>
+                  <a
+                    class="text-link"
+                    href="https://github.com/nelldcoder-ctrl/FictionTale/blob/main/content/tutorial/fictioncinema-quick-start.md"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    FictionCinema Quick Start
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span>Latest Updates</span>
+              <span class="accordion-item__indicator" aria-hidden="true"></span>
+            </summary>
+            <div class="accordion-item__content">
+              <div class="latest-update">
+                <p class="latest-update__meta">Version 2.1 <span aria-hidden="true">·</span> December 2, 2026</p>
+                <ul class="update-list">
+                  <li>Expanded offline availability for Creative Studio planning and FictionCinema reading and export.</li>
+                  <li>Added versioned app-shell caching to apply updates consistently.</li>
+                  <li>Added optional offline copies of tutorials, changelogs, manifest artwork, and screenshots.</li>
+                </ul>
+                <p class="updates-empty" hidden>No project updates are available yet.</p>
+                <a class="text-link" href="https://nelldcoder-ctrl.github.io/FictionTale/#changelog">
+                  View the full changelog
+                </a>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <div class="theme-control">
+          <button
+            class="theme-toggle"
+            id="theme-toggle"
+            type="button"
+            aria-label="Switch to dark mode"
+          >
+            <img class="theme-toggle__icon" data-show="light" src="assets/images/Darkmode-button.svg" width="72" height="72" loading="lazy" alt="">
+            <img class="theme-toggle__icon" data-show="dark" src="assets/images/Lightmode-button.svg" width="72" height="72" loading="lazy" alt="">
+          </button>
+          <span class="visually-hidden" id="theme-status" role="status" aria-live="polite"></span>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <a class="footer-brand" href="#landing-page" aria-label="FictionTale home">
+          <img class="footer-brand__icon" data-show="light" src="assets/images/icon.svg" width="72" height="72" loading="lazy" alt="">
+          <img class="footer-brand__icon" data-show="dark" src="assets/images/icon-alternative.png" width="300" height="300" loading="lazy" alt="">
+          <span>FictionTale</span>
+        </a>
+        <span class="site-version" data-app-version>Version 2.1</span>
+      </footer>
+    </div>
+  </body>
+</html>

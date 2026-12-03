@@ -1,0 +1,1 @@
+self.FICTION_TALE_VERSION = '2.1';
