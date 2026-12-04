@@ -1,0 +1,1090 @@
+(function () {
+  "use strict";
+
+  const STORAGE_PREFIX = "FictionTales.";
+  const LEGACY_PREFIX = "fable.";
+  const PROJECTS_KEY = "FictionTales.projects.v1";
+  const ACTIVE_PROJECT_KEY = "FictionTales.active-project.v1";
+  const PROJECT_COVER_KEY = "FictionTales.project-cover.v1";
+  const PROJECT_DATA_KEYS = [
+    "FictionTales.characters.v1",
+    "FictionTales.draft.v1",
+    "FictionTales.stories.v1",
+    "FictionTales.story-drafts.v1",
+    "FictionTales.book-series.v1",
+    "FictionTales.dialogue-drafts.v1",
+    "FictionTales.recently-deleted.v1",
+    "FictionTales.writing-goals.v1",
+    "FictionTales.story-versions.v1",
+    "FictionTales.character-versions.v1",
+    "FictionTales.cast-groups.v1",
+    "FictionTales.cinema-scenes.v1",
+    "FictionTales.places.v1",
+    "FictionTales.place-draft.v1",
+    "FictionTales.world-entries.v1",
+    "FictionTales.planning.v1",
+    "FictionTales.lore.v1",
+    "FictionTales.cinema-library.v1",
+    PROJECT_COVER_KEY,
+    "FictionTales.project-extensions.v1"
+  ];
+
+  let projects = [];
+  let activeProjectId = "";
+  let editingProjectId = "";
+  let deletingProjectId = "";
+  let deletingProjectName = "";
+  let statusTimer = 0;
+
+  const SAMPLES = [
+    {
+      id: "brinewake",
+      name: "The Lanterns of Brinewake",
+      genre: "Fantasy · Mystery",
+      description: "A mapmaker follows her mother's tide chart toward a harbor that appears only at the lowest spring tides.",
+      cover: "assets/images/CreativeStudio-banner.png",
+      template: {
+        characters: [
+          { key:"mara", name:"Mara Venn", role:"Coastal cartographer", pronouns:"she / her", age:"29", species:"Human", description:"A meticulous mapmaker who trusts coastlines more than promises.", traits:["observant","patient","stubborn"], goal:"Find the vanished harbor before the spring storms.", fear:"That the chart is accurate—and that her mother knew why.", accent:"#4385e8" },
+          { key:"iven", name:"Iven Pell", role:"Harbor tidekeeper", pronouns:"they / them", age:"34", species:"Human", description:"A practical tidekeeper who can read the harbor by sound and smell.", traits:["steady","wry","protective"], goal:"Keep the harbor safe while helping Mara test the chart.", fear:"That an old mistake will put the town in danger again.", accent:"#3d998d" },
+          { key:"ori", name:"Ori Sable", role:"Lighthouse apprentice", pronouns:"he / him", age:"19", species:"Human", description:"A curious apprentice who notices that the lighthouse beam bends toward the open water.", traits:["curious","earnest","resourceful"], goal:"Earn a keeper's place at the lighthouse.", fear:"Being sent away before he can prove what he saw.", accent:"#ba8452" }
+        ],
+        castGroups: [{name:"Main Characters",members:["mara"]},{name:"Side Characters",members:["iven","ori"]},{name:"Background Characters",members:[]}],
+        places:[
+          {key:"brinewake",name:"Brinewake Harbor",kind:"city",summary:"A tide-bound port built around a lighthouse that never goes dark.",description:"Salt-stained warehouses ring the old harbor.",atmosphere:"Fog bells, wet rope, and the smell of rain on warm stone.",tags:["coastal","mystery"],characterKeys:["mara","iven","ori"]},
+          {key:"bell-house",name:"Old Bell House",kind:"building",summary:"The chart room where Mara's mother kept her tide records.",description:"A narrow room above the western quay, lined with tide marks and cabinets.",tags:["maps","family"],characterKeys:["mara","iven"]}
+        ],
+        worldEntries:[{name:"The Low-Tide Chart",category:"artifact",summary:"An inherited chart whose ink shifts when seawater touches it.",description:"A second harbor appears during the lowest spring tides.",details:"Do not follow the lights alone.",tags:["map","tide","mystery"]}],
+        series:{name:"The Brinewake Maps",summary:"A coastal fantasy mystery about maps, memory, and the sea.",events:[{title:"The road appears",chapter:"Chapter 1 · The Wrong Shore",description:"Black stones surface beyond the breakwater."},{title:"A light below the water",chapter:"Chapter 2 · The Bell Underwater",description:"The chart reveals a second lighthouse."}]},
+        story:{title:"The Harbor That Wasn't There",summary:"A mapmaker discovers a vanished harbor appearing on her inherited chart.",setting:"Brinewake Harbor",text:"## Chapter 1 · The Wrong Shore\n\nMara found the harbor on a map that had been blank the night before.\n\n## Chapter 2 · The Bell Underwater\n\nThe stones led them to a bell tower beneath the surface.",tags:["coastal fantasy","mystery"],wordGoal:12000,characters:["mara","iven","ori"],places:["brinewake","bell-house"],chapters:[{title:"Chapter 1 · The Wrong Shore",summary:"Mara and Iven follow a road beyond the breakwater.",status:"draft",pov:"mara",place:"brinewake",timelinePoint:"Spring tide · dawn"},{title:"Chapter 2 · The Bell Underwater",summary:"A submerged tower changes what Mara believes.",status:"draft",pov:"mara",place:"bell-house",timelinePoint:"Spring tide · morning"}]},
+        outline:[{act:1,title:"Follow the black stones",summary:"Mara and Iven reach the vanished harbor.",chapter:"Chapter 1 · The Wrong Shore"},{act:1,title:"Read the bell tower",summary:"Ori spots a second light.",chapter:"Chapter 2 · The Bell Underwater"}]
+      }
+    },
+    {
+      id: "table",
+      name: "A Place at the Table",
+      genre: "Realistic Fiction",
+      description: "A high-school senior and her neighbors try to keep a familiar community kitchen open through a difficult year.",
+      cover: "assets/images/CreativeStudio-banner.png",
+      template: {
+        characters:[
+          {key:"nia",name:"Nia Brooks",role:"Student and kitchen volunteer",pronouns:"she / her",age:"17",species:"Human",description:"A thoughtful student who experiments with recipes when she needs time to think.",traits:["determined","observant","impatient"],goal:"Organize a neighborhood supper.",fear:"Asking for help will make everyone's burdens heavier.",accent:"#d07852"},
+          {key:"lou",name:"Lou Alvarez",role:"Kitchen coordinator",pronouns:"he / him",age:"62",species:"Human",description:"A patient coordinator who remembers names and favorite meals.",traits:["warm","practical","private"],goal:"Keep the community meeting together.",fear:"The kitchen will close before anyone can say goodbye.",accent:"#648e6b"},
+          {key:"tessa",name:"Tessa Grant",role:"Student photographer",pronouns:"she / her",age:"18",species:"Human",description:"A quiet photographer more comfortable documenting than joining.",traits:["creative","careful","loyal"],goal:"Make a photo wall.",fear:"People will see her work as an assignment.",accent:"#7c79b5"}
+        ],
+        castGroups:[{name:"Main Characters",members:["nia"]},{name:"Side Characters",members:["lou","tessa"]},{name:"Background Characters",members:[]}],
+        places:[{key:"kitchen",name:"Maple Street Kitchen",kind:"building",summary:"A neighborhood kitchen for weekly shared meals.",description:"An old storefront with mismatched tables and a recipe-covered noticeboard.",atmosphere:"Warm bread and clattering dishes.",tags:["community","food"],characterKeys:["nia","lou","tessa"]},{key:"hall",name:"Eastbank Community Hall",kind:"building",summary:"A room for meetings and neighborhood celebrations.",description:"A multipurpose hall across from the kitchen.",tags:["neighborhood","events"],characterKeys:["nia","tessa"]}],
+        worldEntries:[{name:"Maple Street Meal Circle",category:"faction",summary:"Neighbors who plan and serve a weekly meal.",description:"The group shares ingredients, time, recipes, and a place at the table.",details:"The meal circle is collecting stories and recipes.",tags:["community","volunteers"]}],
+        series:null,
+        story:{title:"The Friday Dinner",summary:"Nia discovers that saving a community kitchen starts with listening.",setting:"Maple Street Kitchen",text:"## Chapter 1 · The Notice\n\nThe notice was taped to the kitchen door.\n\n## Chapter 2 · Two Extra Chairs\n\nTessa brought her camera and people began sharing stories.",tags:["realistic fiction","community"],wordGoal:18000,characters:["nia","lou","tessa"],places:["kitchen","hall"],chapters:[{title:"Chapter 1 · The Notice",summary:"Nia learns the kitchen may close.",status:"draft",pov:"nia",place:"kitchen",timelinePoint:"Late summer · Monday"},{title:"Chapter 2 · Two Extra Chairs",summary:"A recipe-sharing supper gives neighbors room to tell stories.",status:"draft",pov:"nia",place:"hall",timelinePoint:"Late summer · Friday"}]},
+        outline:[{act:1,title:"Find out what matters",summary:"Nia listens to kitchen regulars.",chapter:"Chapter 2 · Two Extra Chairs"},{act:2,title:"Make a shared plan",summary:"The meal circle tests a new schedule.",chapter:"Chapter 2 · Two Extra Chairs"}]
+      }
+    },
+    {
+      id: "copper-pass",
+      name: "Beyond the Copper Pass",
+      genre: "Adventure Fiction",
+      description: "A small expedition crosses a remote mountain route to deliver a beacon and find a missing field team.",
+      cover: "assets/images/CreativeStudio-banner.png",
+      template: {
+        characters:[
+          {key:"ava",name:"Ava Quill",role:"Field engineer",pronouns:"she / her",age:"31",species:"Human",description:"A field engineer who plans carefully and knows when plans must change.",traits:["resourceful","direct","curious"],goal:"Reach the northern station and bring the team home.",fear:"A delay could leave someone out of reach.",accent:"#5487a9"},
+          {key:"malik",name:"Malik Okafor",role:"Radio technician",pronouns:"he / him",age:"28",species:"Human",description:"A patient technician who makes old equipment useful.",traits:["calm","inventive","humorous"],goal:"Restore a clear signal.",fear:"The team may mistake silence for safety.",accent:"#a47b43"},
+          {key:"tenzin",name:"Tenzin Dorje",role:"Mountain guide",pronouns:"they / them",age:"36",species:"Human",description:"A guide who knows the old pass markers and the people maintaining them.",traits:["measured","generous","decisive"],goal:"Lead safely and keep the route open.",fear:"Knowledge taken without responsibility.",accent:"#6f8c66"}
+        ],
+        castGroups:[{name:"Main Characters",members:["ava"]},{name:"Side Characters",members:["malik","tenzin"]},{name:"Background Characters",members:[]}],
+        places:[{key:"northwind",name:"Northwind Field Station",kind:"building",summary:"A weather station and supply depot.",description:"The station has a radio room and wall of route maps.",atmosphere:"Wind, warm tea, and weather instruments.",tags:["expedition","communications"],characterKeys:["ava","malik","tenzin"]},{key:"pass",name:"The Copper Pass",kind:"region",summary:"A high route marked by copper-colored stones.",description:"The pass links valleys through maintained shelters.",tags:["mountains","route"],characterKeys:["ava","tenzin"]}],
+        worldEntries:[{name:"Northstar Relay Beacon",category:"system",summary:"A portable relay for mountain field stations.",description:"The beacon stores short messages and forwards them when range returns.",details:"It needs a clear view of the northern ridge.",tags:["technology","communications"]}],
+        series:{name:"The Meridian Expeditions",summary:"An adventure series about field teams and shared knowledge.",events:[{title:"The northern station misses check-in",chapter:"Chapter 1 · The Last Signal",description:"Ava's team prepares to cross."},{title:"The relay comes back to life",chapter:"Chapter 2 · Markers in the Snow",description:"A waypoint carries the missing crew's message."}]},
+        story:{title:"The Last Signal",summary:"A field team crosses the pass to reconnect a remote station.",setting:"The Copper Pass",text:"## Chapter 1 · The Last Signal\n\nThe northern station missed its check-in.\n\n## Chapter 2 · Markers in the Snow\n\nThe team found a message beneath the first marker.",tags:["adventure","expedition","teamwork"],wordGoal:22000,characters:["ava","malik","tenzin"],places:["northwind","pass"],chapters:[{title:"Chapter 1 · The Last Signal",summary:"A missed check-in sends Ava's team toward the station.",status:"draft",pov:"ava",place:"northwind",timelinePoint:"Day 1 · morning"},{title:"Chapter 2 · Markers in the Snow",summary:"The team restores the relay.",status:"draft",pov:"malik",place:"pass",timelinePoint:"Day 1 · afternoon"}]},
+        outline:[{act:1,title:"Pack for the crossing",summary:"The team reviews the route ledger.",chapter:"Chapter 1 · The Last Signal"},{act:2,title:"Follow the waypoint notes",summary:"A first shelter gives a lead.",chapter:"Chapter 2 · Markers in the Snow"}]
+      }
+    }
+  ];
+
+  function storage() {
+    return window.FictionTaleStorage;
+  }
+
+  function scopedKey(projectId, key) {
+    if (!projectId || !PROJECT_DATA_KEYS.includes(key)) return key;
+    return STORAGE_PREFIX + "projects." + projectId + "." + key.slice(STORAGE_PREFIX.length);
+  }
+
+  function createId(prefix) {
+    const uuid = globalThis.crypto && typeof globalThis.crypto.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    return prefix ? prefix + "-" + uuid : uuid;
+  }
+
+  function normalizeProjects(value) {
+    if (!Array.isArray(value)) return [];
+    const ids = new Set();
+    return value.slice(0, 500).flatMap(function (record) {
+      if (!record || typeof record !== "object") return [];
+      const id = typeof record.id === "string" && /^[\w-]{1,100}$/.test(record.id) ? record.id : "";
+      const name = typeof record.name === "string" ? record.name.trim().slice(0, 80) : "";
+      if (!id || !name || ids.has(id)) return [];
+      ids.add(id);
+      return [{
+        ...record,
+        id: id,
+        name: name,
+        description: typeof record.description === "string" ? record.description.trim().slice(0, 300) : "",
+        genre: typeof record.genre === "string" ? record.genre.trim().slice(0, 60) : "",
+        tags: Array.isArray(record.tags)
+          ? [...new Set(record.tags.filter(function (tag) { return typeof tag === "string"; })
+              .map(function (tag) { return tag.trim().slice(0, 24); })
+              .filter(Boolean))].slice(0, 12)
+          : [],
+        createdAt: typeof record.createdAt === "string" ? record.createdAt.slice(0, 40) : "",
+        updatedAt: typeof record.updatedAt === "string" ? record.updatedAt.slice(0, 40) : "",
+        lastOpenedAt: typeof record.lastOpenedAt === "string" ? record.lastOpenedAt.slice(0, 40) : "",
+        archivedAt: typeof record.archivedAt === "string" ? record.archivedAt.slice(0, 40) : ""
+      }];
+    });
+  }
+
+  function read(key, fallback) {
+    return storage().read(key, fallback);
+  }
+
+  function write(key, value) {
+    return storage().write(key, value);
+  }
+
+  function remove(key) {
+    return storage().remove(key);
+  }
+
+  function projectRead(projectId, key, fallback) {
+    return read(scopedKey(projectId, key), fallback);
+  }
+
+  function projectWrite(projectId, key, value) {
+    return write(scopedKey(projectId, key), value);
+  }
+
+  function dateLabel(value, fallback) {
+    if (!value) return fallback;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? fallback : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+  }
+
+  function showStatus(message) {
+    const status = document.querySelector("#project-status");
+    if (!status) return;
+    status.textContent = message;
+    status.classList.add("is-visible");
+    window.clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(function () {
+      status.classList.remove("is-visible");
+    }, 3400);
+  }
+
+  async function initializeProjects() {
+    await storage().ready;
+    projects = normalizeProjects(read(PROJECTS_KEY, []));
+    activeProjectId = typeof read(ACTIVE_PROJECT_KEY, "") === "string" ? read(ACTIVE_PROJECT_KEY, "") : "";
+
+    if (!projects.length) {
+      const unscopedKeys = PROJECT_DATA_KEYS.filter(function (key) {
+        return read(key, undefined) !== undefined ||
+          read(LEGACY_PREFIX + key.slice(STORAGE_PREFIX.length), undefined) !== undefined;
+      });
+      if (unscopedKeys.length) {
+        const now = new Date().toISOString();
+        let firstProjectId = "my-first-project";
+        let collisionIndex = 2;
+        while (PROJECT_DATA_KEYS.some(function (key) {
+          return read(scopedKey(firstProjectId, key), undefined) !== undefined;
+        })) {
+          firstProjectId = "my-first-project-" + collisionIndex;
+          collisionIndex += 1;
+        }
+        const firstProject = {
+          id: firstProjectId,
+          name: "My First Project",
+          description: "Your existing FictionTale work, brought together.",
+          genre: "",
+          tags: [],
+          createdAt: now,
+          updatedAt: now,
+          lastOpenedAt: now,
+          archivedAt: ""
+        };
+        let migrated = true;
+        PROJECT_DATA_KEYS.forEach(function (key) {
+          const value = read(key, undefined);
+          const legacyValue = read(LEGACY_PREFIX + key.slice(STORAGE_PREFIX.length), undefined);
+          if (value !== undefined || legacyValue !== undefined) {
+            if (!projectWrite(firstProject.id, key, value !== undefined ? value : legacyValue)) migrated = false;
+          }
+        });
+        if (migrated && write(PROJECTS_KEY, [firstProject]) && write(ACTIVE_PROJECT_KEY, firstProject.id)) {
+          projects = [firstProject];
+          activeProjectId = firstProject.id;
+        }
+      }
+    }
+
+    if (!projects.some(function (project) { return project.id === activeProjectId; })) {
+      activeProjectId = "";
+    }
+  }
+
+  function saveProjects(nextProjects) {
+    const normalized = normalizeProjects(nextProjects);
+    if (!write(PROJECTS_KEY, normalized)) {
+      showStatus("Project changes could not be saved. Check browser storage and try again.");
+      return false;
+    }
+    projects = normalized;
+    renderLibrary();
+    return true;
+  }
+
+  function projectCover(project) {
+    const cover = projectRead(project.id, PROJECT_COVER_KEY, "");
+    return typeof cover === "string" && cover.trim() ? cover : "";
+  }
+
+  function projectStats(project) {
+    const stories = projectRead(project.id, "FictionTales.stories.v1", []);
+    const drafts = projectRead(project.id, "FictionTales.story-drafts.v1", {});
+    const characters = projectRead(project.id, "FictionTales.characters.v1", []);
+    const places = projectRead(project.id, "FictionTales.places.v1", []);
+    const storyCount = Array.isArray(stories) ? stories.length : 0;
+    const draftCount = drafts && typeof drafts === "object" ? Object.keys(drafts).length : 0;
+    return {
+      stories: storyCount + draftCount,
+      characters: Array.isArray(characters) ? characters.length : 0,
+      places: Array.isArray(places) ? places.length : 0
+    };
+  }
+
+  function createCoverMarkup(project, sample) {
+    if (sample) {
+      return '<div class="project-card-cover"><img src="' + sample.cover + '" alt="" loading="lazy" onerror="this.remove();this.parentElement.classList.add(\'project-cover-fallback\')"></div>';
+    }
+    const cover = projectCover(project);
+    if (cover) {
+      return '<div class="project-card-cover"><img src="' + escapeAttribute(cover) + '" alt="" loading="lazy" onerror="this.remove();this.parentElement.classList.add(\'project-cover-fallback\')"></div>';
+    }
+    return '<div class="project-card-cover project-cover-fallback" aria-hidden="true"></div>';
+  }
+
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function escapeAttribute(value) {
+    return escapeHtml(value).replace(/'/g, "&#39;");
+  }
+
+  function renderFeaturedProject() {
+    const featured = projects
+      .filter(function (project) { return !project.archivedAt && project.lastOpenedAt; })
+      .sort(function (a, b) { return b.lastOpenedAt.localeCompare(a.lastOpenedAt); })[0];
+    const container = document.querySelector("#featured-project");
+    if (!featured) {
+      container.innerHTML =
+        '<div class="project-empty"><span class="project-empty-mark" aria-hidden="true">✦</span>' +
+        '<h3>No recently opened projects</h3>' +
+        '<p>Open a project or create a new one, and it will appear here.</p>' +
+        '<button class="button button-primary" type="button" data-open-new-project>Create a project</button></div>';
+      return;
+    }
+    const cover = projectCover(featured);
+    const coverMarkup = cover
+      ? '<img src="' + escapeAttribute(cover) + '" alt="" onerror="this.remove();this.parentElement.classList.add(\'project-cover-fallback\')">'
+      : '<div class="project-card-cover project-cover-fallback" aria-hidden="true"></div>';
+    const stats = projectStats(featured);
+    container.innerHTML =
+      '<article class="featured-project">' +
+        '<div class="featured-project-cover">' + coverMarkup + '</div>' +
+        '<div class="featured-project-content">' +
+          '<span class="featured-project-label">Recently opened</span>' +
+          '<h3>' + escapeHtml(featured.name) + '</h3>' +
+          '<p class="featured-project-description">' + escapeHtml(featured.description || "A space for your next creative work.") + '</p>' +
+          '<p class="featured-project-meta">' +
+            escapeHtml(featured.genre || "Uncategorized") + ' · ' +
+            stats.stories + ' stories · ' +
+            stats.characters + ' characters · ' +
+            'Opened ' + escapeHtml(dateLabel(featured.lastOpenedAt, "Not yet opened")) +
+          '</p>' +
+          '<div class="featured-project-actions">' +
+            '<button class="button button-primary" type="button" data-project-action="open" data-project-id="' + escapeAttribute(featured.id) + '">Reopen project</button>' +
+            '<button class="button button-secondary" type="button" data-project-action="export" data-project-id="' + escapeAttribute(featured.id) + '">Export</button>' +
+            '<details class="context-menu"><summary aria-label="More actions for ' + escapeAttribute(featured.name) + '">•••</summary>' +
+              '<div class="context-menu-menu">' +
+                '<button type="button" data-project-action="edit" data-project-id="' + escapeAttribute(featured.id) + '">Edit project</button>' +
+                '<button type="button" data-project-action="archive" data-project-id="' + escapeAttribute(featured.id) + '">Archive project</button>' +
+              '</div>' +
+            '</details>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+  }
+
+  function updateFilterOptions() {
+    const select = document.querySelector("#project-filter");
+    if (!select) return;
+    const current = select.value;
+    const genres = [...new Set(projects
+      .filter(function (project) { return !project.archivedAt && project.genre; })
+      .map(function (project) { return project.genre; }))].sort(function (a, b) { return a.localeCompare(b); });
+    select.innerHTML = '<option value="">All categories</option>' +
+      genres.map(function (genre) { return '<option value="' + escapeAttribute(genre) + '">' + escapeHtml(genre) + '</option>'; }).join("");
+    select.value = genres.includes(current) ? current : "";
+  }
+
+  function renderProjectCards(entries, archived) {
+    const grid = document.querySelector(archived ? "#archived-project-grid" : "#project-card-grid");
+    grid.innerHTML = entries.map(function (project) {
+      const stats = projectStats(project);
+      const actions = archived
+        ? '<button class="button button-secondary" type="button" data-project-action="restore" data-project-id="' + escapeAttribute(project.id) + '">Restore</button>' +
+          '<button class="button button-secondary" type="button" data-project-action="delete" data-project-id="' + escapeAttribute(project.id) + '">Delete permanently</button>'
+        : '<button class="button button-primary" type="button" data-project-action="open" data-project-id="' + escapeAttribute(project.id) + '">Open</button>' +
+          '<button class="button button-secondary" type="button" data-project-action="export" data-project-id="' + escapeAttribute(project.id) + '">Export</button>' +
+          '<details class="context-menu"><summary aria-label="More actions for ' + escapeAttribute(project.name) + '">•••</summary>' +
+            '<div class="context-menu-menu">' +
+            '<button type="button" data-project-action="edit" data-project-id="' + escapeAttribute(project.id) + '">Edit project</button>' +
+              '<button type="button" data-project-action="archive" data-project-id="' + escapeAttribute(project.id) + '">Archive project</button>' +
+            '</div>' +
+          '</details>';
+      return '<article class="project-card' + (project.id === activeProjectId ? ' is-current' : '') + '">' +
+        createCoverMarkup(project, false) +
+        '<div class="project-card-body">' +
+          '<span class="project-card-category">' + escapeHtml(project.genre || "Uncategorized") + '</span>' +
+          '<h3>' + escapeHtml(project.name) + '</h3>' +
+          '<p class="project-card-description">' + escapeHtml(project.description || "A new creative project.") + '</p>' +
+          '<p class="project-card-meta">' +
+            'Modified ' + escapeHtml(dateLabel(project.updatedAt, "Not yet modified")) +
+            ' · ' + stats.stories + ' stories · ' + stats.characters + ' characters' +
+          '</p>' +
+          '<div class="project-card-actions">' + actions + '</div>' +
+        '</div>' +
+      '</article>';
+    }).join("");
+  }
+
+  function renderSamples() {
+    const grid = document.querySelector("#sample-project-grid");
+    grid.innerHTML = SAMPLES.map(function (sample) {
+      return '<article class="project-card sample-project-card">' +
+        createCoverMarkup(null, sample) +
+        '<div class="project-card-body">' +
+          '<span class="project-card-category">' + escapeHtml(sample.genre) + '</span>' +
+          '<h3>' + escapeHtml(sample.name) + '</h3>' +
+          '<p class="project-card-description">' + escapeHtml(sample.description) + '</p>' +
+          '<div class="project-card-actions">' +
+            '<button class="button button-primary" type="button" data-create-sample="' + escapeAttribute(sample.id) + '">Create & open copy</button>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }).join("");
+  }
+
+  function renderLibrary() {
+    updateFilterOptions();
+    const search = document.querySelector("#project-search").value.trim().toLowerCase();
+    const filter = document.querySelector("#project-filter").value;
+    const sortBy = document.querySelector("#project-sort").value;
+
+    let active = projects.filter(function (project) {
+      if (project.archivedAt) return false;
+      const haystack = [project.name, project.description, project.genre].concat(project.tags).join(" ").toLowerCase();
+      return (!search || haystack.includes(search)) && (!filter || project.genre === filter);
+    });
+    const archived = projects.filter(function (project) {
+      if (!project.archivedAt) return false;
+      const haystack = [project.name, project.description, project.genre].concat(project.tags).join(" ").toLowerCase();
+      return !search || haystack.includes(search);
+    });
+
+    const sortProjects = function (entries) {
+      return [...entries].sort(function (a, b) {
+        if (sortBy === "name") return a.name.localeCompare(b.name);
+        if (sortBy === "created") return (b.createdAt || "").localeCompare(a.createdAt || "");
+        if (sortBy === "updated") return (b.updatedAt || "").localeCompare(a.updatedAt || "");
+        return (b.lastOpenedAt || "").localeCompare(a.lastOpenedAt || "");
+      });
+    };
+
+    active = sortProjects(active);
+    renderProjectCards(active, false);
+    renderProjectCards(archived, true);
+    document.querySelector("#all-projects-count").textContent = "(" + active.length + ")";
+    document.querySelector("#project-empty").classList.toggle("hidden", active.length > 0);
+    document.querySelector("#archived-project-count").textContent = String(archived.length);
+    document.querySelector("#archived-project-empty").classList.toggle("hidden", archived.length > 0);
+    renderFeaturedProject();
+  }
+
+  function toggleNewProject(open) {
+    const panel = document.querySelector("#new-project-panel");
+    panel.hidden = !open;
+    document.querySelector("#new-project-open").setAttribute("aria-expanded", String(open));
+    if (!open) {
+      editingProjectId = "";
+      document.querySelector("#new-project-panel h2").textContent = "Create a project";
+      document.querySelector('#new-project-panel [type="submit"]').textContent = "Create project";
+      panel.reset();
+    }
+    if (open) {
+      document.querySelector("#project-name").focus();
+    } else {
+      document.querySelector("#new-project-open").focus();
+    }
+  }
+
+  function openProjectEditor(projectId) {
+    const project = projects.find(function (entry) { return entry.id === projectId && !entry.archivedAt; });
+    if (!project) {
+      showStatus("This project is unavailable.");
+      return;
+    }
+    editingProjectId = projectId;
+    document.querySelector("#project-name").value = project.name;
+    document.querySelector("#project-description").value = project.description || "";
+    document.querySelector("#project-genre").value = project.genre || "";
+    document.querySelector("#project-tags").value = (project.tags || []).join(", ");
+    document.querySelector("#project-cover").value = projectCover(project);
+    document.querySelector("#project-cover").dataset.original = projectCover(project);
+    document.querySelector("#new-project-panel h2").textContent = "Edit project";
+    document.querySelector('#new-project-panel [type="submit"]').textContent = "Save changes";
+    toggleNewProject(true);
+  }
+
+  function uniqueName(name) {
+    const existing = new Set(projects.map(function (project) { return project.name.toLowerCase(); }));
+    if (!existing.has(name.toLowerCase())) return name;
+    let suffix = " (copy)";
+    let candidate = name.slice(0, 80 - suffix.length) + suffix;
+    let index = 2;
+    while (existing.has(candidate.toLowerCase())) {
+      suffix = " (copy " + index + ")";
+      candidate = name.slice(0, 80 - suffix.length) + suffix;
+      index += 1;
+    }
+    return candidate;
+  }
+
+  function openProject(projectId) {
+    const project = projects.find(function (entry) { return entry.id === projectId && !entry.archivedAt; });
+    if (!project) {
+      showStatus("This project is unavailable.");
+      return;
+    }
+    const now = new Date().toISOString();
+    const next = projects.map(function (entry) {
+      return entry.id === projectId ? { ...entry, lastOpenedAt: now, updatedAt: now } : entry;
+    });
+    if (!write(PROJECTS_KEY, normalizeProjects(next)) || !write(ACTIVE_PROJECT_KEY, projectId)) {
+      showStatus("The project could not be opened. Check browser storage.");
+      return;
+    }
+    projects = normalizeProjects(next);
+    activeProjectId = projectId;
+    renderLibrary();
+    showStatus("“" + project.name + "” is selected for Creative Studio. Project Overview routing is not yet available.");
+  }
+
+  function archiveProject(projectId, archived) {
+    const now = new Date().toISOString();
+    const next = projects.map(function (project) {
+      return project.id === projectId
+        ? { ...project, archivedAt: archived ? now : "", updatedAt: now }
+        : project;
+    });
+    if (saveProjects(next)) {
+      showStatus(archived ? "Project moved to Archived projects." : "Project restored to your library.");
+    }
+  }
+
+  function permanentDeleteProject(projectId) {
+    const project = projects.find(function (entry) { return entry.id === projectId && entry.archivedAt; });
+    if (!project) {
+      showStatus("Only archived projects can be permanently deleted.");
+      return;
+    }
+    deletingProjectId = projectId;
+    deletingProjectName = project.name;
+    document.querySelector("#project-delete-title").textContent = 'Delete "' + project.name + '" permanently?';
+    document.querySelector("#project-delete-message").textContent =
+      "This permanently removes the project and all of its stories, characters, places, plans, and saved history. This cannot be undone.";
+    document.querySelector("#project-delete-name").textContent = project.name;
+    const input = document.querySelector("#project-delete-name-input");
+    input.value = "";
+    document.querySelector("#project-delete-confirm").disabled = true;
+    document.querySelector("#project-delete-dialog").showModal();
+  }
+
+  function completePermanentDeletion() {
+    const projectId = deletingProjectId;
+    const project = projects.find(function (entry) { return entry.id === projectId && entry.archivedAt; });
+    if (!project) {
+      document.querySelector("#project-delete-dialog").close();
+      showStatus("This archived project is no longer available.");
+      return;
+    }
+    if (document.querySelector("#project-delete-name-input").value !== deletingProjectName) return;
+    const confirmButton = document.querySelector("#project-delete-confirm");
+    confirmButton.disabled = true;
+    confirmButton.textContent = "Deleting…";
+
+    const snapshots = [];
+    PROJECT_DATA_KEYS.forEach(function (key) {
+      const scoped = scopedKey(projectId, key);
+      snapshots.push([scoped, read(scoped, undefined)]);
+    });
+    let removed = true;
+    snapshots.forEach(function (entry) {
+      if (entry[1] !== undefined && !remove(entry[0])) removed = false;
+    });
+    if (!removed) {
+      snapshots.forEach(function (entry) {
+        if (entry[1] !== undefined) write(entry[0], entry[1]);
+      });
+      confirmButton.textContent = "Delete permanently";
+      document.querySelector("#project-delete-dialog").close();
+      showStatus("The project could not be deleted. Stored data was preserved.");
+      return;
+    }
+    if (!saveProjects(projects.filter(function (entry) { return entry.id !== projectId; }))) {
+      snapshots.forEach(function (entry) {
+        if (entry[1] !== undefined) write(entry[0], entry[1]);
+      });
+      confirmButton.textContent = "Delete permanently";
+      document.querySelector("#project-delete-dialog").close();
+      return;
+    }
+    if (activeProjectId === projectId) {
+      activeProjectId = "";
+      remove(ACTIVE_PROJECT_KEY);
+    }
+    confirmButton.textContent = "Delete permanently";
+    document.querySelector("#project-delete-dialog").close();
+    deletingProjectId = "";
+    deletingProjectName = "";
+    showStatus("“" + project.name + "” was permanently deleted.");
+  }
+
+  function exportProject(projectId) {
+    const project = projects.find(function (entry) { return entry.id === projectId; });
+    if (!project) return;
+    const data = {};
+    PROJECT_DATA_KEYS.forEach(function (key) {
+      const value = projectRead(projectId, key, undefined);
+      if (value !== undefined) data[key.slice(STORAGE_PREFIX.length)] = value;
+    });
+    const bundle = {
+      format: "FictionTales-project",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      project: project,
+      data: data
+    };
+    downloadJson("FictionTales-" + safeFilename(project.name) + ".project.json", bundle);
+    showStatus("“" + project.name + "” was exported.");
+  }
+
+  function safeFilename(value) {
+    return String(value).replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "project";
+  }
+
+  function downloadJson(filename, value) {
+    const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function exportLibraryBackup() {
+    const projectsToExport = projects.map(function (project) {
+      const data = {};
+      PROJECT_DATA_KEYS.forEach(function (key) {
+        const value = projectRead(project.id, key, undefined);
+        if (value !== undefined) data[key.slice(STORAGE_PREFIX.length)] = value;
+      });
+      return { project: project, data: data };
+    });
+    downloadJson("FictionTales-library-backup.json", {
+      format: "FictionTales-library-backup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      projects: projectsToExport
+    });
+    showStatus("Full library backup exported.");
+  }
+
+  async function importProjectFile(event) {
+    const file = event.currentTarget.files && event.currentTarget.files[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (file.size > 100 * 1024 * 1024) {
+      showStatus("Choose a project file that is 100 MB or smaller.");
+      return;
+    }
+    try {
+      const parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+      if (parsed.format === "FictionTales-library-backup" && parsed.version === 1 && Array.isArray(parsed.projects)) {
+        importLibraryBackup(parsed);
+        return;
+      }
+      if (parsed.format !== "FictionTales-project" || parsed.version !== 1 ||
+          !parsed.project || !parsed.data || typeof parsed.project !== "object" || typeof parsed.data !== "object") {
+        throw new Error("This is not a supported FictionTale project file.");
+      }
+      const source = normalizeProjects([parsed.project])[0];
+      if (!source) throw new Error("The project file does not contain valid project details.");
+      if (projects.length >= 500) throw new Error("The project library is full.");
+
+      const now = new Date().toISOString();
+      const project = {
+        ...source,
+        id: createId("project"),
+        name: uniqueName(source.name),
+        createdAt: source.createdAt || now,
+        updatedAt: now,
+        lastOpenedAt: "",
+        archivedAt: ""
+      };
+      const updates = [];
+      const preservedExtensions = {};
+      Object.entries(parsed.data).forEach(function (entry) {
+        const suffix = entry[0];
+        const key = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
+        if (PROJECT_DATA_KEYS.includes(key) && entry[1] !== null && entry[1] !== undefined) {
+          updates.push([key, entry[1]]);
+        } else if (entry[1] !== null && entry[1] !== undefined) {
+          preservedExtensions[suffix] = entry[1];
+        }
+      });
+      if (Object.keys(preservedExtensions).length) {
+        updates.push(["FictionTales.project-extensions.v1", preservedExtensions]);
+      }
+      let valid = true;
+      updates.forEach(function (entry) {
+        if (!projectWrite(project.id, entry[0], entry[1])) valid = false;
+      });
+      if (!valid) throw new Error("Could not import the full project.");
+      await storage().flush();
+      if (!saveProjects(projects.concat(project))) {
+        updates.forEach(function (entry) { remove(scopedKey(project.id, entry[0])); });
+        throw new Error("The imported project could not be added.");
+      }
+      showStatus("“" + project.name + "” was imported.");
+    } catch (error) {
+      showStatus(error instanceof Error ? error.message : "The project file could not be imported.");
+    }
+  }
+
+  function importLibraryBackup(parsed) {
+    if (projects.length + parsed.projects.length > 500) {
+      showStatus("The library is too full to import every project in this backup.");
+      return;
+    }
+    const next = [...projects];
+    const dataWrites = [];
+    const previousData = new Map();
+    parsed.projects.slice(0, 500).forEach(function (entry) {
+      if (!entry.project || !entry.data) return;
+      const source = normalizeProjects([entry.project])[0];
+      if (!source) return;
+      const now = new Date().toISOString();
+      const project = {
+        ...source,
+        id: createId("project"),
+        name: uniqueName(source.name),
+        createdAt: source.createdAt || now,
+        updatedAt: source.updatedAt || now,
+        lastOpenedAt: "",
+        archivedAt: source.archivedAt || ""
+      };
+      next.push(project);
+      const preservedExtensions = {};
+      Object.entries(entry.data).forEach(function (dataEntry) {
+        const suffix = dataEntry[0];
+        const key = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
+        if (PROJECT_DATA_KEYS.includes(key) && dataEntry[1] !== null && dataEntry[1] !== undefined) {
+          dataWrites.push([scopedKey(project.id, key), dataEntry[1]]);
+        } else if (dataEntry[1] !== null && dataEntry[1] !== undefined) {
+          preservedExtensions[suffix] = dataEntry[1];
+        }
+      });
+      if (Object.keys(preservedExtensions).length) {
+        dataWrites.push([
+          scopedKey(project.id, "FictionTales.project-extensions.v1"),
+          preservedExtensions
+        ]);
+      }
+    });
+    let valid = true;
+    dataWrites.forEach(function (entry) {
+      if (!previousData.has(entry[0])) previousData.set(entry[0], read(entry[0], undefined));
+      if (!write(entry[0], entry[1])) valid = false;
+    });
+    if (!valid || !saveProjects(next)) {
+      previousData.forEach(function (value, key) {
+        if (value === undefined) remove(key);
+        else write(key, value);
+      });
+      showStatus("The library backup could not be imported.");
+      return;
+    }
+    showStatus("Library backup imported.");
+  }
+
+  function createSample(sampleId) {
+    const sample = SAMPLES.find(function (entry) { return entry.id === sampleId; });
+    if (!sample) return;
+    if (projects.length >= 500) {
+      showStatus("The project library is full.");
+      return;
+    }
+    const now = new Date().toISOString();
+    const project = {
+      id: createId("project"),
+      name: uniqueName(sample.name),
+      description: sample.description,
+      genre: sample.genre,
+      tags: ["sample"],
+      createdAt: now,
+      updatedAt: now,
+      lastOpenedAt: now,
+      archivedAt: ""
+    };
+    const template = sample.template;
+    const characterIds = new Map();
+    const characters = template.characters.map(function (record) {
+      const id = createId("character");
+      characterIds.set(record.key, id);
+      return { ...record, id: id, role: record.role || "", updatedAt: now };
+    });
+    const placeIds = new Map();
+    const places = template.places.map(function (record) {
+      const id = createId("place");
+      placeIds.set(record.key, id);
+      return {
+        ...record,
+        id: id,
+        characterIds: (record.characterKeys || []).map(function (key) { return characterIds.get(key) || ""; }).filter(Boolean),
+        updatedAt: now
+      };
+    });
+    const worldEntries = template.worldEntries.map(function (record) {
+      return { ...record, id: createId("world"), updatedAt: now };
+    });
+    const storyId = createId("story");
+    const story = {
+      id: storyId,
+      title: template.story.title,
+      text: template.story.text,
+      summary: template.story.summary,
+      setting: template.story.setting,
+      kind: "story",
+      progress: "drafting",
+      wordGoal: template.story.wordGoal,
+      characterIds: template.story.characters.map(function (key) { return characterIds.get(key) || ""; }).filter(Boolean),
+      placeIds: template.story.places.map(function (key) { return placeIds.get(key) || ""; }).filter(Boolean),
+      chapterMeta: template.story.chapters.map(function (chapter) {
+        return {
+          title: chapter.title,
+          summary: chapter.summary,
+          status: chapter.status,
+          povCharacterId: characterIds.get(chapter.pov) || "",
+          placeId: placeIds.get(chapter.place) || "",
+          timelinePoint: chapter.timelinePoint,
+          updatedAt: now
+        };
+      }),
+      tags: template.story.tags,
+      updatedAt: now
+    };
+    const castGroups = template.castGroups.map(function (group) {
+      return {
+        id: createId("cast"),
+        name: group.name,
+        characterIds: group.members.map(function (key) { return characterIds.get(key) || ""; }).filter(Boolean),
+        collapsed: false
+      };
+    });
+    let series = [];
+    if (template.series) {
+      const seriesId = createId("series");
+      series = [{
+        id: seriesId,
+        name: template.series.name,
+        summary: template.series.summary,
+        characterIds: [...characterIds.values()],
+        placeIds: [...placeIds.values()],
+        events: template.series.events.map(function (event) {
+          return { id: createId("event"), title: event.title, bookId: storyId, chapter: event.chapter, description: event.description };
+        }),
+        updatedAt: now
+      }];
+    }
+    const planning = {
+      events: [],
+      moodboards: [],
+      outline: template.outline.map(function (item) {
+        return { ...item, id: createId("outline"), storyId: storyId, createdAt: now };
+      })
+    };
+    const values = [
+      ["FictionTales.characters.v1", characters],
+      ["FictionTales.stories.v1", [story]],
+      ["FictionTales.story-drafts.v1", {}],
+      ["FictionTales.book-series.v1", series],
+      ["FictionTales.cast-groups.v1", castGroups],
+      ["FictionTales.places.v1", places],
+      ["FictionTales.world-entries.v1", worldEntries],
+      ["FictionTales.planning.v1", planning],
+      ["FictionTales.recently-deleted.v1", []]
+    ];
+    let valid = true;
+    const writtenKeys = [];
+    const previousActive = read(ACTIVE_PROJECT_KEY, "");
+    values.forEach(function (entry) {
+      if (!projectWrite(project.id, entry[0], entry[1])) valid = false;
+      else writtenKeys.push(scopedKey(project.id, entry[0]));
+    });
+    if (!valid || !write(ACTIVE_PROJECT_KEY, project.id) || !saveProjects(projects.concat(project))) {
+      writtenKeys.forEach(function (key) { remove(key); });
+      if (previousActive) write(ACTIVE_PROJECT_KEY, previousActive);
+      else remove(ACTIVE_PROJECT_KEY);
+      showStatus("The sample project could not be created.");
+      return;
+    }
+    activeProjectId = project.id;
+    renderLibrary();
+    showStatus("“" + project.name + "” was created as an editable copy.");
+  }
+
+  function bindEvents() {
+    document.querySelector("#new-project-open").addEventListener("click", function () {
+      toggleNewProject(document.querySelector("#new-project-panel").hidden);
+    });
+    document.querySelector("#new-project-close").addEventListener("click", function () { toggleNewProject(false); });
+    document.querySelector("#new-project-cancel").addEventListener("click", function () { toggleNewProject(false); });
+    document.querySelectorAll("[data-open-new-project]").forEach(function (button) {
+      button.addEventListener("click", function () { toggleNewProject(true); });
+    });
+    document.querySelector("#new-project-panel").addEventListener("submit", function (event) {
+      event.preventDefault();
+      const name = document.querySelector("#project-name").value.trim();
+      if (!name) {
+        showStatus("Add a project name first.");
+        document.querySelector("#project-name").focus();
+        return;
+      }
+      if (projects.some(function (project) {
+        return project.id !== editingProjectId && project.name.toLowerCase() === name.toLowerCase();
+      })) {
+        showStatus("A project with that name already exists.");
+        document.querySelector("#project-name").focus();
+        return;
+      }
+      if (editingProjectId) {
+        const now = new Date().toISOString();
+        const tags = [...new Set(document.querySelector("#project-tags").value.split(",")
+          .map(function (tag) { return tag.trim().slice(0, 24); })
+          .filter(Boolean))].slice(0, 12);
+        const next = projects.map(function (project) {
+          return project.id === editingProjectId
+            ? {
+                ...project,
+                name: name.slice(0, 80),
+                description: document.querySelector("#project-description").value.trim().slice(0, 300),
+                genre: document.querySelector("#project-genre").value.trim().slice(0, 60),
+                tags: tags,
+                updatedAt: now
+              }
+            : project;
+        });
+        const coverInput = document.querySelector("#project-cover");
+        const cover = coverInput.value.trim();
+        const originalCover = coverInput.dataset.original || "";
+        const coverChanged = cover !== originalCover;
+        let coverSaved = true;
+        let coverWriteStarted = false;
+        if (coverChanged) {
+          if (cover) {
+            try {
+              const parsed = new URL(cover, window.location.href);
+              if (!["http:", "https:", "data:"].includes(parsed.protocol)) {
+                coverSaved = false;
+              }
+            } catch (error) {
+              coverSaved = false;
+            }
+          }
+          if (coverSaved) {
+            coverWriteStarted = true;
+            coverSaved = projectWrite(editingProjectId, PROJECT_COVER_KEY, cover);
+          }
+        }
+        if (!coverSaved || !saveProjects(next)) {
+          if (coverWriteStarted) {
+            if (originalCover) projectWrite(editingProjectId, PROJECT_COVER_KEY, originalCover);
+            else remove(scopedKey(editingProjectId, PROJECT_COVER_KEY));
+          }
+          showStatus("The project changes could not be saved.");
+          return;
+        }
+        const editedName = name.slice(0, 80);
+        toggleNewProject(false);
+        showStatus("“" + editedName + "” was updated.");
+        return;
+      }
+      if (projects.length >= 500) {
+        showStatus("The project library is full.");
+        return;
+      }
+      const now = new Date().toISOString();
+      const tags = [...new Set(document.querySelector("#project-tags").value.split(",")
+        .map(function (tag) { return tag.trim().slice(0, 24); })
+        .filter(Boolean))].slice(0, 12);
+      const project = {
+        id: createId("project"),
+        name: name.slice(0, 80),
+        description: document.querySelector("#project-description").value.trim().slice(0, 300),
+        genre: document.querySelector("#project-genre").value.trim().slice(0, 60),
+        tags: tags,
+        createdAt: now,
+        updatedAt: now,
+        lastOpenedAt: now,
+        archivedAt: ""
+      };
+      if (!saveProjects(projects.concat(project)) || !write(ACTIVE_PROJECT_KEY, project.id)) {
+        showStatus("The project was created but could not be activated.");
+        return;
+      }
+      const cover = document.querySelector("#project-cover").value.trim();
+      let coverStatus = "";
+      if (cover) {
+        let validCover = true;
+        try {
+          const parsed = new URL(cover, window.location.href);
+          validCover = ["http:", "https:", "data:"].includes(parsed.protocol);
+        } catch (error) {
+          validCover = false;
+        }
+        if (!validCover || !projectWrite(project.id, PROJECT_COVER_KEY, cover)) {
+          coverStatus = "The project was created, but its cover could not be saved.";
+        }
+      }
+      activeProjectId = project.id;
+      event.currentTarget.reset();
+      toggleNewProject(false);
+      renderLibrary();
+      showStatus(coverStatus || "“" + project.name + "” was created.");
+    });
+
+    document.querySelector("#project-search").addEventListener("input", renderLibrary);
+    document.querySelector("#project-filter").addEventListener("change", renderLibrary);
+    document.querySelector("#project-sort").addEventListener("change", renderLibrary);
+    document.querySelector("#import-project-open").addEventListener("click", function () {
+      document.querySelector("#import-project-file").click();
+    });
+    document.querySelector("#export-library-open").addEventListener("click", exportLibraryBackup);
+    document.querySelector("#import-project-file").addEventListener("change", importProjectFile);
+    document.querySelector("#project-delete-name-input").addEventListener("input", function (event) {
+      document.querySelector("#project-delete-confirm").disabled =
+        event.currentTarget.value !== deletingProjectName;
+    });
+    document.querySelector("#project-delete-cancel").addEventListener("click", function () {
+      document.querySelector("#project-delete-dialog").close();
+      deletingProjectId = "";
+      deletingProjectName = "";
+    });
+    document.querySelector("#project-delete-confirm").addEventListener("click", completePermanentDeletion);
+    document.querySelector("#project-delete-dialog").addEventListener("cancel", function () {
+      deletingProjectId = "";
+      deletingProjectName = "";
+    });
+
+    document.querySelector("#project-library").addEventListener("click", function (event) {
+      const actionButton = event.target.closest("[data-project-action]");
+      if (actionButton) {
+        const action = actionButton.dataset.projectAction;
+        const projectId = actionButton.dataset.projectId;
+        if (action === "open") openProject(projectId);
+        if (action === "export") exportProject(projectId);
+        if (action === "edit") openProjectEditor(projectId);
+        if (action === "archive") archiveProject(projectId, true);
+        if (action === "restore") archiveProject(projectId, false);
+        if (action === "delete") permanentDeleteProject(projectId);
+        return;
+      }
+      const sampleButton = event.target.closest("[data-create-sample]");
+      if (sampleButton) createSample(sampleButton.dataset.createSample);
+    });
+
+    document.querySelector("#project-theme-toggle").addEventListener("click", function () {
+      const root = document.documentElement;
+      const next = root.dataset.theme === "dark" ? "light" : "dark";
+      root.dataset.theme = next;
+      document.querySelector('meta[name="theme-color"]').setAttribute("content", next === "dark" ? "#0b1238" : "#fff0d6");
+      try {
+        localStorage.setItem("fictiontale-next-theme", next);
+      } catch (error) {
+        // The theme still applies for the current session.
+      }
+      document.querySelector("#project-theme-toggle").setAttribute(
+        "aria-label",
+        "Switch to " + (next === "dark" ? "light" : "dark") + " mode"
+      );
+      document.querySelector("#project-theme-status").textContent =
+        next === "dark" ? "Dark mode enabled." : "Light mode enabled.";
+    });
+  }
+
+  function syncRoute() {
+    const projectRoute = location.hash === "#projects";
+    const landing = document.querySelector("#landing-page");
+    const landingHeader = document.querySelector(".landing-view-only.site-header");
+    const landingMain = document.querySelector(".landing-view-only.main-content");
+    const projectView = document.querySelector("#project-library");
+
+    landingHeader.hidden = projectRoute;
+    landingMain.hidden = projectRoute;
+    projectView.hidden = !projectRoute;
+    document.title = projectRoute
+      ? "Project Library — FictionTale"
+      : "FictionTale — Create Worlds, Share Stories, Step Inside";
+
+    if (projectRoute) {
+      landing.classList.add("project-route");
+      document.querySelector(".skip-link").setAttribute("href", "#project-library");
+      renderLibrary();
+      window.requestAnimationFrame(function () {
+        document.querySelector("#project-library-title").focus({ preventScroll: true });
+      });
+    } else {
+      landing.classList.remove("project-route");
+      document.querySelector(".skip-link").setAttribute("href", "#main");
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", async function () {
+    await initializeProjects();
+    renderSamples();
+    bindEvents();
+    syncRoute();
+    window.addEventListener("hashchange", syncRoute);
+  });
+})();
