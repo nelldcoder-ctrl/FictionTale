@@ -31,12 +31,14 @@
 
     <!-- Kept synchronous on purpose: applies the saved theme before first paint (no flash). -->
     <script src="js/app-version.js"></script>
+    <script src="js/file-storage.js"></script>
     <script src="js/script.js"></script>
+    <script src="js/project-library.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="page-shell" id="landing-page">
-      <header class="site-header">
+      <header class="site-header landing-view-only">
         <a class="brand" href="#landing-page" aria-label="FictionTale home">
           <span class="brand__logo" data-show="light">
             <img
@@ -78,7 +80,7 @@
         <div class="header-divider" aria-hidden="true"></div>
       </header>
 
-      <main class="main-content" id="main">
+      <main class="main-content landing-view-only" id="main">
         <section class="hero" aria-labelledby="hero-title">
           <h1 id="hero-title">Create Worlds, Share Stories, Step Inside</h1>
           <p class="hero__introduction">
@@ -90,7 +92,7 @@
         <section class="destinations" aria-label="Choose a FictionTale experience">
           <a
             class="destination-card"
-            href="https://nelldcoder-ctrl.github.io/FictionTale/#landing-page"
+            href="#projects"
             aria-label="Enter Creative Studio: create and develop stories, characters, and fictional worlds."
           >
             <img src="assets/images/CreativeStudio-banner.png" width="1920" height="1080" decoding="async" alt="">
@@ -262,6 +264,136 @@
         </div>
       </main>
 
+      <main class="project-library-view" id="project-library" hidden>
+        <header class="project-library-header" aria-label="Project Library navigation">
+          <a class="brand project-library-brand" href="#landing-page" aria-label="FictionTale home">
+            <span class="brand__logo" data-show="light">
+              <img class="brand__word" src="assets/images/banner.svg" width="1920" height="1080" decoding="async" alt="FictionTale">
+              <img class="brand__mark" src="assets/images/banner.svg" width="1920" height="1080" decoding="async" alt="">
+            </span>
+            <span class="brand__logo" data-show="dark">
+              <img class="brand__word" src="assets/images/banner-alternative.svg" width="1920" height="1080" decoding="async" alt="FictionTale">
+              <img class="brand__mark" src="assets/images/banner-alternative.svg" width="1920" height="1080" decoding="async" alt="">
+            </span>
+          </a>
+          <nav class="project-library-nav" aria-label="Project Library actions">
+            <a class="project-nav-link" href="#landing-page">Landing Page</a>
+            <button class="button button-secondary" id="import-project-open" type="button">Import project</button>
+            <button class="button button-secondary" id="export-library-open" type="button">Export library</button>
+            <button class="button button-primary" id="new-project-open" type="button" aria-expanded="false" aria-controls="new-project-panel">New project</button>
+          </nav>
+          <input class="visually-hidden" id="import-project-file" type="file" accept=".json,application/json" aria-label="Choose a FictionTale project file">
+        </header>
+
+        <section class="project-introduction" aria-labelledby="project-library-title">
+          <p class="section-kicker">YOUR STORIES, YOUR WAY</p>
+          <h1 id="project-library-title">Your creative <em>project library</em></h1>
+          <p>Organize your stories, characters, worlds, and creative work in one welcoming space.</p>
+        </section>
+
+        <form class="new-project-panel" id="new-project-panel" hidden>
+          <div class="new-project-heading">
+            <div>
+              <p class="section-kicker">A FRESH PAGE</p>
+              <h2>Create a project</h2>
+            </div>
+            <button class="icon-button" id="new-project-close" type="button" aria-label="Close new project form">×</button>
+          </div>
+          <div class="new-project-fields">
+            <label>Project name
+              <input id="project-name" name="name" maxlength="80" required placeholder="e.g. The Glass Orchard">
+            </label>
+            <label>Genre
+              <input id="project-genre" name="genre" maxlength="60" placeholder="e.g. Fantasy, mystery">
+            </label>
+            <label class="new-project-description">Description
+              <textarea id="project-description" name="description" maxlength="300" rows="3" placeholder="A short note to help you find your way back."></textarea>
+            </label>
+            <label>Tags
+              <input id="project-tags" name="tags" maxlength="200" placeholder="fantasy, book one, drafting">
+            </label>
+            <label>Cover image URL
+              <input id="project-cover" name="cover" type="url" placeholder="https://example.com/cover.jpg">
+            </label>
+          </div>
+          <div class="new-project-actions">
+            <button class="button button-secondary" id="new-project-cancel" type="button">Cancel</button>
+            <button class="button button-primary" type="submit">Create project</button>
+          </div>
+        </form>
+
+        <section class="project-section featured-project-section" aria-labelledby="continue-project-title">
+          <div class="section-heading">
+            <p class="section-kicker">PICK UP WHERE YOU LEFT OFF</p>
+            <h2 id="continue-project-title">Continue where you left off</h2>
+          </div>
+          <div id="featured-project"></div>
+        </section>
+
+        <section class="project-section" aria-labelledby="all-projects-title">
+          <div class="section-heading project-section-heading">
+            <div>
+              <p class="section-kicker">YOUR PROJECT LIBRARY</p>
+              <h2 id="all-projects-title">All projects <span id="all-projects-count"></span></h2>
+            </div>
+            <div class="project-tools" role="search">
+              <label class="project-search">
+                <span aria-hidden="true">⌕</span>
+                <span class="visually-hidden">Search projects</span>
+                <input id="project-search" type="search" placeholder="Find a project…" autocomplete="off">
+              </label>
+              <label>
+                <span class="visually-hidden">Filter projects by genre</span>
+                <select id="project-filter">
+                  <option value="">All categories</option>
+                </select>
+              </label>
+              <label>
+                <span class="visually-hidden">Sort projects</span>
+                <select id="project-sort">
+                  <option value="recent">Recently opened</option>
+                  <option value="updated">Recently updated</option>
+                  <option value="name">Name A–Z</option>
+                  <option value="created">Date created</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="project-card-grid" id="project-card-grid"></div>
+          <div class="project-empty hidden" id="project-empty">
+            <span class="project-empty-mark" aria-hidden="true">✦</span>
+            <h3>Your next story starts here.</h3>
+            <p>Create a project or choose a sample to begin.</p>
+            <button class="button button-primary" type="button" data-open-new-project>Create a project</button>
+          </div>
+        </section>
+
+        <section class="project-section sample-project-section" aria-labelledby="sample-projects-title">
+          <div class="section-heading">
+            <p class="section-kicker">A FEW WAYS TO BEGIN</p>
+            <h2 id="sample-projects-title">Explore sample projects</h2>
+          </div>
+          <p class="sample-project-intro">Open an editable copy. The original sample will remain unchanged.</p>
+          <div class="project-card-grid sample-card-grid" id="sample-project-grid"></div>
+        </section>
+
+        <details class="archived-project-section" id="archived-project-section">
+          <summary>Archived projects <span id="archived-project-count">0</span></summary>
+          <div class="project-card-grid" id="archived-project-grid"></div>
+          <p class="project-empty archived-empty hidden" id="archived-project-empty">Archived projects will appear here.</p>
+        </details>
+
+        <div class="theme-control project-theme-control">
+          <button class="theme-toggle" id="project-theme-toggle" type="button" aria-label="Switch to dark mode">
+            <img class="theme-toggle__icon" data-show="light" src="assets/images/Darkmode-button.svg" width="72" height="72" loading="lazy" alt="">
+            <img class="theme-toggle__icon" data-show="dark" src="assets/images/Lightmode-button.svg" width="72" height="72" loading="lazy" alt="">
+          </button>
+          <span class="visually-hidden" id="project-theme-status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="project-status" id="project-status" role="status" aria-live="polite"></div>
+      </main>
+
       <footer class="site-footer">
         <a class="footer-brand" href="#landing-page" aria-label="FictionTale home">
           <img class="footer-brand__icon" data-show="light" src="assets/images/icon.svg" width="72" height="72" loading="lazy" alt="">
@@ -271,5 +403,21 @@
         <span class="site-version" data-app-version>Version 2.1</span>
       </footer>
     </div>
+
+    <dialog class="project-delete-dialog" id="project-delete-dialog" aria-labelledby="project-delete-title" aria-describedby="project-delete-message">
+      <div class="project-delete-dialog__content">
+        <p class="section-kicker">PERMANENT ACTION</p>
+        <h2 id="project-delete-title">Delete project permanently?</h2>
+        <p id="project-delete-message">This permanently removes the project and all of its saved project data.</p>
+        <label for="project-delete-name">
+          Type <strong id="project-delete-name"></strong> to confirm
+        </label>
+        <input id="project-delete-name-input" type="text" autocomplete="off" spellcheck="false">
+        <div class="project-delete-dialog__actions">
+          <button class="button button-secondary" id="project-delete-cancel" type="button">Cancel</button>
+          <button class="button project-delete-confirm" id="project-delete-confirm" type="button" disabled>Delete permanently</button>
+        </div>
+      </div>
+    </dialog>
   </body>
 </html>
