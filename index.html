@@ -34,6 +34,7 @@
     <script src="js/file-storage.js"></script>
     <script src="js/script.js"></script>
     <script src="js/project-library.js"></script>
+    <script src="js/project-overview.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -392,6 +393,149 @@
         </div>
 
         <div class="project-status" id="project-status" role="status" aria-live="polite"></div>
+      </main>
+
+      <main class="project-workspace" id="project-workspace" hidden>
+        <aside class="workspace-sidebar" id="workspace-sidebar" aria-label="Project workspace navigation">
+          <a class="workspace-brand" href="#landing-page" aria-label="FictionTale home">
+            <img data-show="light" src="assets/images/icon.svg" width="72" height="72" alt="">
+            <img data-show="dark" src="assets/images/icon-alternative.png" width="300" height="300" alt="">
+            <span>FictionTale</span>
+          </a>
+          <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-expanded="false" aria-controls="workspace-navigation">
+            <span aria-hidden="true">☰</span>
+            <span>Menu</span>
+          </button>
+          <nav class="workspace-navigation" id="workspace-navigation" aria-label="Project modules">
+            <a class="workspace-nav-link is-active" href="#project-overview" data-workspace-page="overview" aria-current="page">
+              <span class="workspace-nav-icon" aria-hidden="true">⌂</span><span>Project Overview</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-stories" data-workspace-page="stories">
+              <span class="workspace-nav-icon" aria-hidden="true">▤</span><span>Stories</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-characters" data-workspace-page="characters">
+              <span class="workspace-nav-icon" aria-hidden="true">●</span><span>Characters</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-worldbuilding" data-workspace-page="worldbuilding">
+              <span class="workspace-nav-icon" aria-hidden="true">◎</span><span>Worldbuilding</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-planning" data-workspace-page="planning">
+              <span class="workspace-nav-icon" aria-hidden="true">▦</span><span>Planning</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-scene-studio" data-workspace-page="scene-studio">
+              <span class="workspace-nav-icon" aria-hidden="true">▰</span><span>Scene Studio</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-settings" data-workspace-page="settings">
+              <span class="workspace-nav-icon" aria-hidden="true">⚙</span><span>Settings</span>
+            </a>
+          </nav>
+        </aside>
+
+        <div class="workspace-content">
+          <header class="workspace-header">
+            <a class="workspace-back" href="#projects">‹ Back to Project Library</a>
+            <label class="workspace-project-picker">
+              <span class="visually-hidden">Active project</span>
+              <select id="workspace-project-select"></select>
+            </label>
+            <button class="workspace-account" type="button" aria-label="Workspace theme control" data-workspace-theme aria-hidden="true" tabindex="-1">●</button>
+          </header>
+
+          <section class="workspace-overview" aria-labelledby="workspace-project-title">
+            <div class="overview-top-grid">
+              <article class="project-identity-banner" id="workspace-banner">
+                <img id="workspace-cover" src="assets/images/CreativeStudio-banner.png" alt="">
+                <div class="project-identity-shade"></div>
+                <div class="project-identity-content">
+                  <span class="project-identity-label">YOUR PROJECT</span>
+                  <h1 id="workspace-project-title">Project name</h1>
+                  <p id="workspace-project-description"></p>
+                  <div class="project-identity-meta">
+                    <span id="workspace-project-genre"></span>
+                    <span id="workspace-project-edited"></span>
+                  </div>
+                  <button class="button button-primary workspace-continue" id="workspace-continue" type="button">Continue Working</button>
+                </div>
+              </article>
+
+              <aside class="project-progress-panel" aria-labelledby="project-progress-title">
+                <h2 id="project-progress-title">Project Progress</h2>
+                <div class="progress-ring" id="project-progress-ring">
+                  <span id="project-progress-percent">0%</span>
+                </div>
+                <div class="progress-milestones" id="project-progress-milestones"></div>
+              </aside>
+            </div>
+
+            <section class="creative-tools-section" aria-labelledby="creative-tools-title">
+              <div class="creative-tools-heading">
+                <h2 id="creative-tools-title"><span aria-hidden="true">✦</span> Creative Tools</h2>
+                <p>Bring your story to life with FictionTale's creative features.</p>
+              </div>
+              <div class="creative-tools-layout">
+                <div class="creative-tool-grid">
+                  <a class="creative-tool-card" href="#project-stories" data-workspace-link="stories">
+                    <span class="creative-tool-icon" aria-hidden="true">▤</span>
+                    <span><strong>Stories</strong><small>Write and organize stories</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-characters" data-workspace-link="characters">
+                    <span class="creative-tool-icon" aria-hidden="true">●</span>
+                    <span><strong>Characters</strong><small>Create memorable characters</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-worldbuilding" data-workspace-link="worldbuilding">
+                    <span class="creative-tool-icon" aria-hidden="true">◎</span>
+                    <span><strong>Worldbuilding</strong><small>Build places and lore</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-planning" data-workspace-link="planning">
+                    <span class="creative-tool-icon" aria-hidden="true">▦</span>
+                    <span><strong>Planning</strong><small>Organize ideas and timelines</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-scene-studio" data-workspace-link="scene-studio">
+                    <span class="creative-tool-icon" aria-hidden="true">▰</span><span><strong>Scene Studio</strong><small>Compose structured scenes</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-settings" data-workspace-link="settings">
+                    <span class="creative-tool-icon" aria-hidden="true">⚙</span>
+                    <span><strong>Settings</strong><small>Customize project preferences</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                  </a>
+                </div>
+
+                <aside class="quick-actions-panel" aria-labelledby="quick-actions-title">
+                  <h2 id="quick-actions-title">Quick Actions</h2>
+                  <button class="quick-action-button" id="workspace-new-story" type="button"><span aria-hidden="true">＋</span> New Story</button>
+                  <button class="quick-action-button" id="workspace-export" type="button"><span aria-hidden="true">⇩</span> Export Project</button>
+                  <button class="quick-action-button" id="workspace-import" type="button"><span aria-hidden="true">⇧</span> Import Content</button>
+                  <input class="visually-hidden" id="workspace-import-file" type="file" accept=".json,application/json" aria-label="Choose supported FictionTale content JSON">
+                  <a class="quick-action-button" href="#projects"><span aria-hidden="true">▦</span> View Library</a>
+                </aside>
+              </div>
+            </section>
+
+            <div class="overview-bottom-grid">
+              <section class="recent-activity-panel" aria-labelledby="recent-activity-title">
+                <h2 id="recent-activity-title"><span aria-hidden="true">◷</span> Recent Activity</h2>
+                <div id="workspace-recent-activity"></div>
+              </section>
+              <aside class="inspiration-panel" aria-labelledby="inspiration-title">
+                <h2 id="inspiration-title"><span aria-hidden="true">♧</span> Need Inspiration?</h2>
+                <p>Explore editable sample projects to get started.</p>
+                <a class="button button-primary" href="#projects">Browse sample projects</a>
+                <img src="assets/images/CreativeStudio-banner.png" alt="" width="1920" height="1080">
+              </aside>
+            </div>
+          </section>
+          <div class="workspace-status" id="workspace-status" role="status" aria-live="polite"></div>
+        </div>
+
+        <button class="workspace-theme-toggle" id="workspace-theme-toggle" type="button" aria-label="Switch theme">
+          <img data-show="light" src="assets/images/Darkmode-button.svg" width="72" height="72" alt="">
+          <img data-show="dark" src="assets/images/Lightmode-button.svg" width="72" height="72" alt="">
+        </button>
       </main>
 
       <footer class="site-footer">

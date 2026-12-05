@@ -494,8 +494,29 @@
     projects = normalizeProjects(next);
     activeProjectId = projectId;
     renderLibrary();
-    showStatus("“" + project.name + "” is selected for Creative Studio. Project Overview routing is not yet available.");
+    location.hash = "#project-overview";
   }
+
+  window.FictionTaleProjectLibrary = {
+    getProjects: function () {
+      return normalizeProjects(projects).filter(function (project) { return !project.archivedAt; });
+    },
+    getActiveProjectId: function () {
+      return activeProjectId;
+    },
+    setActiveProject: function (projectId) {
+      openProject(projectId);
+      document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
+    },
+    exportProject: exportProject,
+    readProject: function (projectId, key, fallback) {
+      return projectRead(projectId, key, fallback);
+    },
+    writeProject: function (projectId, key, value) {
+      return projectWrite(projectId, key, value);
+    },
+    getProjectCover: projectCover
+  };
 
   function archiveProject(projectId, archived) {
     const now = new Date().toISOString();
@@ -872,6 +893,7 @@
     activeProjectId = project.id;
     renderLibrary();
     showStatus("“" + project.name + "” was created as an editable copy.");
+    location.hash = "#project-overview";
   }
 
   function bindEvents() {
@@ -1055,15 +1077,26 @@
 
   function syncRoute() {
     const projectRoute = location.hash === "#projects";
+    const workspaceRoute = location.hash === "#project-overview" ||
+      location.hash.startsWith("#project-stories") ||
+      location.hash.startsWith("#project-characters") ||
+      location.hash.startsWith("#project-worldbuilding") ||
+      location.hash.startsWith("#project-planning") ||
+      location.hash.startsWith("#project-scene-studio") ||
+      location.hash.startsWith("#project-settings");
     const landing = document.querySelector("#landing-page");
     const landingHeader = document.querySelector(".landing-view-only.site-header");
     const landingMain = document.querySelector(".landing-view-only.main-content");
     const projectView = document.querySelector("#project-library");
+    const workspaceView = document.querySelector("#project-workspace");
 
-    landingHeader.hidden = projectRoute;
-    landingMain.hidden = projectRoute;
+    landingHeader.hidden = projectRoute || workspaceRoute;
+    landingMain.hidden = projectRoute || workspaceRoute;
     projectView.hidden = !projectRoute;
-    document.title = projectRoute
+    workspaceView.hidden = !workspaceRoute;
+    document.title = workspaceRoute
+      ? "Project Overview — FictionTale"
+      : projectRoute
       ? "Project Library — FictionTale"
       : "FictionTale — Create Worlds, Share Stories, Step Inside";
 
@@ -1074,6 +1107,10 @@
       window.requestAnimationFrame(function () {
         document.querySelector("#project-library-title").focus({ preventScroll: true });
       });
+    } else if (workspaceRoute) {
+      landing.classList.add("project-route");
+      document.querySelector(".skip-link").setAttribute("href", "#project-workspace");
+      document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
     } else {
       landing.classList.remove("project-route");
       document.querySelector(".skip-link").setAttribute("href", "#main");
