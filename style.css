@@ -76,12 +76,16 @@
   /* workspace surfaces */
   --ws-sidebar: #09164f;
   --ws-card: #fff9ee;
-  --ws-blue: #1d4f9f;
-  --ws-panel: #d4dbff;
-  --ws-panel-border: #9aa6dd;
-  --ws-primary-bg: #1d4f9f;
+  --ws-blue: #09164f;
+  --ws-panel: #f6e2bf;
+  --ws-panel-border: #8d7c65;
+  --ws-primary-bg: #09164f;
   --ws-primary-text: #ffffff;
   --ws-gold-icon: #d8aa00;
+  --ws-nav-label: #fff0d6;
+  --ws-nav-icon: #d8aa00;
+  --ws-card-radius: 0.65rem;
+  --ws-panel-shadow: 0 3px 12px rgba(9, 22, 79, 0.08);
   --ws-done: #2f7a4d;
   --ws-ring-track: rgba(9, 22, 79, 0.14);
   --ws-hover: rgba(9, 22, 79, 0.08);
@@ -101,12 +105,15 @@
 
   --ws-sidebar: #07103a;
   --ws-card: #111d4c;
-  --ws-blue: #9bbcff;
-  --ws-panel: #172466;
-  --ws-panel-border: #3b4a9a;
+  --ws-blue: #f5e5b7;
+  --ws-panel: #111d4c;
+  --ws-panel-border: #ba9218;
   --ws-primary-bg: #f4c328;
   --ws-primary-text: #0b1238;
   --ws-gold-icon: #f4c328;
+  --ws-nav-label: #fff0d6;
+  --ws-nav-icon: #f4c328;
+  --ws-panel-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
   --ws-done: #7fd6a0;
   --ws-ring-track: rgba(245, 202, 54, 0.22);
   --ws-hover: rgba(245, 202, 54, 0.12);
@@ -1325,9 +1332,9 @@ summary:focus-visible {
   align-items: center;
   gap: 0.4rem;
   border-radius: 0.9rem;
-  color: #f5ca36;
-  font-family: var(--font-display);
-  font-size: 1.1rem;
+  color: var(--ws-nav-label);
+  font-family: var(--font-body);
+  font-size: 0.96rem;
   font-weight: 600;
   text-decoration: none;
   transition: background-color var(--transition-short), color var(--transition-short);
@@ -1347,6 +1354,7 @@ summary:focus-visible {
   width: 2.25rem;
   height: 2.25rem;
   place-items: center;
+  color: var(--ws-nav-icon);
 }
 
 .workspace-nav-icon svg {
@@ -1357,6 +1365,15 @@ summary:focus-visible {
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.workspace-nav-link.is-active .workspace-nav-icon {
+  color: inherit;
+}
+
+.workspace-nav-link:focus-visible {
+  outline: 2px solid #fff0a6;
+  outline-offset: 2px;
 }
 
 .workspace-sidebar-footer {
@@ -1432,6 +1449,18 @@ summary:focus-visible {
   display: none;
 }
 
+.workspace-menu-toggle svg,
+.workspace-back svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .workspace-back {
   margin-right: auto;
   color: var(--ws-blue);
@@ -1457,8 +1486,10 @@ summary:focus-visible {
   width: 1.9rem;
   height: 1.9rem;
   fill: none;
-  stroke: var(--color-text);
-  stroke-width: 1.6;
+  color: var(--color-text);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;
 }
@@ -1506,8 +1537,9 @@ summary:focus-visible {
   height: 1.7rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.7;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .workspace-overview {
@@ -1540,14 +1572,14 @@ summary:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.55;
+  opacity: 0.74;
 }
 
 .project-identity-shade {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(90deg, rgba(9, 22, 79, 0.92), rgba(9, 22, 79, 0.55) 60%, rgba(9, 22, 79, 0.15));
+  background: linear-gradient(90deg, rgba(9, 22, 79, 0.78), rgba(9, 22, 79, 0.4) 60%, rgba(9, 22, 79, 0.1));
 }
 
 .project-identity-banner:not(.has-cover) .project-identity-shade {
@@ -1612,7 +1644,8 @@ summary:focus-visible {
   width: 1.25rem;
   height: 1.25rem;
   fill: none;
-  stroke: #f4c328;
+  color: var(--ws-gold-icon);
+  stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1638,7 +1671,11 @@ summary:focus-visible {
 .workspace-continue svg {
   width: 1.1rem;
   height: 1.1rem;
-  fill: currentColor;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .workspace-continue:focus-visible {
@@ -1649,7 +1686,8 @@ summary:focus-visible {
 .project-progress-panel {
   padding: 1rem 1.1rem 1.1rem;
   border: 2px solid var(--color-text);
-  border-radius: 0.9rem;
+  border-radius: var(--ws-card-radius);
+  box-shadow: var(--ws-panel-shadow);
 }
 
 .project-progress-panel h2 {
@@ -1694,10 +1732,19 @@ summary:focus-visible {
 
 .progress-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.74rem;
-  line-height: 1.25;
+  font-size: 0.82rem;
+  line-height: 1.35;
   text-align: left;
+}
+
+.progress-table thead th:first-child {
+  width: 46%;
+}
+
+.progress-table thead th:last-child {
+  width: 54%;
 }
 
 .progress-table th,
@@ -1709,7 +1756,7 @@ summary:focus-visible {
 .progress-table thead th {
   border-bottom: 1px solid var(--color-border);
   padding-top: 0;
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   font-weight: 600;
 }
 
@@ -1718,9 +1765,8 @@ summary:focus-visible {
 }
 
 .progress-table tbody th {
-  min-width: 7.5rem;
   font-family: var(--font-display);
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.1;
 }
@@ -1758,7 +1804,12 @@ summary:focus-visible {
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
-  fill: var(--ws-gold-icon);
+  fill: none;
+  color: var(--ws-gold-icon);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .creative-tools-heading h2 {
@@ -1798,10 +1849,11 @@ summary:focus-visible {
   column-gap: 0.75rem;
   padding: 0.9rem 0.9rem 2.2rem;
   border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
+  border-radius: var(--ws-card-radius);
   background: var(--ws-card);
   color: var(--color-text);
   text-decoration: none;
+  box-shadow: var(--ws-panel-shadow);
   transition: transform var(--transition-short), border-color var(--transition-short);
 }
 
@@ -1810,7 +1862,7 @@ summary:focus-visible {
   width: 2.6rem;
   height: 2.6rem;
   place-items: center;
-  color: var(--ws-blue);
+  color: var(--ws-gold-icon);
 }
 
 .creative-tool-icon svg {
@@ -1818,7 +1870,7 @@ summary:focus-visible {
   height: 2.3rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1852,11 +1904,11 @@ summary:focus-visible {
 
 .creative-tool-arrow svg {
   display: block;
-  width: 2rem;
-  height: 0.8rem;
+  width: 1.5rem;
+  height: 1.5rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1879,8 +1931,9 @@ summary:focus-visible {
   gap: 0.55rem;
   padding: 1rem;
   border: 1px solid var(--ws-panel-border);
-  border-radius: 0.5rem;
+  border-radius: var(--ws-card-radius);
   background: var(--ws-panel);
+  box-shadow: var(--ws-panel-shadow);
 }
 
 .quick-actions-panel h2 {
@@ -1898,7 +1951,7 @@ summary:focus-visible {
   gap: 0.55rem;
   padding: 0.45rem 0.7rem;
   border: 1.5px solid var(--color-text);
-  border-radius: 0.35rem;
+  border-radius: 0.45rem;
   background: transparent;
   color: var(--color-text);
   font-family: var(--font-body);
@@ -1911,11 +1964,11 @@ summary:focus-visible {
 
 .quick-action svg {
   flex: none;
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.5rem;
+  height: 1.5rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1947,6 +2000,11 @@ summary:focus-visible {
   filter: brightness(1.12);
 }
 
+.quick-action:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 /* ---- Bottom row ---- */
 .overview-bottom-grid {
   display: grid;
@@ -1957,8 +2015,9 @@ summary:focus-visible {
 .recent-activity-panel,
 .inspiration-panel {
   border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
+  border-radius: var(--ws-card-radius);
   background: var(--ws-card);
+  box-shadow: var(--ws-panel-shadow);
 }
 
 .recent-activity-panel {
@@ -1984,13 +2043,14 @@ summary:focus-visible {
   height: 1.7rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .inspiration-panel h2 svg {
-  stroke: var(--ws-gold-icon);
+  color: var(--ws-gold-icon);
+  stroke: currentColor;
 }
 
 .activity-list {
