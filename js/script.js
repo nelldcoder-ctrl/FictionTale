@@ -53,7 +53,21 @@
         "Switch to " + (theme === "dark" ? "light" : "dark") + " mode"
       );
     }
+
+    // Sun/moon switches (role="switch") report the state instead of changing their label.
+    document.querySelectorAll("[data-theme-switch]").forEach(function (switchButton) {
+      switchButton.setAttribute("aria-checked", String(theme === "dark"));
+    });
   }
+
+  // Shared by every theme control on the site. Returns whether the choice was saved.
+  function toggleTheme() {
+    const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(nextTheme);
+    return saveTheme(nextTheme);
+  }
+
+  window.FictionTaleTheme = { toggle: toggleTheme };
 
   applyTheme(readSavedTheme() || systemTheme());
 
@@ -94,11 +108,10 @@
     }
 
     themeButton.addEventListener("click", function () {
-      const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
-      applyTheme(nextTheme);
+      const saved = toggleTheme();
 
-      themeStatus.textContent = saveTheme(nextTheme)
-        ? (nextTheme === "dark" ? "Dark mode enabled." : "Light mode enabled.")
+      themeStatus.textContent = saved
+        ? (root.dataset.theme === "dark" ? "Dark mode enabled." : "Light mode enabled.")
         : "Theme changed for this session, but your browser could not save the preference.";
     });
   });

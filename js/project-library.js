@@ -1102,6 +1102,7 @@
 
     if (projectRoute) {
       landing.classList.add("project-route");
+      landing.classList.remove("workspace-route");
       document.querySelector(".skip-link").setAttribute("href", "#project-library");
       renderLibrary();
       window.requestAnimationFrame(function () {
@@ -1109,10 +1110,12 @@
       });
     } else if (workspaceRoute) {
       landing.classList.add("project-route");
+      landing.classList.add("workspace-route");
       document.querySelector(".skip-link").setAttribute("href", "#project-workspace");
       document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
     } else {
       landing.classList.remove("project-route");
+      landing.classList.remove("workspace-route");
       document.querySelector(".skip-link").setAttribute("href", "#main");
     }
   }

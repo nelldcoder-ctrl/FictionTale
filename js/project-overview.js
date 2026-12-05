@@ -19,6 +19,7 @@
   ];
 
   let statusTimer = 0;
+  let pendingImport = null;
 
   function escapeHtml(value) {
     return String(value)
@@ -40,6 +41,13 @@
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
     return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+  }
+
+  function longDateLabel(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(date);
   }
 
   function showStatus(message) {
@@ -87,21 +95,17 @@
       : 0;
     const hasCharacters = countRecords(characters) > 0;
     const hasWorldbuilding = countRecords(places) + countRecords(worldEntries) + countRecords(lore) > 0;
-    const hasScenes =
-      countRecords(scenes) > 0 ||
-      storyRecords.some(function (story) {
-        return Array.isArray(story.chapters) && story.chapters.length > 0;
-      });
+    const hasScenes = countRecords(scenes) > 0;
     const draftComplete = storyRecords.some(function (story) {
       return story.status === "complete" || story.status === "completed" || story.draftComplete === true;
     });
 
     const milestones = [
-      { name: "Story Outline", complete: planningRecords > 0 },
-      { name: "Characters", complete: hasCharacters },
-      { name: "Worldbuilding", complete: hasWorldbuilding },
-      { name: "Scenes", complete: hasScenes },
-      { name: "Draft Complete", complete: draftComplete }
+      { name: "Story Outline", condition: "At least one story exists with an outline", complete: planningRecords > 0 },
+      { name: "Characters", condition: "At least one character exists", complete: hasCharacters },
+      { name: "Worldbuilding", condition: "At least one place, world entry, or lore entry exists", complete: hasWorldbuilding },
+      { name: "Scenes", condition: "At least one structured scene exists", complete: hasScenes },
+      { name: "Draft Complete", condition: "A defined story completion condition is met", complete: draftComplete }
     ];
     const percent = Math.round((milestones.filter(function (item) { return item.complete; }).length / milestones.length) * 100);
     return { percent: percent, milestones: milestones };
@@ -110,7 +114,8 @@
   function getProjectCover(project) {
     const service = window.FictionTaleProjectLibrary;
     const cover = service ? service.getProjectCover(project) : read("FictionTales.projects." + project.id + "." + PROJECT_COVER_KEY.slice("FictionTales.".length), "");
-    return typeof cover === "string" && cover.trim() ? cover : "assets/images/CreativeStudio-banner.png";
+    const hasCover = typeof cover === "string" && cover.trim() && !cover.endsWith("CreativeStudio-banner.png");
+    return hasCover ? cover : "";
   }
 
   function renderProjectSelector(project) {
@@ -130,12 +135,15 @@
     const progress = calculateProgress(project);
     const ring = document.querySelector("#project-progress-ring");
     ring.style.setProperty("--progress", progress.percent + "%");
+    ring.setAttribute("aria-label", "Project progress: " + progress.percent + "% complete");
     document.querySelector("#project-progress-percent").textContent = progress.percent + "%";
     document.querySelector("#project-progress-milestones").innerHTML = progress.milestones.map(function (milestone) {
-      return '<div class="progress-milestone' + (milestone.complete ? " is-complete" : "") + '">' +
-        '<span>' + escapeHtml(milestone.name) + '</span>' +
-        '<span>' + (milestone.complete ? "Complete" : "Not started") + '</span>' +
-        '</div>';
+      return '<tr class="' + (milestone.complete ? "is-complete" : "") + '">' +
+        '<th scope="row"><span class="milestone-mark" aria-hidden="true"></span>' +
+        escapeHtml(milestone.name) +
+        '<span class="visually-hidden"> — ' + (milestone.complete ? "complete" : "not started") + '</span></th>' +
+        '<td>' + escapeHtml(milestone.condition) + '</td>' +
+        '</tr>';
     }).join("");
   }
 
@@ -153,15 +161,22 @@
     }
 
     if (!activity.length) {
-      container.innerHTML = '<p class="activity-empty">No recent project activity is recorded yet.</p>';
+      container.innerHTML = '<li class="activity-empty">No recent project activity is recorded yet.</li>';
       return;
     }
     container.innerHTML = activity
       .sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); })
       .slice(0, 4)
       .map(function (item) {
-        return '<div class="activity-item"><time>' + escapeHtml(dateLabel(item.date) || "Recorded date unavailable") + '</time><span>' + escapeHtml(item.label) + '</span></div>';
+        return '<li class="activity-item"><span>' + escapeHtml(item.label) +
+          '</span><time datetime="' + escapeHtml(item.date || "") + '">' +
+          escapeHtml(dateLabel(item.date) || "Recorded date unavailable") + '</time></li>';
       }).join("");
+  }
+
+  function setMeta(itemId, textId, text) {
+    document.querySelector(textId).textContent = text;
+    document.querySelector(itemId).hidden = !text;
   }
 
   function renderWorkspace() {
@@ -169,39 +184,52 @@
     const workspace = document.querySelector("#project-workspace");
     if (!workspace || workspace.hidden) return;
 
+    const banner = document.querySelector("#workspace-banner");
+    const coverElement = document.querySelector("#workspace-cover");
+
     if (!project) {
       document.querySelector("#workspace-project-title").textContent = "No active project";
       document.querySelector("#workspace-project-description").textContent = "Choose or create a project in the Project Library.";
-      document.querySelector("#workspace-project-genre").textContent = "";
-      document.querySelector("#workspace-project-edited").textContent = "";
+      setMeta("#workspace-project-genre-item", "#workspace-project-genre", "");
+      setMeta("#workspace-project-edited-item", "#workspace-project-edited", "");
       document.querySelector("#workspace-project-select").innerHTML = "";
       document.querySelector("#workspace-recent-activity").innerHTML =
-        '<p class="activity-empty">No recent project activity is recorded yet.</p>';
+        '<li class="activity-empty">No recent project activity is recorded yet.</li>';
       document.querySelector("#project-progress-percent").textContent = "0%";
       document.querySelector("#project-progress-milestones").innerHTML = "";
-      document.querySelector("#workspace-continue").textContent = "Open Project Library";
+      document.querySelector("#workspace-continue span").textContent = "Open Project Library";
+      coverElement.hidden = true;
+      banner.classList.remove("has-cover");
       return;
     }
 
     document.querySelector("#workspace-project-title").textContent = project.name;
     document.querySelector("#workspace-project-description").textContent =
       project.description || "A new creative project.";
-    document.querySelector("#workspace-project-genre").textContent = project.genre || "Uncategorized";
-    const edited = dateLabel(project.updatedAt || project.lastOpenedAt);
-    document.querySelector("#workspace-project-edited").textContent = edited ? "Edited " + edited : "";
+    setMeta("#workspace-project-genre-item", "#workspace-project-genre", project.genre || "Uncategorized");
+    const edited = longDateLabel(project.updatedAt || project.lastOpenedAt);
+    setMeta("#workspace-project-edited-item", "#workspace-project-edited", edited ? "Last edited: " + edited : "");
 
     const cover = getProjectCover(project);
-    const coverElement = document.querySelector("#workspace-cover");
-    coverElement.src = cover;
-    coverElement.onerror = function () {
-      coverElement.onerror = null;
-      coverElement.src = "assets/images/CreativeStudio-banner.png";
-    };
+    if (cover) {
+      coverElement.onerror = function () {
+        coverElement.onerror = null;
+        coverElement.hidden = true;
+        banner.classList.remove("has-cover");
+      };
+      coverElement.src = cover;
+      coverElement.hidden = false;
+      banner.classList.add("has-cover");
+    } else {
+      coverElement.removeAttribute("src");
+      coverElement.hidden = true;
+      banner.classList.remove("has-cover");
+    }
 
     renderProjectSelector(project);
     renderProgress(project);
     renderActivity(project);
-    document.querySelector("#workspace-continue").textContent = "Continue Working";
+    document.querySelector("#workspace-continue span").textContent = "Continue Working";
   }
 
   function chooseModule(moduleName) {
@@ -213,15 +241,36 @@
       "scene-studio": "Scene Studio",
       settings: "Settings"
     };
-    showStatus(names[moduleName] + " is preserved for its dedicated reconstruction milestone.");
+    showStatus(names[moduleName] + " is Coming Soon. It is available in a later FictionTale milestone.");
   }
 
   function bindWorkspaceEvents() {
+    const workspace = document.querySelector("#project-workspace");
     const menuToggle = document.querySelector("#workspace-menu-toggle");
     const sidebar = document.querySelector("#workspace-sidebar");
-    menuToggle.addEventListener("click", function () {
-      const open = sidebar.classList.toggle("is-open");
+
+    function setMenuOpen(open) {
+      sidebar.classList.toggle("is-open", open);
+      workspace.classList.toggle("is-menu-open", open);
       menuToggle.setAttribute("aria-expanded", String(open));
+    }
+
+    menuToggle.addEventListener("click", function () {
+      setMenuOpen(!sidebar.classList.contains("is-open"));
+    });
+
+    // Close the mobile menu by tapping outside it, pressing Escape, or choosing a link.
+    workspace.addEventListener("click", function (event) {
+      if (event.target === workspace) setMenuOpen(false);
+    });
+    sidebar.addEventListener("click", function (event) {
+      if (event.target.closest(".workspace-nav-link")) setMenuOpen(false);
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && sidebar.classList.contains("is-open")) {
+        setMenuOpen(false);
+        menuToggle.focus();
+      }
     });
 
     document.querySelector("#workspace-project-select").addEventListener("change", function (event) {
@@ -231,19 +280,9 @@
     });
 
     document.querySelector("#workspace-theme-toggle").addEventListener("click", function () {
-      const root = document.documentElement;
-      const next = root.dataset.theme === "dark" ? "light" : "dark";
-      root.dataset.theme = next;
-      document.querySelector('meta[name="theme-color"]').setAttribute("content", next === "dark" ? "#0b1238" : "#fff0d6");
-      try {
-        window.localStorage.setItem("fictiontale-next-theme", next);
-      } catch (error) {
-        // The selected theme remains active for this session.
+      if (window.FictionTaleTheme && !window.FictionTaleTheme.toggle()) {
+        showStatus("Theme changed for this session, but your browser could not save the preference.");
       }
-      document.querySelector("#workspace-theme-toggle").setAttribute(
-        "aria-label",
-        "Switch to " + (next === "dark" ? "light" : "dark") + " mode"
-      );
     });
 
     document.querySelector("#workspace-continue").addEventListener("click", function () {
@@ -296,29 +335,87 @@
         return;
       }
       try {
-        const parsed = JSON.parse(await file.text());
+        const parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
           throw new Error("Choose a FictionTale content JSON object.");
         }
         const source = parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
-        let imported = 0;
-        const service = window.FictionTaleProjectLibrary;
+        const included = [];
         SUPPORTED_CONTENT_KEYS.forEach(function (key) {
           const shortKey = key.slice("FictionTales.".length);
           if (!Object.prototype.hasOwnProperty.call(source, key) && !Object.prototype.hasOwnProperty.call(source, shortKey)) return;
           const value = Object.prototype.hasOwnProperty.call(source, key) ? source[key] : source[shortKey];
           if (Array.isArray(value) || (value && typeof value === "object")) {
-            if (service.writeProject(project.id, key, value)) imported += 1;
+            included.push({ key: key, value: value });
           }
         });
-        if (!imported) {
+        if (!included.length) {
           showStatus("No supported project content was found. Supported: characters, stories, places, world entries, planning, scenes, lore, series, and drafts.");
           return;
         }
-        renderWorkspace();
-        showStatus("Imported " + imported + " supported content collection" + (imported === 1 ? "." : "s."));
+        pendingImport = { projectId: project.id, fileName: file.name, included: included };
+        document.querySelector("#workspace-import-summary").textContent =
+          '"' + file.name + '" contains ' + included.length + " supported content collection" +
+          (included.length === 1 ? "." : "s.");
+        document.querySelector("#workspace-import-collections").textContent =
+          "Included: " + included.map(function (entry) {
+            return entry.key.replace("FictionTales.", "").replace(/\.v\d+$/, "");
+          }).join(", ");
+        document.querySelector("#workspace-import-dialog").showModal();
       } catch (error) {
         showStatus(error instanceof Error ? error.message : "The content file could not be imported.");
+      }
+    });
+
+    document.querySelector("#workspace-import-cancel").addEventListener("click", function () {
+      pendingImport = null;
+      document.querySelector("#workspace-import-dialog").close();
+    });
+
+    document.querySelector("#workspace-import-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!pendingImport || !window.FictionTaleProjectLibrary) return;
+      const mode = document.querySelector('input[name="workspace-import-mode"]:checked').value;
+      let imported = 0;
+      let failed = 0;
+
+      pendingImport.included.forEach(function (entry) {
+        let value = entry.value;
+        if (mode === "merge") {
+          const existing = window.FictionTaleProjectLibrary.readProject(
+            pendingImport.projectId,
+            entry.key,
+            Array.isArray(entry.value) ? [] : {}
+          );
+          if (Array.isArray(existing) && Array.isArray(value)) {
+            const seen = new Set(existing.map(function (item) { return JSON.stringify(item); }));
+            value = existing.concat(value.filter(function (item) {
+              const serialized = JSON.stringify(item);
+              if (seen.has(serialized)) return false;
+              seen.add(serialized);
+              return true;
+            }));
+          } else if (existing && typeof existing === "object" && value && typeof value === "object") {
+            value = { ...existing, ...value };
+          }
+        }
+        if (window.FictionTaleProjectLibrary.writeProject(pendingImport.projectId, entry.key, value)) {
+          imported += 1;
+        } else {
+          failed += 1;
+        }
+      });
+
+      const dialog = document.querySelector("#workspace-import-dialog");
+      if (dialog.open) dialog.close();
+      pendingImport = null;
+      renderWorkspace();
+      if (failed) {
+        showStatus("Imported " + imported + " collection" + (imported === 1 ? "" : "s") +
+          "; " + failed + " could not be saved. Check browser storage.");
+      } else {
+        showStatus("Imported " + imported + " supported content collection" +
+          (imported === 1 ? "." : "s."));
       }
     });
 
@@ -338,6 +435,7 @@
   });
 
   document.addEventListener("fictiontale-workspace-route", function () {
+    window.scrollTo(0, 0);
     renderWorkspace();
   });
 

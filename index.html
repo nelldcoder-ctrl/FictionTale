@@ -402,140 +402,205 @@
             <img data-show="dark" src="assets/images/icon-alternative.png" width="300" height="300" alt="">
             <span>FictionTale</span>
           </a>
-          <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-expanded="false" aria-controls="workspace-navigation">
-            <span aria-hidden="true">☰</span>
-            <span>Menu</span>
-          </button>
+
           <nav class="workspace-navigation" id="workspace-navigation" aria-label="Project modules">
             <a class="workspace-nav-link is-active" href="#project-overview" data-workspace-page="overview" aria-current="page">
-              <span class="workspace-nav-icon" aria-hidden="true">⌂</span><span>Project Overview</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg></span><span>Project Overview</span>
             </a>
             <a class="workspace-nav-link" href="#project-stories" data-workspace-page="stories">
-              <span class="workspace-nav-icon" aria-hidden="true">▤</span><span>Stories</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.500V5C17 4.5 14 5 12 6.500ZM12 6.500v13"/></svg></span><span>Stories</span>
             </a>
             <a class="workspace-nav-link" href="#project-characters" data-workspace-page="characters">
-              <span class="workspace-nav-icon" aria-hidden="true">●</span><span>Characters</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span><span>Characters</span>
             </a>
             <a class="workspace-nav-link" href="#project-worldbuilding" data-workspace-page="worldbuilding">
-              <span class="workspace-nav-icon" aria-hidden="true">◎</span><span>Worldbuilding</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span>World Building</span>
             </a>
             <a class="workspace-nav-link" href="#project-planning" data-workspace-page="planning">
-              <span class="workspace-nav-icon" aria-hidden="true">▦</span><span>Planning</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.5h2M12 16.5h2"/></svg></span><span>Planning</span>
             </a>
             <a class="workspace-nav-link" href="#project-scene-studio" data-workspace-page="scene-studio">
-              <span class="workspace-nav-icon" aria-hidden="true">▰</span><span>Scene Studio</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="m3 9 2.5-5 4 1-2.5 5M9.5 5l4 1-2.5 5M13.5 6l4 1-2.5 5"/></svg></span><span>Scene Studio</span>
             </a>
             <a class="workspace-nav-link" href="#project-settings" data-workspace-page="settings">
-              <span class="workspace-nav-icon" aria-hidden="true">⚙</span><span>Settings</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a2 2 0 0 0 .4 2.200l.1.1-1.8 1.8-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.800V20H11v-.6a2 2 0 0 0-1.2-1.8 2 2 0 0 0-2.2.4l-.1.1-1.8-1.8.1-.1A2 2 0 0 0 6 13.9 2 2 0 0 0 4.2 13H3v-2h1.200A2 2 0 0 0 6 9.900a2 2 0 0 0-.4-2.200l-.1-.1 1.8-1.8.1.100a2 2 0 0 0 2.2.4A2 2 0 0 0 10.8 4V3h2v1.100A2 2 0 0 0 14 5.300a2 2 0 0 0 2.2-.4l.1-.1 1.8 1.8-.1.100A2 2 0 0 0 17.6 9a2 2 0 0 0 1.8 1.200H21v2h-1.600A2 2 0 0 0 17.6 13z"/></svg></span><span>Settings</span>
             </a>
           </nav>
+
+          <div class="workspace-sidebar-footer">
+            <button class="theme-switch" id="workspace-theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" data-theme-switch>
+              <img class="theme-switch__icon" src="assets/images/Lightmode-button.svg" width="72" height="72" alt="">
+              <img class="theme-switch__icon" src="assets/images/Darkmode-button.svg" width="72" height="72" alt="">
+              <span class="theme-switch__thumb" aria-hidden="true"></span>
+            </button>
+            <p class="workspace-version" data-app-version>Version 2.1</p>
+          </div>
         </aside>
 
         <div class="workspace-content">
           <header class="workspace-header">
-            <a class="workspace-back" href="#projects">‹ Back to Project Library</a>
+            <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-expanded="false" aria-controls="workspace-sidebar">
+              <span aria-hidden="true">☰</span>
+              <span>Menu</span>
+            </button>
+            <a class="workspace-back" href="#projects"><span aria-hidden="true">‹</span> Back to Project Library</a>
             <label class="workspace-project-picker">
               <span class="visually-hidden">Active project</span>
+              <svg class="picker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.500A1.5 1.5 0 0 1 4.5 5h4.200l2 2.500h8.800A1.5 1.5 0 0 1 21 9v9.500a1.5 1.5 0 0 1-1.5 1.500h-15A1.5 1.5 0 0 1 3 18.500z"/></svg>
               <select id="workspace-project-select"></select>
+              <span class="picker-chevron" aria-hidden="true"></span>
             </label>
-            <button class="workspace-account" type="button" aria-label="Workspace theme control" data-workspace-theme aria-hidden="true" tabindex="-1">●</button>
+            <span class="workspace-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.500a7.5 7.5 0 0 1 15 0"/></svg>
+            </span>
           </header>
 
           <section class="workspace-overview" aria-labelledby="workspace-project-title">
             <div class="overview-top-grid">
               <article class="project-identity-banner" id="workspace-banner">
-                <img id="workspace-cover" src="assets/images/CreativeStudio-banner.png" alt="">
+                <img id="workspace-cover" alt="" hidden>
                 <div class="project-identity-shade"></div>
                 <div class="project-identity-content">
                   <span class="project-identity-label">YOUR PROJECT</span>
                   <h1 id="workspace-project-title">Project name</h1>
                   <p id="workspace-project-description"></p>
                   <div class="project-identity-meta">
-                    <span id="workspace-project-genre"></span>
-                    <span id="workspace-project-edited"></span>
+                    <span class="meta-item" id="workspace-project-genre-item">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14M5 19l7-7"/></svg>
+                      <span id="workspace-project-genre"></span>
+                    </span>
+                    <span class="meta-item" id="workspace-project-edited-item">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+                      <span id="workspace-project-edited"></span>
+                    </span>
                   </div>
-                  <button class="button button-primary workspace-continue" id="workspace-continue" type="button">Continue Working</button>
+                  <button class="workspace-continue" id="workspace-continue" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg>
+                    <span>Continue Working</span>
+                  </button>
                 </div>
               </article>
 
               <aside class="project-progress-panel" aria-labelledby="project-progress-title">
                 <h2 id="project-progress-title">Project Progress</h2>
-                <div class="progress-ring" id="project-progress-ring">
-                  <span id="project-progress-percent">0%</span>
+                <div class="progress-body">
+                  <div class="progress-ring" id="project-progress-ring" role="img" aria-label="Project progress: 0% complete">
+                    <span id="project-progress-percent">0%</span>
+                  </div>
+                  <table class="progress-table">
+                    <thead>
+                      <tr><th scope="col">Milestone</th><th scope="col">Completion condition</th></tr>
+                    </thead>
+                    <tbody id="project-progress-milestones"></tbody>
+                  </table>
                 </div>
-                <div class="progress-milestones" id="project-progress-milestones"></div>
               </aside>
             </div>
 
             <section class="creative-tools-section" aria-labelledby="creative-tools-title">
               <div class="creative-tools-heading">
-                <h2 id="creative-tools-title"><span aria-hidden="true">✦</span> Creative Tools</h2>
-                <p>Bring your story to life with FictionTale's creative features.</p>
+                <svg class="sparkle-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3c.8 4.8 2.2 6.2 7 7-4.8.8-6.2 2.2-7 7-.8-4.8-2.2-6.2-7-7 4.8-.8 6.2-2.2 7-7ZM18.5 14.500c.4 2.2 1 2.8 3 3.2-2 .4-2.6 1-3 3.3-.4-2.3-1-2.9-3-3.3 2-.4 2.6-1 3-3.200Z"/></svg>
+                <div>
+                  <h2 id="creative-tools-title">Creative Tools</h2>
+                  <p>Bring your story to life with FictionTale's Awesome features.</p>
+                </div>
               </div>
               <div class="creative-tools-layout">
                 <div class="creative-tool-grid">
                   <a class="creative-tool-card" href="#project-stories" data-workspace-link="stories">
-                    <span class="creative-tool-icon" aria-hidden="true">▤</span>
-                    <span><strong>Stories</strong><small>Write and organize stories</small></span>
-                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
-                  </a>
-                  <a class="creative-tool-card" href="#project-characters" data-workspace-link="characters">
-                    <span class="creative-tool-icon" aria-hidden="true">●</span>
-                    <span><strong>Characters</strong><small>Create memorable characters</small></span>
-                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.500C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.500V5C17 4.5 14 5 12 6.500ZM12 6.500v13"/></svg></span>
+                    <span class="creative-tool-text"><strong>Stories</strong><small>Write and organize your story</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 32 12"><path d="M1 6h28M24 1.5 29.5 6 24 10.5"/></svg></span>
                   </a>
                   <a class="creative-tool-card" href="#project-worldbuilding" data-workspace-link="worldbuilding">
-                    <span class="creative-tool-icon" aria-hidden="true">◎</span>
-                    <span><strong>Worldbuilding</strong><small>Build places and lore</small></span>
-                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
-                  </a>
-                  <a class="creative-tool-card" href="#project-planning" data-workspace-link="planning">
-                    <span class="creative-tool-icon" aria-hidden="true">▦</span>
-                    <span><strong>Planning</strong><small>Organize ideas and timelines</small></span>
-                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+                    <span class="creative-tool-text"><strong>World Building</strong><small>Build your imaginative world</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 32 12"><path d="M1 6h28M24 1.5 29.5 6 24 10.5"/></svg></span>
                   </a>
                   <a class="creative-tool-card" href="#project-scene-studio" data-workspace-link="scene-studio">
-                    <span class="creative-tool-icon" aria-hidden="true">▰</span><span><strong>Scene Studio</strong><small>Compose structured scenes</small></span>
-                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="m3 9 2.5-5 4 1-2.5 5M9.5 5l4 1-2.5 5M13.5 6l4 1-2.5 5"/></svg></span>
+                    <span class="creative-tool-text"><strong>Scene Studio</strong><small>Compose and Create Scenes</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 32 12"><path d="M1 6h28M24 1.5 29.5 6 24 10.5"/></svg></span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-characters" data-workspace-link="characters">
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>
+                    <span class="creative-tool-text"><strong>Characters</strong><small>Create memorable characters</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 32 12"><path d="M1 6h28M24 1.5 29.5 6 24 10.5"/></svg></span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-planning" data-workspace-link="planning">
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.500h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.500h2M12 16.500h2"/></svg></span>
+                    <span class="creative-tool-text"><strong>Planning</strong><small>Plan how your stories will unfold</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 32 12"><path d="M1 6h28M24 1.5 29.5 6 24 10.5"/></svg></span>
                   </a>
                   <a class="creative-tool-card" href="#project-settings" data-workspace-link="settings">
-                    <span class="creative-tool-icon" aria-hidden="true">⚙</span>
-                    <span><strong>Settings</strong><small>Customize project preferences</small></span>
-                    <span class="creative-tool-arrow" aria-hidden="true">→</span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a2 2 0 0 0 .4 2.200l.1.1-1.8 1.8-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.800V20H11v-.6a2 2 0 0 0-1.2-1.8 2 2 0 0 0-2.2.4l-.1.1-1.8-1.8.1-.1A2 2 0 0 0 6 13.9 2 2 0 0 0 4.2 13H3v-2h1.200A2 2 0 0 0 6 9.900a2 2 0 0 0-.4-2.200l-.1-.1 1.8-1.8.1.100a2 2 0 0 0 2.2.4A2 2 0 0 0 10.8 4V3h2v1.100A2 2 0 0 0 14 5.300a2 2 0 0 0 2.2-.4l.1-.1 1.8 1.8-.1.100A2 2 0 0 0 17.6 9a2 2 0 0 0 1.8 1.200H21v2h-1.600A2 2 0 0 0 17.6 13z"/></svg></span>
+                    <span class="creative-tool-text"><strong>Settings</strong><small>Customize your project</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 32 12"><path d="M1 6h28M24 1.5 29.5 6 24 10.5"/></svg></span>
                   </a>
                 </div>
 
                 <aside class="quick-actions-panel" aria-labelledby="quick-actions-title">
                   <h2 id="quick-actions-title">Quick Actions</h2>
-                  <button class="quick-action-button" id="workspace-new-story" type="button"><span aria-hidden="true">＋</span> New Story</button>
-                  <button class="quick-action-button" id="workspace-export" type="button"><span aria-hidden="true">⇩</span> Export Project</button>
-                  <button class="quick-action-button" id="workspace-import" type="button"><span aria-hidden="true">⇧</span> Import Content</button>
+                  <button class="quick-action quick-action--primary" id="workspace-new-story" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    <span>New story</span>
+                  </button>
+                  <button class="quick-action" id="workspace-export" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.500M5 19.500h14"/></svg>
+                    <span>Export Project</span>
+                  </button>
+                  <button class="quick-action" id="workspace-import" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.500M5 19.500h14"/></svg>
+                    <span class="quick-action__text"><span>Import Content</span><small>Opens a dialog for importing supported content.</small></span>
+                  </button>
                   <input class="visually-hidden" id="workspace-import-file" type="file" accept=".json,application/json" aria-label="Choose supported FictionTale content JSON">
-                  <a class="quick-action-button" href="#projects"><span aria-hidden="true">▦</span> View Library</a>
+                  <a class="quick-action" href="#projects">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+                    <span class="quick-action__text"><span>View Library</span><small>Opens your project library.</small></span>
+                  </a>
                 </aside>
               </div>
             </section>
 
             <div class="overview-bottom-grid">
               <section class="recent-activity-panel" aria-labelledby="recent-activity-title">
-                <h2 id="recent-activity-title"><span aria-hidden="true">◷</span> Recent Activity</h2>
-                <div id="workspace-recent-activity"></div>
+                <h2 id="recent-activity-title">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>
+                  Recent Activity
+                </h2>
+                <ol class="activity-list" id="workspace-recent-activity"></ol>
               </section>
+
               <aside class="inspiration-panel" aria-labelledby="inspiration-title">
-                <h2 id="inspiration-title"><span aria-hidden="true">♧</span> Need Inspiration?</h2>
-                <p>Explore editable sample projects to get started.</p>
-                <a class="button button-primary" href="#projects">Browse sample projects</a>
-                <img src="assets/images/CreativeStudio-banner.png" alt="" width="1920" height="1080">
+                <div class="inspiration-copy">
+                  <h2 id="inspiration-title">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.900c.700.6 1 1.2 1 2.100h5c0-.9.3-1.5 1-2.100A6 6 0 0 0 12 3Z"/></svg>
+                    Need Inspiration?
+                  </h2>
+                  <p>Explore our sample projects to get started.</p>
+                  <a class="button button-secondary" href="#projects">Browse sample projects</a>
+                </div>
+                <div class="inspiration-art" aria-hidden="true">
+                  <svg viewBox="0 0 150 124">
+                    <rect x="14" y="94" width="112" height="24" rx="3" fill="#c9705f"/>
+                    <rect x="22" y="98" width="100" height="16" rx="1.5" fill="#fff3d9"/>
+                    <rect x="14" y="94" width="10" height="24" rx="3" fill="#a9503f"/>
+                    <rect x="26" y="70" width="104" height="24" rx="3" fill="#2f7f7a"/>
+                    <rect x="34" y="74" width="92" height="16" rx="1.5" fill="#fff3d9"/>
+                    <rect x="26" y="70" width="10" height="24" rx="3" fill="#1f5f5b"/>
+                    <rect x="10" y="46" width="110" height="24" rx="3" fill="#d8aa00"/>
+                    <rect x="18" y="50" width="98" height="16" rx="1.5" fill="#fff3d9"/>
+                    <rect x="10" y="46" width="10" height="24" rx="3" fill="#a98100"/>
+                    <rect x="30" y="22" width="96" height="24" rx="3" fill="#09164f"/>
+                    <rect x="38" y="26" width="84" height="16" rx="1.5" fill="#fff3d9"/>
+                    <rect x="30" y="22" width="10" height="24" rx="3" fill="#1d4f9f"/>
+                  </svg>
+                </div>
               </aside>
             </div>
           </section>
           <div class="workspace-status" id="workspace-status" role="status" aria-live="polite"></div>
         </div>
-
-        <button class="workspace-theme-toggle" id="workspace-theme-toggle" type="button" aria-label="Switch theme">
-          <img data-show="light" src="assets/images/Darkmode-button.svg" width="72" height="72" alt="">
-          <img data-show="dark" src="assets/images/Lightmode-button.svg" width="72" height="72" alt="">
-        </button>
       </main>
 
       <footer class="site-footer">
@@ -547,6 +612,30 @@
         <span class="site-version" data-app-version>Version 2.1</span>
       </footer>
     </div>
+
+    <dialog class="workspace-import-dialog" id="workspace-import-dialog" aria-labelledby="workspace-import-title">
+      <form class="workspace-import-dialog__content" id="workspace-import-form" method="dialog">
+        <p class="section-kicker">CONTENT IMPORT</p>
+        <h2 id="workspace-import-title">Import project content</h2>
+        <p id="workspace-import-summary">Supported FictionTale collections will be read from this JSON file.</p>
+        <fieldset>
+          <legend>Import method</legend>
+          <label>
+            <input type="radio" name="workspace-import-mode" value="merge" checked>
+            <span><strong>Merge</strong> — add compatible records and keep existing collections.</span>
+          </label>
+          <label>
+            <input type="radio" name="workspace-import-mode" value="replace">
+            <span><strong>Replace selected collections</strong> — replace only collections included in this file.</span>
+          </label>
+        </fieldset>
+        <div class="workspace-import-collections" id="workspace-import-collections"></div>
+        <div class="workspace-import-actions">
+          <button class="button button-secondary" id="workspace-import-cancel" type="button">Cancel</button>
+          <button class="button button-primary" id="workspace-import-confirm" type="submit">Import content</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog class="project-delete-dialog" id="project-delete-dialog" aria-labelledby="project-delete-title" aria-describedby="project-delete-message">
       <div class="project-delete-dialog__content">
