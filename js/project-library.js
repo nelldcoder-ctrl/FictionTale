@@ -35,6 +35,8 @@
   let deletingProjectId = "";
   let deletingProjectName = "";
   let statusTimer = 0;
+  let lastRouteKind = "";
+  let hasSyncedInitialRoute = false;
 
   const SAMPLES = [
     {
@@ -172,6 +174,21 @@
     return Number.isNaN(date.getTime()) ? fallback : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
   }
 
+  function pluralize(count, singular, plural) {
+    return count + " " + (count === 1 ? singular : (plural || singular + "s"));
+  }
+
+  function isValidCoverUrl(cover) {
+    if (!cover) return true;
+    if (!cover.includes(":") && /^assets\//i.test(cover)) return true;
+    try {
+      const parsed = new URL(cover, window.location.href);
+      return ["http:", "https:", "data:"].includes(parsed.protocol);
+    } catch (error) {
+      return false;
+    }
+  }
+
   function showStatus(message) {
     const status = document.querySelector("#project-status");
     if (!status) return;
@@ -229,8 +246,9 @@
       }
     }
 
-    if (!projects.some(function (project) { return project.id === activeProjectId; })) {
-      activeProjectId = "";
+    if (!projects.some(function (project) { return project.id === activeProjectId && !project.archivedAt; })) {
+      const firstActive = projects.find(function (project) { return !project.archivedAt; });
+      activeProjectId = firstActive ? firstActive.id : "";
     }
   }
 
@@ -266,11 +284,11 @@
 
   function createCoverMarkup(project, sample) {
     if (sample) {
-      return '<div class="project-card-cover"><img src="' + sample.cover + '" alt="" loading="lazy" onerror="this.remove();this.parentElement.classList.add(\'project-cover-fallback\')"></div>';
+      return '<div class="project-card-cover"><img src="' + escapeAttribute(sample.cover) + '" alt="" loading="lazy"></div>';
     }
     const cover = projectCover(project);
     if (cover) {
-      return '<div class="project-card-cover"><img src="' + escapeAttribute(cover) + '" alt="" loading="lazy" onerror="this.remove();this.parentElement.classList.add(\'project-cover-fallback\')"></div>';
+      return '<div class="project-card-cover"><img src="' + escapeAttribute(cover) + '" alt="" loading="lazy"></div>';
     }
     return '<div class="project-card-cover project-cover-fallback" aria-hidden="true"></div>';
   }
@@ -287,10 +305,23 @@
     return escapeHtml(value).replace(/'/g, "&#39;");
   }
 
+  function createContextMenuMarkup(project, suffix) {
+    const safeId = project.id.replace(/[^a-zA-Z0-9_-]/g, "-");
+    const menuId = "project-menu-" + suffix + "-" + safeId;
+    const anchorName = "--menu-" + suffix + "-" + safeId;
+    return '<div class="context-menu">' +
+      '<button class="context-menu-trigger" type="button" popovertarget="' + escapeAttribute(menuId) + '" style="anchor-name: ' + escapeAttribute(anchorName) + '" aria-label="More actions for ' + escapeAttribute(project.name) + '">•••</button>' +
+      '<div class="context-menu-popover" id="' + escapeAttribute(menuId) + '" popover="auto" style="position-anchor: ' + escapeAttribute(anchorName) + '">' +
+        '<button type="button" data-project-action="edit" data-project-id="' + escapeAttribute(project.id) + '">Edit project</button>' +
+        '<button type="button" data-project-action="archive" data-project-id="' + escapeAttribute(project.id) + '">Archive project</button>' +
+      '</div>' +
+    '</div>';
+  }
+
   function renderFeaturedProject() {
     const featured = projects
       .filter(function (project) { return !project.archivedAt && project.lastOpenedAt; })
-      .sort(function (a, b) { return b.lastOpenedAt.localeCompare(a.lastOpenedAt); })[0];
+      .toSorted(function (a, b) { return b.lastOpenedAt.localeCompare(a.lastOpenedAt); })[0];
     const container = document.querySelector("#featured-project");
     if (!featured) {
       container.innerHTML =
@@ -301,32 +332,28 @@
       return;
     }
     const cover = projectCover(featured);
-    const coverMarkup = cover
-      ? '<img src="' + escapeAttribute(cover) + '" alt="" onerror="this.remove();this.parentElement.classList.add(\'project-cover-fallback\')">'
-      : '<div class="project-card-cover project-cover-fallback" aria-hidden="true"></div>';
+    const coverContainerClass = cover ? "featured-project-cover" : "featured-project-cover project-cover-fallback";
+    const coverInner = cover
+      ? '<img src="' + escapeAttribute(cover) + '" alt="">'
+      : "";
     const stats = projectStats(featured);
     container.innerHTML =
       '<article class="featured-project">' +
-        '<div class="featured-project-cover">' + coverMarkup + '</div>' +
+        '<div class="' + coverContainerClass + '"' + (cover ? '' : ' aria-hidden="true"') + '>' + coverInner + '</div>' +
         '<div class="featured-project-content">' +
           '<span class="featured-project-label">Recently opened</span>' +
           '<h3>' + escapeHtml(featured.name) + '</h3>' +
           '<p class="featured-project-description">' + escapeHtml(featured.description || "A space for your next creative work.") + '</p>' +
-          '<p class="featured-project-meta">' +
-            escapeHtml(featured.genre || "Uncategorized") + ' · ' +
-            stats.stories + ' stories · ' +
-            stats.characters + ' characters · ' +
-            'Opened ' + escapeHtml(dateLabel(featured.lastOpenedAt, "Not yet opened")) +
-          '</p>' +
+          '<div class="featured-project-meta">' +
+            '<span class="meta-chip">' + escapeHtml(featured.genre || "Uncategorized") + '</span>' +
+            '<span class="meta-chip">' + escapeHtml(pluralize(stats.stories, "story", "stories")) + '</span>' +
+            '<span class="meta-chip">' + escapeHtml(pluralize(stats.characters, "character")) + '</span>' +
+            '<span class="meta-chip">Opened ' + escapeHtml(dateLabel(featured.lastOpenedAt, "Not yet opened")) + '</span>' +
+          '</div>' +
           '<div class="featured-project-actions">' +
             '<button class="button button-primary" type="button" data-project-action="open" data-project-id="' + escapeAttribute(featured.id) + '">Reopen project</button>' +
             '<button class="button button-secondary" type="button" data-project-action="export" data-project-id="' + escapeAttribute(featured.id) + '">Export</button>' +
-            '<details class="context-menu"><summary aria-label="More actions for ' + escapeAttribute(featured.name) + '">•••</summary>' +
-              '<div class="context-menu-menu">' +
-                '<button type="button" data-project-action="edit" data-project-id="' + escapeAttribute(featured.id) + '">Edit project</button>' +
-                '<button type="button" data-project-action="archive" data-project-id="' + escapeAttribute(featured.id) + '">Archive project</button>' +
-              '</div>' +
-            '</details>' +
+            createContextMenuMarkup(featured, "featured") +
           '</div>' +
         '</div>' +
       '</article>';
@@ -353,22 +380,18 @@
           '<button class="button button-secondary" type="button" data-project-action="delete" data-project-id="' + escapeAttribute(project.id) + '">Delete permanently</button>'
         : '<button class="button button-primary" type="button" data-project-action="open" data-project-id="' + escapeAttribute(project.id) + '">Open</button>' +
           '<button class="button button-secondary" type="button" data-project-action="export" data-project-id="' + escapeAttribute(project.id) + '">Export</button>' +
-          '<details class="context-menu"><summary aria-label="More actions for ' + escapeAttribute(project.name) + '">•••</summary>' +
-            '<div class="context-menu-menu">' +
-            '<button type="button" data-project-action="edit" data-project-id="' + escapeAttribute(project.id) + '">Edit project</button>' +
-              '<button type="button" data-project-action="archive" data-project-id="' + escapeAttribute(project.id) + '">Archive project</button>' +
-            '</div>' +
-          '</details>';
+          createContextMenuMarkup(project, "card");
       return '<article class="project-card' + (project.id === activeProjectId ? ' is-current' : '') + '">' +
         createCoverMarkup(project, false) +
         '<div class="project-card-body">' +
           '<span class="project-card-category">' + escapeHtml(project.genre || "Uncategorized") + '</span>' +
           '<h3>' + escapeHtml(project.name) + '</h3>' +
           '<p class="project-card-description">' + escapeHtml(project.description || "A new creative project.") + '</p>' +
-          '<p class="project-card-meta">' +
-            'Modified ' + escapeHtml(dateLabel(project.updatedAt, "Not yet modified")) +
-            ' · ' + stats.stories + ' stories · ' + stats.characters + ' characters' +
-          '</p>' +
+          '<div class="project-card-meta">' +
+            '<span class="meta-chip">Modified ' + escapeHtml(dateLabel(project.updatedAt, "Not yet modified")) + '</span>' +
+            '<span class="meta-chip">' + escapeHtml(pluralize(stats.stories, "story", "stories")) + '</span>' +
+            '<span class="meta-chip">' + escapeHtml(pluralize(stats.characters, "character")) + '</span>' +
+          '</div>' +
           '<div class="project-card-actions">' + actions + '</div>' +
         '</div>' +
       '</article>';
@@ -410,7 +433,7 @@
     });
 
     const sortProjects = function (entries) {
-      return [...entries].sort(function (a, b) {
+      return entries.toSorted(function (a, b) {
         if (sortBy === "name") return a.name.localeCompare(b.name);
         if (sortBy === "created") return (b.createdAt || "").localeCompare(a.createdAt || "");
         if (sortBy === "updated") return (b.updatedAt || "").localeCompare(a.updatedAt || "");
@@ -436,9 +459,13 @@
       editingProjectId = "";
       document.querySelector("#new-project-panel h2").textContent = "Create a project";
       document.querySelector('#new-project-panel [type="submit"]').textContent = "Create project";
+      document.querySelector("#project-cover").dataset.original = "";
       panel.reset();
     }
     if (open) {
+      if (typeof panel.scrollIntoView === "function") {
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
       document.querySelector("#project-name").focus();
     } else {
       document.querySelector("#new-project-open").focus();
@@ -456,15 +483,17 @@
     document.querySelector("#project-description").value = project.description || "";
     document.querySelector("#project-genre").value = project.genre || "";
     document.querySelector("#project-tags").value = (project.tags || []).join(", ");
-    document.querySelector("#project-cover").value = projectCover(project);
-    document.querySelector("#project-cover").dataset.original = projectCover(project);
+    const currentCover = projectCover(project);
+    document.querySelector("#project-cover").value = currentCover;
+    document.querySelector("#project-cover").dataset.original = currentCover;
     document.querySelector("#new-project-panel h2").textContent = "Edit project";
     document.querySelector('#new-project-panel [type="submit"]').textContent = "Save changes";
     toggleNewProject(true);
   }
 
-  function uniqueName(name) {
-    const existing = new Set(projects.map(function (project) { return project.name.toLowerCase(); }));
+  function uniqueName(name, list) {
+    const pool = Array.isArray(list) ? list : projects;
+    const existing = new Set(pool.map(function (project) { return project.name.toLowerCase(); }));
     if (!existing.has(name.toLowerCase())) return name;
     let suffix = " (copy)";
     let candidate = name.slice(0, 80 - suffix.length) + suffix;
@@ -485,7 +514,7 @@
     }
     const now = new Date().toISOString();
     const next = projects.map(function (entry) {
-      return entry.id === projectId ? { ...entry, lastOpenedAt: now, updatedAt: now } : entry;
+      return entry.id === projectId ? { ...entry, lastOpenedAt: now } : entry;
     });
     if (!write(PROJECTS_KEY, normalizeProjects(next)) || !write(ACTIVE_PROJECT_KEY, projectId)) {
       showStatus("The project could not be opened. Check browser storage.");
@@ -495,6 +524,18 @@
     activeProjectId = projectId;
     renderLibrary();
     location.hash = "#project-overview";
+  }
+
+  function touchProjectUpdated(projectId) {
+    const now = new Date().toISOString();
+    const next = projects.map(function (entry) {
+      return entry.id === projectId ? { ...entry, updatedAt: now } : entry;
+    });
+    if (write(PROJECTS_KEY, normalizeProjects(next))) {
+      projects = normalizeProjects(next);
+      return true;
+    }
+    return false;
   }
 
   window.FictionTaleProjectLibrary = {
@@ -508,6 +549,7 @@
       openProject(projectId);
       document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
     },
+    touchProjectUpdated: touchProjectUpdated,
     exportProject: exportProject,
     readProject: function (projectId, key, fallback) {
       return projectRead(projectId, key, fallback);
@@ -525,6 +567,12 @@
         ? { ...project, archivedAt: archived ? now : "", updatedAt: now }
         : project;
     });
+    if (archived && activeProjectId === projectId) {
+      const replacement = next.find(function (project) { return !project.archivedAt; });
+      activeProjectId = replacement ? replacement.id : "";
+      if (activeProjectId) write(ACTIVE_PROJECT_KEY, activeProjectId);
+      else remove(ACTIVE_PROJECT_KEY);
+    }
     if (saveProjects(next)) {
       showStatus(archived ? "Project moved to Archived projects." : "Project restored to your library.");
     }
@@ -548,11 +596,20 @@
     document.querySelector("#project-delete-dialog").showModal();
   }
 
+  function closeDeleteDialog() {
+    const dialog = document.querySelector("#project-delete-dialog");
+    if (window.FictionTaleUI?.closeDialog) {
+      window.FictionTaleUI.closeDialog(dialog);
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }
+
   function completePermanentDeletion() {
     const projectId = deletingProjectId;
     const project = projects.find(function (entry) { return entry.id === projectId && entry.archivedAt; });
     if (!project) {
-      document.querySelector("#project-delete-dialog").close();
+      closeDeleteDialog();
       showStatus("This archived project is no longer available.");
       return;
     }
@@ -575,7 +632,7 @@
         if (entry[1] !== undefined) write(entry[0], entry[1]);
       });
       confirmButton.textContent = "Delete permanently";
-      document.querySelector("#project-delete-dialog").close();
+      closeDeleteDialog();
       showStatus("The project could not be deleted. Stored data was preserved.");
       return;
     }
@@ -584,7 +641,7 @@
         if (entry[1] !== undefined) write(entry[0], entry[1]);
       });
       confirmButton.textContent = "Delete permanently";
-      document.querySelector("#project-delete-dialog").close();
+      closeDeleteDialog();
       return;
     }
     if (activeProjectId === projectId) {
@@ -592,9 +649,7 @@
       remove(ACTIVE_PROJECT_KEY);
     }
     confirmButton.textContent = "Delete permanently";
-    document.querySelector("#project-delete-dialog").close();
-    deletingProjectId = "";
-    deletingProjectName = "";
+    closeDeleteDialog();
     showStatus("“" + project.name + "” was permanently deleted.");
   }
 
@@ -729,7 +784,7 @@
       const project = {
         ...source,
         id: createId("project"),
-        name: uniqueName(source.name),
+        name: uniqueName(source.name, next),
         createdAt: source.createdAt || now,
         updatedAt: source.updatedAt || now,
         lastOpenedAt: "",
@@ -944,19 +999,14 @@
         let coverSaved = true;
         let coverWriteStarted = false;
         if (coverChanged) {
-          if (cover) {
-            try {
-              const parsed = new URL(cover, window.location.href);
-              if (!["http:", "https:", "data:"].includes(parsed.protocol)) {
-                coverSaved = false;
-              }
-            } catch (error) {
-              coverSaved = false;
-            }
+          if (cover && !isValidCoverUrl(cover)) {
+            coverSaved = false;
           }
           if (coverSaved) {
             coverWriteStarted = true;
-            coverSaved = projectWrite(editingProjectId, PROJECT_COVER_KEY, cover);
+            coverSaved = cover
+              ? projectWrite(editingProjectId, PROJECT_COVER_KEY, cover)
+              : remove(scopedKey(editingProjectId, PROJECT_COVER_KEY));
           }
         }
         if (!coverSaved || !saveProjects(next)) {
@@ -991,29 +1041,29 @@
         lastOpenedAt: now,
         archivedAt: ""
       };
-      if (!saveProjects(projects.concat(project)) || !write(ACTIVE_PROJECT_KEY, project.id)) {
-        showStatus("The project was created but could not be activated.");
+      if (!saveProjects(projects.concat(project))) {
+        showStatus("The project could not be created.");
         return;
+      }
+      const activated = write(ACTIVE_PROJECT_KEY, project.id);
+      if (activated) {
+        activeProjectId = project.id;
       }
       const cover = document.querySelector("#project-cover").value.trim();
       let coverStatus = "";
       if (cover) {
-        let validCover = true;
-        try {
-          const parsed = new URL(cover, window.location.href);
-          validCover = ["http:", "https:", "data:"].includes(parsed.protocol);
-        } catch (error) {
-          validCover = false;
-        }
-        if (!validCover || !projectWrite(project.id, PROJECT_COVER_KEY, cover)) {
+        if (!isValidCoverUrl(cover) || !projectWrite(project.id, PROJECT_COVER_KEY, cover)) {
           coverStatus = "The project was created, but its cover could not be saved.";
         }
       }
-      activeProjectId = project.id;
       event.currentTarget.reset();
       toggleNewProject(false);
       renderLibrary();
-      showStatus(coverStatus || "“" + project.name + "” was created.");
+      if (!activated) {
+        showStatus("The project was created, but could not be set as active.");
+      } else {
+        showStatus(coverStatus || "“" + project.name + "” was created.");
+      }
     });
 
     document.querySelector("#project-search").addEventListener("input", renderLibrary);
@@ -1028,20 +1078,38 @@
       document.querySelector("#project-delete-confirm").disabled =
         event.currentTarget.value !== deletingProjectName;
     });
-    document.querySelector("#project-delete-cancel").addEventListener("click", function () {
-      document.querySelector("#project-delete-dialog").close();
-      deletingProjectId = "";
-      deletingProjectName = "";
-    });
+    document.querySelector("#project-delete-cancel").addEventListener("click", closeDeleteDialog);
     document.querySelector("#project-delete-confirm").addEventListener("click", completePermanentDeletion);
-    document.querySelector("#project-delete-dialog").addEventListener("cancel", function () {
+    document.querySelector("#project-delete-dialog").addEventListener("close", function (event) {
       deletingProjectId = "";
       deletingProjectName = "";
+      document.querySelector("#project-delete-name-input").value = "";
+      document.querySelector("#project-delete-confirm").disabled = true;
+      document.querySelector("#project-delete-confirm").textContent = "Delete permanently";
+      event.currentTarget.returnValue = "";
     });
 
-    document.querySelector("#project-library").addEventListener("click", function (event) {
+    const libraryEl = document.querySelector("#project-library");
+
+    // Delegated capture-phase error listener replaces fragile inline onerror attributes.
+    libraryEl.addEventListener("error", function (event) {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      const parent = img.parentElement;
+      if (!parent || (!parent.classList.contains("project-card-cover") && !parent.classList.contains("featured-project-cover"))) {
+        return;
+      }
+      parent.classList.add("project-cover-fallback");
+      img.remove();
+    }, true);
+
+    libraryEl.addEventListener("click", function (event) {
       const actionButton = event.target.closest("[data-project-action]");
       if (actionButton) {
+        const pop = actionButton.closest("[popover]");
+        if (pop && window.FictionTaleUI?.hidePopover) {
+          window.FictionTaleUI.hidePopover(pop);
+        }
         const action = actionButton.dataset.projectAction;
         const projectId = actionButton.dataset.projectId;
         if (action === "open") openProject(projectId);
@@ -1057,22 +1125,22 @@
     });
 
     document.querySelector("#project-theme-toggle").addEventListener("click", function () {
-      const root = document.documentElement;
-      const next = root.dataset.theme === "dark" ? "light" : "dark";
-      root.dataset.theme = next;
-      document.querySelector('meta[name="theme-color"]').setAttribute("content", next === "dark" ? "#0b1238" : "#fff0d6");
-      try {
-        localStorage.setItem("fictiontale-next-theme", next);
-      } catch (error) {
-        // The theme still applies for the current session.
-      }
-      document.querySelector("#project-theme-toggle").setAttribute(
-        "aria-label",
-        "Switch to " + (next === "dark" ? "light" : "dark") + " mode"
-      );
-      document.querySelector("#project-theme-status").textContent =
-        next === "dark" ? "Dark mode enabled." : "Light mode enabled.";
+      const saved = window.FictionTaleTheme ? window.FictionTaleTheme.toggle() : false;
+      const next = document.documentElement.dataset.theme;
+      document.querySelector("#project-theme-status").textContent = saved
+        ? (next === "dark" ? "Dark mode enabled." : "Light mode enabled.")
+        : "Theme changed for this session, but your browser could not save the preference.";
     });
+  }
+
+  function workspaceTitleForHash(hash) {
+    if (hash.startsWith("#project-stories")) return "Stories — FictionTale";
+    if (hash.startsWith("#project-characters")) return "Characters — FictionTale";
+    if (hash.startsWith("#project-worldbuilding")) return "World Building — FictionTale";
+    if (hash.startsWith("#project-planning")) return "Planning — FictionTale";
+    if (hash.startsWith("#project-scene-studio")) return "Scene Studio — FictionTale";
+    if (hash.startsWith("#project-settings")) return "Settings — FictionTale";
+    return "Project Overview — FictionTale";
   }
 
   function syncRoute() {
@@ -1084,40 +1152,92 @@
       location.hash.startsWith("#project-planning") ||
       location.hash.startsWith("#project-scene-studio") ||
       location.hash.startsWith("#project-settings");
-    const landing = document.querySelector("#landing-page");
-    const landingHeader = document.querySelector(".landing-view-only.site-header");
-    const landingMain = document.querySelector(".landing-view-only.main-content");
-    const projectView = document.querySelector("#project-library");
-    const workspaceView = document.querySelector("#project-workspace");
 
-    landingHeader.hidden = projectRoute || workspaceRoute;
-    landingMain.hidden = projectRoute || workspaceRoute;
-    projectView.hidden = !projectRoute;
-    workspaceView.hidden = !workspaceRoute;
-    document.title = workspaceRoute
-      ? "Project Overview — FictionTale"
-      : projectRoute
-      ? "Project Library — FictionTale"
-      : "FictionTale — Create Worlds, Share Stories, Step Inside";
+    const routeKind = workspaceRoute ? "workspace" : projectRoute ? "library" : "landing";
+    const routeChanged = hasSyncedInitialRoute && routeKind !== lastRouteKind;
 
-    if (projectRoute) {
-      landing.classList.add("project-route");
-      landing.classList.remove("workspace-route");
-      document.querySelector(".skip-link").setAttribute("href", "#project-library");
-      renderLibrary();
-      window.requestAnimationFrame(function () {
-        document.querySelector("#project-library-title").focus({ preventScroll: true });
+    function applyRoute() {
+      const landing = document.querySelector("#landing-page");
+      const landingHeader = document.querySelector(".landing-view-only.site-header");
+      const landingMain = document.querySelector(".landing-view-only.main-content");
+      const projectView = document.querySelector("#project-library");
+      const workspaceView = document.querySelector("#project-workspace");
+      const pillApp = document.querySelector("#mobile-pill-app");
+      const pillWorkspace = document.querySelector("#mobile-pill-workspace");
+      const morePopover = document.querySelector("#mobile-workspace-more");
+
+      if (morePopover && window.FictionTaleUI?.hidePopover) {
+        window.FictionTaleUI.hidePopover(morePopover);
+      }
+
+      landingHeader.hidden = projectRoute || workspaceRoute;
+      landingMain.hidden = projectRoute || workspaceRoute;
+      projectView.hidden = !projectRoute;
+      workspaceView.hidden = !workspaceRoute;
+
+      if (pillApp) pillApp.hidden = workspaceRoute;
+      if (pillWorkspace) pillWorkspace.hidden = !workspaceRoute;
+
+      document.querySelectorAll("#mobile-pill-app [data-pill-route]").forEach(function (link) {
+        const active = link.dataset.pillRoute === routeKind;
+        link.classList.toggle("is-active", active);
+        if (active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
       });
-    } else if (workspaceRoute) {
-      landing.classList.add("project-route");
-      landing.classList.add("workspace-route");
-      document.querySelector(".skip-link").setAttribute("href", "#project-workspace");
-      document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
-    } else {
-      landing.classList.remove("project-route");
-      landing.classList.remove("workspace-route");
-      document.querySelector(".skip-link").setAttribute("href", "#main");
+
+      document.title = workspaceRoute
+        ? workspaceTitleForHash(location.hash)
+        : projectRoute
+        ? "Project Library — FictionTale"
+        : "FictionTale — Create Worlds, Share Stories, Step Inside";
+
+      if (projectRoute) {
+        landing.classList.add("project-route");
+        landing.classList.remove("workspace-route");
+        document.querySelector(".skip-link").setAttribute("href", "#project-library");
+        renderLibrary();
+      } else if (workspaceRoute) {
+        landing.classList.add("project-route");
+        landing.classList.add("workspace-route");
+        document.querySelector(".skip-link").setAttribute("href", "#project-workspace");
+        document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
+      } else {
+        landing.classList.remove("project-route");
+        landing.classList.remove("workspace-route");
+        document.querySelector(".skip-link").setAttribute("href", "#main");
+      }
+
+      window.requestAnimationFrame(function () {
+        window.FictionTaleUI?.syncMobilePills();
+      });
     }
+
+    function routeFocus() {
+      if (routeKind === "library") {
+        document.querySelector("#project-library-title")?.focus({ preventScroll: true });
+      } else if (routeKind === "workspace") {
+        const heading = location.hash === "#project-overview"
+          ? document.querySelector("#workspace-project-title")
+          : document.querySelector("#workspace-module-title");
+        heading?.focus({ preventScroll: true });
+      } else if (routeChanged) {
+        document.querySelector("#hero-title")?.focus({ preventScroll: true });
+      }
+    }
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (routeChanged && !reducedMotion && typeof document.startViewTransition === "function") {
+      const transition = document.startViewTransition(applyRoute);
+      transition.finished.finally(routeFocus);
+    } else {
+      applyRoute();
+      if (routeChanged || routeKind === "library") {
+        window.requestAnimationFrame(routeFocus);
+      }
+    }
+
+    lastRouteKind = routeKind;
+    hasSyncedInitialRoute = true;
   }
 
   document.addEventListener("DOMContentLoaded", async function () {
