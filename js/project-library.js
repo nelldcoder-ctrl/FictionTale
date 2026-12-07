@@ -11,6 +11,7 @@
     "FictionTales.draft.v1",
     "FictionTales.stories.v1",
     "FictionTales.story-drafts.v1",
+    "FictionTales.writing-recovery.v1",
     "FictionTales.book-series.v1",
     "FictionTales.dialogue-drafts.v1",
     "FictionTales.recently-deleted.v1",
@@ -19,6 +20,7 @@
     "FictionTales.character-versions.v1",
     "FictionTales.cast-groups.v1",
     "FictionTales.cinema-scenes.v1",
+    "FictionTales.cinema-progress.v1",
     "FictionTales.places.v1",
     "FictionTales.place-draft.v1",
     "FictionTales.world-entries.v1",
@@ -1134,11 +1136,16 @@
   }
 
   function workspaceTitleForHash(hash) {
-    if (hash.startsWith("#project-stories")) return "Stories — FictionTale";
+    if (hash.startsWith("#project-stories")) {
+      return hash.split("/")[2] === "preview"
+        ? "Story Preview — FictionTale"
+        : "Stories — FictionTale";
+    }
     if (hash.startsWith("#project-characters")) return "Characters — FictionTale";
     if (hash.startsWith("#project-worldbuilding")) return "World Building — FictionTale";
     if (hash.startsWith("#project-planning")) return "Planning — FictionTale";
     if (hash.startsWith("#project-scene-studio")) return "Scene Studio — FictionTale";
+    if (hash.startsWith("#fictioncinema")) return "FictionCinema — FictionTale";
     if (hash.startsWith("#project-settings")) return "Settings — FictionTale";
     return "Project Overview — FictionTale";
   }
@@ -1151,6 +1158,7 @@
       location.hash.startsWith("#project-worldbuilding") ||
       location.hash.startsWith("#project-planning") ||
       location.hash.startsWith("#project-scene-studio") ||
+      location.hash.startsWith("#fictioncinema") ||
       location.hash.startsWith("#project-settings");
 
     const routeKind = workspaceRoute ? "workspace" : projectRoute ? "library" : "landing";
@@ -1216,9 +1224,15 @@
       if (routeKind === "library") {
         document.querySelector("#project-library-title")?.focus({ preventScroll: true });
       } else if (routeKind === "workspace") {
-        const heading = location.hash === "#project-overview"
-          ? document.querySelector("#workspace-project-title")
-          : document.querySelector("#workspace-module-title");
+        const heading = location.hash.split("/")[2] === "preview"
+          ? document.querySelector("#story-preview-title")
+          : location.hash.startsWith("#project-scene-studio")
+            ? document.querySelector("#scene-studio-title")
+            : location.hash.startsWith("#fictioncinema")
+              ? document.querySelector("#fictioncinema-title")
+            : location.hash === "#project-overview"
+              ? document.querySelector("#workspace-project-title")
+              : document.querySelector("#workspace-module-title");
         heading?.focus({ preventScroll: true });
       } else if (routeChanged) {
         document.querySelector("#hero-title")?.focus({ preventScroll: true });

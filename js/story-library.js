@@ -2,7 +2,13 @@
   "use strict";
 
   const STORIES_KEY = "FictionTales.stories.v1";
+  const CINEMA_LIBRARY_KEY = "FictionTales.cinema-library.v1";
+  const CINEMA_SCENES_KEY = "FictionTales.cinema-scenes.v1";
   const DELETED_KEY = "FictionTales.recently-deleted.v1";
+  const WRITING_RECOVERY_KEY = "FictionTales.writing-recovery.v1";
+  const WRITING_GOALS_KEY = "FictionTales.writing-goals.v1";
+  const STORY_VERSIONS_KEY = "FictionTales.story-versions.v1";
+  const MAX_STORY_VERSIONS = 10;
   let pendingDeleteId = "";
   let viewMode = "grid";
   let lastOpenedStoryId = "";
@@ -17,10 +23,16 @@
   let pendingWritingFocusTimer = 0;
   let writingEditorState = null;
   let writingPendingRoute = "";
+  let writingToolsSession = null;
+  let pendingWritingFind = null;
+  let writingToolsRefreshTimer = 0;
 
   function clearWritingResizeHandler() {
     if (!writingResizeHandler) return;
     window.removeEventListener("resize", writingResizeHandler);
+    if (window.visualViewport) {
+      window.visualViewport.removeEventListener("resize", writingResizeHandler);
+    }
     writingResizeHandler = null;
   }
 
@@ -84,6 +96,117 @@
     return saved;
   }
 
+  function readCinemaLibrarySettings(project) {
+    const library = window.FictionTaleProjectLibrary;
+    const value = project && library
+      ? library.readProject(project.id, CINEMA_LIBRARY_KEY, {})
+      : {};
+    if (!value || typeof value !== "object" || Array.isArray(value) ||
+        (value.publishedStoryIds !== undefined && !Array.isArray(value.publishedStoryIds))) {
+      return { settings: null, error: "FictionCinema publishing settings are unavailable or invalid. Existing data was left unchanged." };
+    }
+    return {
+      settings: {
+        ...value,
+        publishedStoryIds: [...new Set((value.publishedStoryIds || [])
+          .filter(function (id) { return typeof id === "string" && id.trim(); })
+          .map(function (id) { return id.trim(); }))],
+        publishingUpdatedAt: value.publishingUpdatedAt &&
+          typeof value.publishingUpdatedAt === "object" && !Array.isArray(value.publishingUpdatedAt)
+          ? value.publishingUpdatedAt
+          : {}
+      },
+      error: ""
+    };
+  }
+
+  function storyHasReaderScenes(project, story) {
+    const library = window.FictionTaleProjectLibrary;
+    if (!project || !story || !library) return false;
+    const chapterIds = new Set((Array.isArray(story.chapterMeta) ? story.chapterMeta : [])
+      .map(function (chapter) { return chapter && chapter.chapterId; })
+      .filter(function (chapterId) { return typeof chapterId === "string" && chapterId.trim(); }));
+    if (!chapterIds.size) return false;
+    const collection = library.readProject(project.id, CINEMA_SCENES_KEY, {});
+    const organization = collection && collection[story.id];
+    if (!organization || organization.version !== 3 || !Array.isArray(organization.chapters)) return false;
+    return organization.chapters.some(function (chapter) {
+      return chapter && chapterIds.has(chapter.id) && Array.isArray(chapter.scenes) &&
+        chapter.scenes.some(function (scene) {
+          return scene && typeof scene.id === "string" && scene.id.trim();
+        });
+    });
+  }
+
+  function isCinemaDraft(project, storyId) {
+    const library = window.FictionTaleProjectLibrary;
+    const stories = project && library
+      ? library.readProject(project.id, STORIES_KEY, [])
+      : [];
+    const source = Array.isArray(stories)
+      ? stories.find(function (entry) { return entry && entry.id === storyId; })
+      : null;
+    return Boolean(source && (source.isDraft === true ||
+      source.status === "draft" || source.progress === "draft"));
+  }
+
+  function isStoryReaderReady(project, story, settings) {
+    return Boolean(story && settings &&
+      settings.publishedStoryIds.includes(story.id) &&
+      !isCinemaDraft(project, story.id) &&
+      typeof story.title === "string" && story.title.trim() &&
+      storyHasReaderScenes(project, story));
+  }
+
+  async function setCinemaPublication(project, storyId, publish) {
+    const library = window.FictionTaleProjectLibrary;
+    const story = readStories(project).find(function (entry) { return entry.id === storyId; });
+    if (!project || !story || !library) {
+      showStatus("The story could not be found. FictionCinema publishing was not changed.");
+      return;
+    }
+    const current = readCinemaLibrarySettings(project);
+    if (!current.settings) {
+      showStatus(current.error);
+      return;
+    }
+    if (publish && (isCinemaDraft(project, story.id) ||
+        !story.title.trim() || !storyHasReaderScenes(project, story))) {
+      showStatus("Add a stable chapter and Scene Studio scene, and resolve any draft-only status before marking this story Reader-Ready.");
+      return;
+    }
+    const ids = current.settings.publishedStoryIds.filter(function (id) { return id !== storyId; });
+    if (publish) ids.push(storyId);
+    const now = new Date().toISOString();
+    const updated = {
+      ...current.settings,
+      publishedStoryIds: ids,
+      publishingUpdatedAt: { ...current.settings.publishingUpdatedAt, [storyId]: now }
+    };
+    if (!library.writeProject(project.id, CINEMA_LIBRARY_KEY, updated)) {
+      showStatus("FictionCinema publishing could not be saved. Check browser storage and try again.");
+      return;
+    }
+    const storage = window.FictionTaleStorage;
+    const storageKey = "FictionTales.projects." + project.id + ".cinema-library.v1";
+    try {
+      if (!storage || typeof storage.flush !== "function" || typeof storage.verify !== "function") {
+        throw new Error("Project storage verification is unavailable.");
+      }
+      await storage.flush();
+      if (!await storage.verify(storageKey, updated)) {
+        throw new Error("The publishing change could not be verified.");
+      }
+    } catch (error) {
+      console.error("Could not verify FictionCinema publishing settings.", error);
+      showStatus("The Reader-Ready change could not be verified. Check browser storage before continuing.");
+      render();
+      return;
+    }
+    render();
+    showStatus(publish ? "Story marked Reader-Ready in FictionCinema." : "Story removed from FictionCinema.");
+  }
+
   function readDeleted(project) {
     const library = window.FictionTaleProjectLibrary;
     const deleted = project && library ? library.readProject(project.id, DELETED_KEY, []) : [];
@@ -111,6 +234,204 @@
     return countWords(prose);
   }
 
+  function manuscriptVisibleText(text) {
+    return String(text || "")
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
+      .replace(/<\/?(?:u|s|del)>/gi, "")
+      .replace(/^(?:#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+|\d+[.)][ \t]+)/gm, "")
+      .replace(/^\s*(?:(?:\*\s*){3,}|-{3,}|_{3,})\s*$/gm, "")
+      .replace(/(\*\*|__|~~|\*|_)/g, "");
+  }
+
+  function countManuscriptCharacters(text) {
+    return manuscriptVisibleText(text).length;
+  }
+
+  function countManuscriptParagraphs(text) {
+    return String(text || "").split(/\r?\n\s*\r?\n+/).reduce(function (count, block) {
+      const lines = block.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean);
+      if (!lines.length || lines.every(function (line) {
+        return /^(?:(?:\*\s*){3,}|-{3,}|_{3,})$/.test(line);
+      })) return count;
+      if (lines.every(function (line) { return /^#{1,6}[ \t]+/.test(line); })) return count;
+      if (lines.every(function (line) { return /^(?:[-*+]|\d+[.)])[ \t]+/.test(line); })) {
+        return count + lines.length;
+      }
+      if (lines.some(function (line) {
+        return /!\[[^\]]*\]\([^)]+\)/.test(line) || manuscriptVisibleText(line).trim();
+      })) return count + 1;
+      return count;
+    }, 0);
+  }
+
+  function localDateKey(date) {
+    const value = date || new Date();
+    return value.getFullYear() + "-" + String(value.getMonth() + 1).padStart(2, "0") +
+      "-" + String(value.getDate()).padStart(2, "0");
+  }
+
+  function getWritingToolsSession(projectId, storyId) {
+    if (!writingToolsSession || writingToolsSession.projectId !== projectId ||
+        writingToolsSession.storyId !== storyId) {
+      writingToolsSession = {
+        projectId: projectId,
+        storyId: storyId,
+        open: false,
+        findQuery: "",
+        findScope: "chapter",
+        findResults: [],
+        findTotal: 0,
+        findIndex: -1,
+        dailyRefreshPromise: null,
+        previewVersionId: ""
+      };
+    }
+    return writingToolsSession;
+  }
+
+  function chapterBodyForTools(chapter, storyId, currentState) {
+    if (currentState && currentState.storyId === storyId &&
+        currentState.chapterId === chapter.chapterId) return currentState.draft;
+    return splitEditorBody(chapter.sectionText).text;
+  }
+
+  function manuscriptStats(text) {
+    const words = countManuscriptWords(text);
+    return {
+      words: words,
+      characters: countManuscriptCharacters(text),
+      paragraphs: countManuscriptParagraphs(text),
+      readingMinutes: words ? Math.ceil(words / 200) : 0
+    };
+  }
+
+  function storyStats(story, currentState) {
+    const chapters = getChapterViews(story);
+    const bodies = chapters.length
+      ? chapters.map(function (chapter) {
+          return chapterBodyForTools(chapter, story.id, currentState);
+        })
+      : [story.text || ""];
+    const text = bodies.join("\n\n");
+    return {
+      ...manuscriptStats(text),
+      chapters: chapters.length
+    };
+  }
+
+  function projectWordCount(project, currentState) {
+    return readStories(project).reduce(function (total, story) {
+      const chapters = getChapterViews(story);
+      if (!chapters.length) {
+        return total + countManuscriptWords(story.text || "");
+      }
+      return total + chapters.reduce(function (chapterTotal, chapter) {
+        return chapterTotal + countManuscriptWords(
+          chapterBodyForTools(chapter, story.id, currentState)
+        );
+      }, 0);
+    }, 0);
+  }
+
+  function readWritingGoalRecord(projectId) {
+    const library = window.FictionTaleProjectLibrary;
+    if (!library || !projectId) return { available: false, value: null };
+    const value = library.readProject(projectId, WRITING_GOALS_KEY, null);
+    if (value === null) {
+      return {
+        available: true,
+        value: { version: 1, dailyTarget: 0, dailyDate: "", baselineWords: 0 }
+      };
+    }
+    if (!value || typeof value !== "object" || Array.isArray(value) ||
+        value.version !== 1 || !Number.isFinite(value.dailyTarget) ||
+        !Number.isFinite(value.baselineWords) ||
+        typeof value.dailyDate !== "string") {
+      return { available: false, value: null };
+    }
+    return { available: true, value: value };
+  }
+
+  async function writeWritingGoalRecord(projectId, value) {
+    const library = window.FictionTaleProjectLibrary;
+    if (!library || !library.writeProject(projectId, WRITING_GOALS_KEY, value)) {
+      throw new Error("Browser storage rejected the writing goal.");
+    }
+    const storage = window.FictionTaleStorage;
+    if (storage && typeof storage.flush === "function") await storage.flush();
+    const storageKey = "FictionTales.projects." + projectId + ".writing-goals.v1";
+    if (storage && typeof storage.verify === "function" &&
+        !(await storage.verify(storageKey, value))) {
+      throw new Error("The writing goal could not be verified in browser storage.");
+    }
+  }
+
+  function readStoryVersions(projectId, storyId, chapterId) {
+    const library = window.FictionTaleProjectLibrary;
+    if (!library || !projectId) return { available: false, versions: [] };
+    const records = library.readProject(projectId, STORY_VERSIONS_KEY, []);
+    if (!Array.isArray(records)) return { available: false, versions: [] };
+    return {
+      available: true,
+      versions: records.filter(function (record) {
+        return record && record.version === 1 && record.projectId === projectId &&
+          record.storyId === storyId && record.chapterId === chapterId &&
+          typeof record.versionId === "string" && typeof record.body === "string" &&
+          typeof record.createdAt === "string";
+      }).sort(function (left, right) {
+        return right.createdAt.localeCompare(left.createdAt);
+      })
+    };
+  }
+
+  async function appendStoryVersion(projectId, storyId, chapterId, body, chapterTitle) {
+    const library = window.FictionTaleProjectLibrary;
+    if (!library) throw new Error("Project storage is unavailable.");
+    const existing = library.readProject(projectId, STORY_VERSIONS_KEY, []);
+    if (!Array.isArray(existing)) {
+      throw new Error("Existing version history could not be read safely.");
+    }
+    const matching = existing.filter(function (record) {
+      return record && record.version === 1 && record.projectId === projectId &&
+        record.storyId === storyId && record.chapterId === chapterId &&
+        typeof record.versionId === "string" &&
+        typeof record.body === "string" && typeof record.createdAt === "string";
+    }).sort(function (left, right) {
+      return left.createdAt.localeCompare(right.createdAt);
+    });
+    const keepIds = new Set(matching.slice(-(MAX_STORY_VERSIONS - 1)).map(function (record) {
+      return record.versionId;
+    }));
+    const retained = existing.filter(function (record) {
+      const isMatchingVersion = record && record.version === 1 &&
+        record.projectId === projectId && record.storyId === storyId &&
+        record.chapterId === chapterId && typeof record.versionId === "string" &&
+        typeof record.body === "string";
+      return !isMatchingVersion || keepIds.has(record.versionId);
+    });
+    const next = retained.concat({
+      version: 1,
+      versionId: createId(),
+      projectId: projectId,
+      storyId: storyId,
+      chapterId: chapterId,
+      chapterTitle: chapterTitle || "Untitled chapter",
+      body: body,
+      wordCount: countManuscriptWords(body),
+      createdAt: new Date().toISOString()
+    });
+    if (!library.writeProject(projectId, STORY_VERSIONS_KEY, next)) {
+      throw new Error("Browser storage rejected the manuscript version.");
+    }
+    const storage = window.FictionTaleStorage;
+    if (storage && typeof storage.flush === "function") await storage.flush();
+    const storageKey = "FictionTales.projects." + projectId + ".story-versions.v1";
+    if (storage && typeof storage.verify === "function" &&
+        !(await storage.verify(storageKey, next))) {
+      throw new Error("The manuscript version could not be verified in browser storage.");
+    }
+  }
+
   function splitEditorBody(sectionText) {
     const heading = String(sectionText || "").match(/^#{1,2}[ \t]+[^\r\n]*(?:\r?\n|$)/);
     const body = heading ? sectionText.slice(heading[0].length) : String(sectionText || "");
@@ -128,6 +449,125 @@
     return Boolean(state && state.draft !== state.saved);
   }
 
+  function writingRecoveryId(storyId, chapterId) {
+    return JSON.stringify([storyId, chapterId]);
+  }
+
+  function readWritingRecovery(projectId, storyId, chapterId) {
+    const library = window.FictionTaleProjectLibrary;
+    if (!library || !projectId) return null;
+    const records = library.readProject(projectId, WRITING_RECOVERY_KEY, {});
+    if (!records || typeof records !== "object" || Array.isArray(records)) return null;
+    const record = records[writingRecoveryId(storyId, chapterId)];
+    return record && record.version === 1 &&
+      record.storyId === storyId && record.chapterId === chapterId &&
+      typeof record.draft === "string" ? record : null;
+  }
+
+  function writeWritingRecoverySnapshot(state) {
+    if (!state || !editorIsDirty(state)) return Promise.resolve(true);
+    const library = window.FictionTaleProjectLibrary;
+    if (!library) return Promise.reject(new Error("Project storage is unavailable."));
+    const existing = library.readProject(state.projectId, WRITING_RECOVERY_KEY, {});
+    if (!existing || typeof existing !== "object" || Array.isArray(existing)) {
+      return Promise.reject(new Error("The writing recovery data could not be read safely."));
+    }
+    const recoveryId = writingRecoveryId(state.storyId, state.chapterId);
+    const record = {
+      version: 1,
+      projectId: state.projectId,
+      storyId: state.storyId,
+      chapterId: state.chapterId,
+      baseText: state.saved,
+      draft: state.draft,
+      updatedAt: new Date().toISOString()
+    };
+    const next = { ...existing, [recoveryId]: record };
+    if (!library.writeProject(state.projectId, WRITING_RECOVERY_KEY, next)) {
+      return Promise.reject(new Error("Browser storage rejected the recovery copy."));
+    }
+    const storage = window.FictionTaleStorage;
+    const storageKey = "FictionTales.projects." + state.projectId + ".writing-recovery.v1";
+    return Promise.resolve(storage && typeof storage.flush === "function"
+      ? storage.flush()
+      : undefined).then(function () {
+      if (storage && typeof storage.verify === "function") {
+        return Promise.resolve(storage.verify(storageKey, next)).then(function (verified) {
+          if (!verified) throw new Error("The recovery copy could not be verified in browser storage.");
+          return true;
+        });
+      }
+      return true;
+    }).then(function (verified) {
+      state.recoveryStatus = "saved";
+      state.recoveryMessage = "";
+      const message = document.querySelector("[data-writing-recovery-error]");
+      if (message) {
+        message.textContent = "";
+        message.hidden = true;
+      }
+      updateEditorStatus();
+      return verified;
+    });
+  }
+
+  function scheduleWritingRecovery(state) {
+    if (!state || !editorIsDirty(state)) return;
+    window.clearTimeout(state.recoveryTimer);
+    state.recoveryStatus = "pending";
+    updateEditorStatus();
+    state.recoveryTimer = window.setTimeout(function () {
+      state.recoveryWrite = Promise.resolve(state.recoveryWrite).catch(function () {}).then(function () {
+        return writeWritingRecoverySnapshot(state);
+      }).catch(function (error) {
+        state.recoveryStatus = "error";
+        state.recoveryMessage = error instanceof Error ? error.message : String(error);
+        updateEditorStatus();
+        const message = document.querySelector("[data-writing-recovery-error]");
+        if (message) {
+          message.textContent = "The recovery copy could not be saved. Keep this tab open and save your manuscript before leaving. " +
+            state.recoveryMessage;
+          message.hidden = false;
+        }
+        return false;
+      });
+    }, 350);
+  }
+
+  async function clearWritingRecovery(state) {
+    if (!state) return true;
+    window.clearTimeout(state.recoveryTimer);
+    if (state.recoveryWrite) await state.recoveryWrite.catch(function () {});
+    const library = window.FictionTaleProjectLibrary;
+    if (!library) throw new Error("Project storage is unavailable.");
+    const records = library.readProject(state.projectId, WRITING_RECOVERY_KEY, {});
+    if (!records || typeof records !== "object" || Array.isArray(records)) {
+      throw new Error("The writing recovery data could not be read safely.");
+    }
+    const recoveryId = writingRecoveryId(state.storyId, state.chapterId);
+    if (!Object.prototype.hasOwnProperty.call(records, recoveryId)) return true;
+    const nextRecords = { ...records };
+    delete nextRecords[recoveryId];
+    if (!library.writeProject(state.projectId, WRITING_RECOVERY_KEY, nextRecords)) {
+      throw new Error("Browser storage rejected the recovery-copy removal.");
+    }
+    const storage = window.FictionTaleStorage;
+    const storageKey = "FictionTales.projects." + state.projectId + ".writing-recovery.v1";
+    if (storage && typeof storage.flush === "function") await storage.flush();
+    if (storage && typeof storage.verify === "function" &&
+        !(await storage.verify(storageKey, nextRecords))) {
+      throw new Error("The recovery-copy removal could not be verified.");
+    }
+    state.recoveryStatus = "";
+    state.recoveryMessage = "";
+    const message = document.querySelector("[data-writing-recovery-error]");
+    if (message) {
+      message.textContent = "";
+      message.hidden = true;
+    }
+    return true;
+  }
+
   function updateEditorStatus() {
     const state = writingEditorState;
     const details = document.querySelector("#story-details");
@@ -138,7 +578,11 @@
     if (status) {
       const labels = {
         saved: "Saved",
-        unsaved: "Unsaved changes",
+        unsaved: state.recoveryStatus === "saved"
+          ? "Unsaved changes · recovery copy saved"
+          : state.recoveryStatus === "error"
+            ? "Unsaved changes · recovery unavailable"
+            : "Unsaved changes",
         saving: "Saving…",
         error: "Save failed — your changes are still here"
       };
@@ -156,19 +600,15 @@
   }
 
   function pushEditorHistory(state) {
-    if (!state || !state.textarea) return;
+    if (!state || !state.surface) return;
     window.clearTimeout(state.historyTimer);
     const snapshot = {
-      value: state.textarea.value,
-      start: state.textarea.selectionStart,
-      end: state.textarea.selectionEnd,
-      direction: state.textarea.selectionDirection
+      value: state.draft,
+      bookmark: captureEditorBookmark(state.surface)
     };
     const current = state.history[state.historyIndex];
     if (current && current.value === snapshot.value) {
-      current.start = snapshot.start;
-      current.end = snapshot.end;
-      current.direction = snapshot.direction;
+      current.bookmark = snapshot.bookmark;
       return;
     }
     state.history = state.history.slice(0, state.historyIndex + 1);
@@ -179,183 +619,543 @@
   }
 
   function restoreEditorHistory(state, direction) {
-    if (!state || !state.textarea) return;
+    if (!state || !state.surface) return;
     pushEditorHistory(state);
     const nextIndex = state.historyIndex + direction;
     if (nextIndex < 0 || nextIndex >= state.history.length) return;
     state.historyIndex = nextIndex;
     const snapshot = state.history[nextIndex];
-    state.textarea.value = snapshot.value;
-    state.textarea.setSelectionRange(snapshot.start, snapshot.end, snapshot.direction);
     state.draft = snapshot.value;
+    state.surface.innerHTML = renderManuscript(state.draft);
+    restoreEditorBookmark(state, snapshot.bookmark);
+    state.surface.focus();
     state.status = editorIsDirty(state) ? "unsaved" : "saved";
-    const preview = document.querySelector("[data-writing-preview]");
-    if (preview) preview.innerHTML = renderManuscript(state.leading + state.draft + state.trailing);
-    setEditorSelectionState(state.textarea);
+    setEditorSelectionState(state.surface);
     const error = document.querySelector("[data-writing-save-error]");
     if (error) {
       error.hidden = true;
       error.textContent = "";
     }
     state.errorMessage = "";
+    scheduleWritingToolsRefresh(state);
+    scheduleWritingRecovery(state);
     updateEditorStatus();
   }
 
-  function editorReplaceSelection(textarea, replacement, selectInserted) {
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    textarea.setRangeText(replacement, start, end, selectInserted ? "select" : "end");
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  function isInsideEditor(surface, node) {
+    return Boolean(node && (node === surface || surface.contains(node)));
   }
 
-  function toggleInlineFormatting(textarea, open, close) {
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selected = textarea.value.slice(start, end);
-    const before = textarea.value.slice(0, start);
-    const after = textarea.value.slice(end);
-    const nestedBoldInsteadOfItalic = open === "*" && before.endsWith("**") && after.startsWith("**");
-    const selectionIsWrapped = selected && before.endsWith(open) && after.startsWith(close) &&
-      !nestedBoldInsteadOfItalic;
-    if (selectionIsWrapped) {
-      const wrapperStart = start - open.length;
-      const wrapperEnd = end + close.length;
-      textarea.setRangeText(selected, wrapperStart, wrapperEnd, "select");
-      textarea.setSelectionRange(wrapperStart, wrapperStart + selected.length);
-    } else if (selected && selected.startsWith(open) && selected.endsWith(close) &&
-        selected.length >= open.length + close.length) {
-      const inner = selected.slice(open.length, selected.length - close.length);
-      textarea.setRangeText(inner, start, end, "select");
-      textarea.setSelectionRange(start, start + inner.length);
-    } else if (selected) {
-      textarea.setRangeText(open + selected + close, start, end, "select");
-      textarea.setSelectionRange(start + open.length, end + open.length);
-    } else {
-      const insertion = open + close;
-      textarea.setRangeText(insertion, start, end, "end");
-      textarea.setSelectionRange(start + open.length, start + open.length);
+  function cloneEditorSelection(surface) {
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount ||
+        !isInsideEditor(surface, selection.anchorNode) ||
+        !isInsideEditor(surface, selection.focusNode)) return null;
+    return selection.getRangeAt(0).cloneRange();
+  }
+
+  function restoreEditorSelection(state, preserveFocus) {
+    if (!state || !state.surface) return;
+    const selection = window.getSelection();
+    const range = state.selectionRange;
+    if (!selection || !range ||
+        !isInsideEditor(state.surface, range.startContainer) ||
+        !isInsideEditor(state.surface, range.endContainer)) return;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    if (!preserveFocus) state.surface.focus();
+  }
+
+  function currentEditorRange(state, preserveFocus) {
+    if (!state || !state.surface) return null;
+    const current = cloneEditorSelection(state.surface);
+    if (current) {
+      state.selectionRange = current.cloneRange();
+      return current;
     }
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
-    textarea.focus();
+    restoreEditorSelection(state, preserveFocus);
+    return state.selectionRange ? state.selectionRange.cloneRange() : null;
   }
 
-  function selectedLineRange(textarea) {
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const value = textarea.value;
-    const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-    const nextBreak = value.indexOf("\n", end);
-    const lineEnd = nextBreak === -1 ? value.length : nextBreak;
-    return { start: lineStart, end: lineEnd, text: value.slice(lineStart, lineEnd) };
-  }
-
-  function toggleBlockFormatting(textarea, prefix, headingLevel, setHeading) {
-    const range = selectedLineRange(textarea);
-    const lines = range.text.split("\n");
-    const headingPattern = /^#{3,6}[ \t]+/;
-    const listPrefixPattern = /^(?:[-*+][ \t]+|\d+[.)][ \t]+)/;
-    const requestedListPattern = prefix === "1. " ? /^\d+[.)][ \t]+/ : /^[-*+][ \t]+/;
-    const allPrefixed = !setHeading && lines.every(function (line) {
-      if (headingLevel) return headingPattern.test(line);
-      if (prefix === "1. ") return requestedListPattern.test(line);
-      if (prefix === "- ") return /^[-*+][ \t]+/.test(line);
-      return line.startsWith(prefix);
-    });
-    const prefixLengths = [];
-    const transformed = lines.map(function (line, index) {
-      let previousPrefix = "";
-      let nextPrefix = "";
-      if (headingLevel || setHeading) {
-        const heading = line.match(headingPattern);
-        previousPrefix = heading ? heading[0] : "";
-        const content = line.slice(previousPrefix.length);
-        nextPrefix = setHeading
-          ? (headingLevel > 0 ? "#".repeat(headingLevel) + " " : "")
-          : (allPrefixed ? "" : "#".repeat(headingLevel) + " ");
-        prefixLengths.push([previousPrefix.length, nextPrefix.length]);
-        return nextPrefix + content;
+  function editorTextOffset(surface, node, offset) {
+    const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+    let total = 0;
+    while (walker.nextNode()) {
+      const textNode = walker.currentNode;
+      if (textNode === node) return total + Math.max(0, offset);
+      if (node.nodeType === Node.ELEMENT_NODE && node.contains(textNode)) {
+        const precedingChildren = Array.from(node.childNodes).slice(0, offset);
+        const localOffset = precedingChildren.reduce(function (length, child) {
+          return length + (child.textContent || "").length;
+        }, 0);
+        return total + localOffset;
       }
-      const currentPrefix = prefix === "1. " || prefix === "- "
-        ? (line.match(listPrefixPattern)?.[0] || "")
-        : (line.startsWith(prefix) ? prefix : "");
-      previousPrefix = currentPrefix;
-      const content = line.slice(previousPrefix.length);
-      nextPrefix = allPrefixed
-        ? ""
-        : prefix === "1. " ? (index + 1) + ". " : prefix;
-      prefixLengths.push([previousPrefix.length, nextPrefix.length]);
-      return nextPrefix + content;
-    }).join("\n");
-    const originalStart = textarea.selectionStart;
-    const originalEnd = textarea.selectionEnd;
-    function mapPosition(position) {
-      let lineStart = range.start;
-      let delta = 0;
-      for (let index = 0; index < lines.length; index += 1) {
-        const lineEnd = lineStart + lines[index].length;
-        const oldPrefix = prefixLengths[index][0];
-        const newPrefix = prefixLengths[index][1];
-        if (position >= lineStart && position <= lineEnd) {
-          const withinLine = position - lineStart;
-          if (withinLine <= oldPrefix) return lineStart + delta + newPrefix;
-          return position + delta + newPrefix - oldPrefix;
-        }
-        delta += newPrefix - oldPrefix;
-        lineStart = lineEnd + 1;
-      }
-      return position + delta;
+      total += (textNode.nodeValue || "").length;
     }
-    textarea.setRangeText(transformed, range.start, range.end, "select");
-    textarea.setSelectionRange(mapPosition(originalStart), mapPosition(originalEnd));
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
-    textarea.focus();
+    return total;
   }
 
-  function setEditorSelectionState(textarea) {
-    const state = writingEditorState;
-    if (!state || state.textarea !== textarea) return;
-    state.selection = {
-      start: textarea.selectionStart,
-      end: textarea.selectionEnd,
-      direction: textarea.selectionDirection
+  function captureEditorBookmark(surface) {
+    const range = cloneEditorSelection(surface);
+    if (!range) return { start: 0, end: 0 };
+    return {
+      start: editorTextOffset(surface, range.startContainer, range.startOffset),
+      end: editorTextOffset(surface, range.endContainer, range.endOffset)
     };
-    const selected = textarea.value.slice(state.selection.start, state.selection.end);
+  }
+
+  function editorPointAtOffset(surface, targetOffset, bias) {
+    const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+    let remaining = Math.max(0, targetOffset);
+    let last = null;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      last = node;
+      const length = (node.nodeValue || "").length;
+      if (remaining < length || (remaining === 0 && targetOffset === 0) ||
+          (remaining === length && bias === "backward")) {
+        return { node: node, offset: remaining };
+      }
+      remaining -= length;
+    }
+    return last
+      ? { node: last, offset: (last.nodeValue || "").length }
+      : { node: surface, offset: 0 };
+  }
+
+  function restoreEditorBookmark(state, bookmark) {
+    if (!state || !state.surface) return;
+    const selection = window.getSelection();
+    if (!selection) return;
+    const startOffset = bookmark ? bookmark.start : 0;
+    const endOffset = bookmark ? bookmark.end : 0;
+    const start = editorPointAtOffset(state.surface, startOffset, "forward");
+    const end = editorPointAtOffset(state.surface, endOffset,
+      startOffset === endOffset ? "forward" : "backward");
+    const range = document.createRange();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    state.selectionRange = range.cloneRange();
+  }
+
+  function closestEditorElement(node, selector, surface) {
+    let element = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+    while (element && element !== surface) {
+      if (element.matches(selector)) return element;
+      element = element.parentElement;
+    }
+    return null;
+  }
+
+  function selectedEditorParagraphs(surface, range) {
+    const paragraphs = Array.from(surface.querySelectorAll("p,h1,h2,h3,h4,h5,h6"));
+    if (range.collapsed) {
+      const current = closestEditorElement(range.startContainer, "p,h1,h2,h3,h4,h5,h6", surface);
+      if (current) return [current];
+      const child = surface.childNodes[range.startOffset];
+      const fallback = child && child.nodeType === Node.ELEMENT_NODE
+        ? child.matches("p,h1,h2,h3,h4,h5,h6")
+          ? child
+          : child.querySelector("p,h1,h2,h3,h4,h5,h6")
+        : null;
+      return fallback ? [fallback] : paragraphs.slice(0, 1);
+    }
+    const selectionStart = editorTextOffset(surface, range.startContainer, range.startOffset);
+    const selectionEnd = editorTextOffset(surface, range.endContainer, range.endOffset);
+    return paragraphs.filter(function (paragraph) {
+      const paragraphStart = editorTextOffset(surface, paragraph, 0);
+      const paragraphEnd = editorTextOffset(surface, paragraph, paragraph.childNodes.length);
+      return selectionStart < paragraphEnd && selectionEnd > paragraphStart;
+    });
+  }
+
+  function selectedEditorListBlocks(surface, range) {
+    const blocks = Array.from(surface.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li"));
+    if (range.collapsed) {
+      const current = closestEditorElement(range.startContainer, "p,h1,h2,h3,h4,h5,h6,li", surface);
+      if (current) return [current];
+      return [];
+    }
+    const selectionStart = editorTextOffset(surface, range.startContainer, range.startOffset);
+    const selectionEnd = editorTextOffset(surface, range.endContainer, range.endOffset);
+    return blocks.filter(function (block) {
+      const blockStart = editorTextOffset(surface, block, 0);
+      const blockEnd = editorTextOffset(surface, block, block.childNodes.length);
+      return selectionStart < blockEnd && selectionEnd > blockStart;
+    }).filter(function (block) {
+      return block.tagName === "LI" ||
+        !closestEditorElement(block, "li", surface);
+    });
+  }
+
+  function selectedEditorTextNodes(surface, range) {
+    if (range.collapsed) return [];
+    const selectionStart = editorTextOffset(surface, range.startContainer, range.startOffset);
+    const selectionEnd = editorTextOffset(surface, range.endContainer, range.endOffset);
+    const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+    const selected = [];
+    let offset = 0;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const nodeEnd = offset + (node.nodeValue || "").length;
+      if (selectionStart < nodeEnd && selectionEnd > offset) selected.push(node);
+      offset = nodeEnd;
+    }
+    return selected;
+  }
+
+  function pressedState(states) {
+    if (!states.length || !states.some(Boolean)) return "false";
+    return states.every(Boolean) ? "true" : "mixed";
+  }
+
+  function serializeInlineNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || "";
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+    const tag = node.tagName.toLowerCase();
+    if (tag === "br") return "\n";
+    if (tag === "img") {
+      const source = safeImageSource(node.getAttribute("src"));
+      if (!source) return node.getAttribute("alt") || "";
+      const alt = (node.getAttribute("alt") || "").replace(/([\\\]])/g, "\\$1");
+      return "![" + alt + "](" + source.replace(/[()]/g, "\\$&") + ")";
+    }
+    const content = Array.from(node.childNodes).map(serializeInlineNode).join("");
+    if (tag === "strong" || tag === "b") return "**" + content + "**";
+    if (tag === "em" || tag === "i") return "*" + content + "*";
+    if (tag === "u") return "<u>" + content + "</u>";
+    if (tag === "del" || tag === "s" || tag === "strike") return "~~" + content + "~~";
+    return content;
+  }
+
+  function serializeEditorNodes(nodes) {
+    const output = [];
+    let inline = "";
+    function flushInline() {
+      if (inline) output.push(inline);
+      inline = "";
+    }
+    Array.from(nodes).forEach(function (node) {
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        inline += serializeInlineNode(node);
+        return;
+      }
+      const tag = node.tagName.toLowerCase();
+      if (tag === "hr") {
+        flushInline();
+        output.push("***");
+      } else if (tag === "blockquote" || tag === "ul" || tag === "ol" ||
+          /^h[1-6]$/.test(tag) || tag === "p" ||
+          (tag === "div" && node.querySelector("p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol"))) {
+        flushInline();
+        output.push(serializeEditorBlock(node));
+      } else {
+        inline += serializeInlineNode(node);
+      }
+    });
+    flushInline();
+    return output.filter(Boolean).join("\n\n");
+  }
+
+  function serializeEditorBlock(element) {
+    const tag = element.tagName.toLowerCase();
+    if (tag === "blockquote") {
+      const content = serializeEditorNodes(element.childNodes);
+      return content.split("\n").map(function (line) { return line ? "> " + line : ">"; }).join("\n");
+    }
+    if (tag === "ul" || tag === "ol") {
+      const items = Array.from(element.children).filter(function (child) {
+        return child.tagName === "LI";
+      });
+      return items.map(function (item, index) {
+        const content = serializeEditorNodes(item.childNodes).replace(/\n\n/g, "\n").trim();
+        return (tag === "ol" ? String(index + 1) + ". " : "- ") + content;
+      }).join("\n");
+    }
+    if (tag === "div" && element.querySelector("p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol")) {
+      return serializeEditorNodes(element.childNodes);
+    }
+    const content = Array.from(element.childNodes).map(serializeInlineNode).join("");
+    const heading = tag.match(/^h([3-6])$/);
+    return heading ? "#".repeat(Number(heading[1])) + " " + content : content;
+  }
+
+  function serializeEditorSurface(surface) {
+    return serializeEditorNodes(surface.childNodes).replace(/\r\n/g, "\n");
+  }
+
+  function applyEditorInput(state) {
+    state.draft = serializeEditorSurface(state.surface);
+    state.status = editorIsDirty(state) ? "unsaved" : "saved";
+    state.errorMessage = "";
+    const error = document.querySelector("[data-writing-save-error]");
+    if (error) {
+      error.hidden = true;
+      error.textContent = "";
+    }
+    scheduleWritingRecovery(state);
+    window.clearTimeout(state.historyTimer);
+    state.historyTimer = window.setTimeout(function () { pushEditorHistory(state); }, 350);
+    setEditorSelectionState(state.surface);
+    updateEditorStatus();
+    scheduleWritingToolsRefresh(state);
+  }
+
+  function rememberEditorSelection(state) {
+    if (!state || !state.surface) return;
+    const range = cloneEditorSelection(state.surface);
+    if (range) state.selectionRange = range;
+    setEditorSelectionState(state.surface);
+  }
+
+  function runEditorCommand(state, command) {
+    if (!currentEditorRange(state)) return;
+    state.surface.focus();
+    document.execCommand(command, false, null);
+    state.surface.dispatchEvent(new Event("input", { bubbles: true }));
+    rememberEditorSelection(state);
+    pushEditorHistory(state);
+  }
+
+  function setEditorHeading(state, level) {
+    const headingControl = document.querySelector("[data-writing-heading]");
+    const preserveHeadingFocus = document.activeElement === headingControl;
+    const range = currentEditorRange(state, true);
+    if (!range) return;
+    const bookmark = captureEditorBookmark(state.surface);
+    const paragraphs = selectedEditorParagraphs(state.surface, range);
+    if (!paragraphs.length) return;
+    paragraphs.forEach(function (paragraph) {
+      const tagName = level ? "h" + level : "p";
+      if (paragraph.tagName.toLowerCase() === tagName) return;
+      const replacement = document.createElement(tagName);
+      while (paragraph.firstChild) replacement.appendChild(paragraph.firstChild);
+      paragraph.replaceWith(replacement);
+    });
+    restoreEditorBookmark(state, bookmark);
+    if (preserveHeadingFocus) headingControl.focus({ preventScroll: true });
+    state.surface.dispatchEvent(new Event("input", { bubbles: true }));
+    rememberEditorSelection(state);
+    pushEditorHistory(state);
+  }
+
+  function setEditorQuote(state) {
+    const range = currentEditorRange(state);
+    if (!range) return;
+    const bookmark = captureEditorBookmark(state.surface);
+    const paragraphs = selectedEditorParagraphs(state.surface, range).filter(function (paragraph) {
+      return paragraph.tagName === "P";
+    });
+    if (!paragraphs.length) return;
+    const allQuoted = paragraphs.every(function (paragraph) {
+      return Boolean(closestEditorElement(paragraph, "blockquote", state.surface));
+    });
+    if (allQuoted) {
+      const groups = new Map();
+      paragraphs.forEach(function (paragraph) {
+        const quote = closestEditorElement(paragraph, "blockquote", state.surface);
+        if (!groups.has(quote)) groups.set(quote, new Set());
+        groups.get(quote).add(paragraph);
+      });
+      groups.forEach(function (selected, quote) {
+        const replacement = document.createDocumentFragment();
+        let pendingQuote = null;
+        Array.from(quote.childNodes).forEach(function (child) {
+          if (selected.has(child)) {
+            if (pendingQuote) {
+              replacement.appendChild(pendingQuote);
+              pendingQuote = null;
+            }
+            replacement.appendChild(child);
+          } else {
+            if (!pendingQuote) pendingQuote = document.createElement("blockquote");
+            pendingQuote.appendChild(child);
+          }
+        });
+        if (pendingQuote) replacement.appendChild(pendingQuote);
+        quote.replaceWith(replacement);
+      });
+    } else {
+      paragraphs.forEach(function (paragraph) {
+        if (closestEditorElement(paragraph, "blockquote", state.surface)) return;
+        const quote = document.createElement("blockquote");
+        paragraph.parentNode.insertBefore(quote, paragraph);
+        quote.appendChild(paragraph);
+      });
+    }
+    restoreEditorBookmark(state, bookmark);
+    state.surface.focus();
+    state.surface.dispatchEvent(new Event("input", { bubbles: true }));
+    rememberEditorSelection(state);
+    pushEditorHistory(state);
+  }
+
+  function rebuildSelectedList(list, selectedItems, targetType) {
+    const selected = new Set(selectedItems);
+    const fragment = document.createDocumentFragment();
+    let activeList = null;
+    let activeType = "";
+    function flushList() {
+      if (!activeList) return;
+      fragment.appendChild(activeList);
+      activeList = null;
+      activeType = "";
+    }
+    Array.from(list.children).forEach(function (item) {
+      if (item.tagName !== "LI") return;
+      const isSelected = selected.has(item);
+      const nextType = isSelected && targetType ? targetType : isSelected ? "" : list.tagName.toLowerCase();
+      if (!nextType) {
+        flushList();
+        const paragraph = document.createElement("p");
+        while (item.firstChild) paragraph.appendChild(item.firstChild);
+        fragment.appendChild(paragraph);
+        return;
+      }
+      if (!activeList || activeType !== nextType) {
+        flushList();
+        activeType = nextType;
+        activeList = document.createElement(nextType);
+      }
+      activeList.appendChild(item);
+    });
+    flushList();
+    list.replaceWith(fragment);
+  }
+
+  function setEditorList(state, listType) {
+    const range = currentEditorRange(state);
+    if (!range) return;
+    const bookmark = captureEditorBookmark(state.surface);
+    const blocks = selectedEditorListBlocks(state.surface, range);
+    if (!blocks.length) return;
+    const listTag = listType.toUpperCase();
+    const listItems = blocks.filter(function (block) { return block.tagName === "LI"; });
+    const paragraphBlocks = blocks.filter(function (block) { return block.tagName !== "LI"; });
+    if (listItems.length === blocks.length) {
+      const groups = new Map();
+      listItems.forEach(function (item) {
+        const list = item.parentElement;
+        if (!list || !["UL", "OL"].includes(list.tagName)) return;
+        if (!groups.has(list)) groups.set(list, []);
+        groups.get(list).push(item);
+      });
+      groups.forEach(function (items, list) {
+        const allSelected = Array.from(list.children).filter(function (child) {
+          return child.tagName === "LI";
+        }).every(function (child) { return items.includes(child); });
+        if (allSelected && list.tagName === listTag) {
+          rebuildSelectedList(list, items, null);
+        } else if (list.tagName !== listTag) {
+          rebuildSelectedList(list, items, listType);
+        }
+      });
+    } else {
+      const groups = new Map();
+      paragraphBlocks.forEach(function (block) {
+        const parent = block.parentElement;
+        if (!groups.has(parent)) groups.set(parent, []);
+        groups.get(parent).push(block);
+      });
+      groups.forEach(function (items, parent) {
+        items.sort(function (first, second) {
+          return Array.prototype.indexOf.call(parent.children, first) -
+            Array.prototype.indexOf.call(parent.children, second);
+        });
+        let group = [];
+        function wrapGroup() {
+          if (!group.length) return;
+          const list = document.createElement(listType);
+          parent.insertBefore(list, group[0]);
+          group.forEach(function (block) {
+            const item = document.createElement("li");
+            while (block.firstChild) item.appendChild(block.firstChild);
+            list.appendChild(item);
+            block.remove();
+          });
+          group = [];
+        }
+        items.forEach(function (block) {
+          if (block.parentElement !== parent) return;
+          if (group.length) {
+            const previous = group[group.length - 1];
+            const previousIndex = Array.prototype.indexOf.call(parent.children, previous);
+            const currentIndex = Array.prototype.indexOf.call(parent.children, block);
+            if (currentIndex !== previousIndex + 1) wrapGroup();
+          }
+          group.push(block);
+        });
+        wrapGroup();
+      });
+    }
+    restoreEditorBookmark(state, bookmark);
+    state.surface.focus();
+    state.surface.dispatchEvent(new Event("input", { bubbles: true }));
+    rememberEditorSelection(state);
+    pushEditorHistory(state);
+  }
+
+  function setEditorSelectionState(surface) {
+    const state = writingEditorState;
+    if (!state || state.surface !== surface) return;
+    const range = cloneEditorSelection(surface) || state.selectionRange;
+    if (range) state.selectionRange = range.cloneRange();
     const details = document.querySelector("#story-details");
-    [
-      ["bold", "**", "**"],
-      ["italic", "*", "*"],
-      ["underline", "<u>", "</u>"],
-      ["strikethrough", "~~", "~~"]
-    ].forEach(function (entry) {
+    if (!details) return;
+    const collapsed = !range || range.collapsed;
+    const inlineTags = {
+      bold: "strong,b",
+      italic: "em,i",
+      underline: "u",
+      strikethrough: "del,s,strike"
+    };
+    Object.keys(inlineTags).forEach(function (format) {
+      const button = details.querySelector('[data-writing-format="' + format + '"]');
+      if (!button) return;
+      let states = [];
+      if (range && collapsed) {
+        states = [Boolean(closestEditorElement(range.startContainer, inlineTags[format], surface))];
+      } else if (range) {
+        states = selectedEditorTextNodes(surface, range).map(function (node) {
+          return Boolean(closestEditorElement(node, inlineTags[format], surface));
+        });
+      }
+      button.setAttribute("aria-pressed", pressedState(states));
+    });
+    const paragraphs = range ? selectedEditorParagraphs(surface, range) : [];
+    const quoteButton = details.querySelector('[data-writing-format="quote"]');
+    if (quoteButton) {
+      quoteButton.setAttribute("aria-pressed", pressedState(paragraphs.map(function (paragraph) {
+        return Boolean(closestEditorElement(paragraph, "blockquote", surface));
+      })));
+    }
+    const listBlocks = range ? selectedEditorListBlocks(surface, range) : [];
+    [["unordered-list", "ul"], ["ordered-list", "ol"]].forEach(function (entry) {
       const button = details.querySelector('[data-writing-format="' + entry[0] + '"]');
       if (button) {
-        const before = textarea.value.slice(0, state.selection.start);
-        const after = textarea.value.slice(state.selection.end);
-        const nestedBoldInsteadOfItalic = entry[0] === "italic" &&
-          before.endsWith("**") && after.startsWith("**");
-        const selectedWrapped = Boolean(selected && selected.startsWith(entry[1]) &&
-          selected.endsWith(entry[2]));
-        const surroundingWrapped = Boolean(selected && before.endsWith(entry[1]) &&
-          after.startsWith(entry[2]) && !nestedBoldInsteadOfItalic);
-        button.setAttribute("aria-pressed", String(selectedWrapped || surroundingWrapped));
+        button.setAttribute("aria-pressed", pressedState(listBlocks.map(function (block) {
+          return Boolean(closestEditorElement(block, entry[1], surface));
+        })));
       }
     });
-    const line = selectedLineRange(textarea).text;
-    [
-      ["quote", /^>\s?/],
-      ["unordered-list", /^[-*+]\s+/],
-      ["ordered-list", /^\d+[.)]\s+/]
-    ].forEach(function (entry) {
-      const button = details.querySelector('[data-writing-format="' + entry[0] + '"]');
-      if (button) button.setAttribute("aria-pressed", String(entry[1].test(line)));
-    });
-    const heading = line.match(/^(#{3,6})[ \t]+/);
     const headingSelect = details.querySelector("[data-writing-heading]");
-    if (headingSelect) headingSelect.value = heading ? String(heading[1].length) : "";
+    if (headingSelect) {
+      const levels = paragraphs.map(function (paragraph) {
+        return /^H[3-6]$/.test(paragraph.tagName) ? paragraph.tagName.slice(1) : "";
+      });
+      headingSelect.value = !levels.length
+        ? "none"
+        : levels.every(function (level) { return level === levels[0]; })
+          ? (levels[0] || "normal")
+          : "mixed";
+    }
   }
 
-  async function persistEditorDraft(state) {
+  async function persistEditorDraft(state, options) {
     if (!state || !editorIsDirty(state)) return true;
+    const settings = options || {};
     if (state.editable === false) {
       state.status = "error";
       state.errorMessage = "This manuscript's chapter headings do not match its saved chapter records.";
@@ -377,6 +1177,26 @@
       const views = getChapterViews(story);
       const chapter = views.find(function (view) { return view.chapterId === state.chapterId; });
       if (!chapter || !chapter.extracted) throw new Error("This chapter is no longer available.");
+      let versionError = "";
+      if (!settings.skipVersionSnapshot) {
+        try {
+          await appendStoryVersion(project.id, story.id, state.chapterId, state.saved, chapter.title);
+        } catch (error) {
+          versionError = error instanceof Error ? error.message : String(error);
+        }
+      }
+      if (versionError && settings.requireVersionSnapshot) {
+        state.status = "error";
+        state.errorMessage = "The current version could not be preserved, so restoration was cancelled. " +
+          versionError;
+        updateEditorStatus();
+        const saveError = document.querySelector("[data-writing-save-error]");
+        if (saveError) {
+          saveError.textContent = state.errorMessage;
+          saveError.hidden = false;
+        }
+        return false;
+      }
       const heading = String(chapter.sectionText || "").match(/^#{1,2}[ \t]+[^\r\n]*(?:\r?\n|$)/);
       const headingLine = heading ? heading[0] : chapter.headingPrefix + " " + chapter.title + "\n";
       chapter.sectionText = headingLine + state.leading + state.draft + state.trailing;
@@ -398,12 +1218,40 @@
       state.saved = state.draft;
       state.status = "saved";
       state.errorMessage = "";
+      const versionMessage = document.querySelector("[data-writing-version-error]");
+      if (versionMessage) {
+        versionMessage.textContent = versionError
+          ? "The manuscript was saved, but its previous version could not be added to history: " + versionError
+          : "";
+        versionMessage.hidden = !versionError;
+      }
+      try {
+        await clearWritingRecovery(state);
+      } catch (recoveryError) {
+        state.recoveryStatus = "error";
+        state.recoveryMessage = recoveryError instanceof Error
+          ? recoveryError.message
+          : String(recoveryError);
+        state.errorMessage = "The manuscript was saved, but its old recovery copy could not be removed. " +
+          state.recoveryMessage;
+      }
       const errorMessage = document.querySelector("[data-writing-save-error]");
       if (errorMessage) {
-        errorMessage.textContent = "";
-        errorMessage.hidden = true;
+        errorMessage.textContent = state.errorMessage;
+        errorMessage.hidden = !state.errorMessage;
+      }
+      const recoveryError = document.querySelector("[data-writing-recovery-error]");
+      if (recoveryError && !state.recoveryMessage) {
+        recoveryError.textContent = "";
+        recoveryError.hidden = true;
       }
       updateEditorStatus();
+      const toolsPanel = document.querySelector("[data-writing-tools-panel]");
+      const toolsSession = getWritingToolsSession(project.id, story.id);
+      if (toolsPanel) {
+        refreshWritingToolStatistics(project, story, state, toolsSession, toolsPanel);
+        renderStoryVersionList(toolsPanel, project.id, story.id, chapter);
+      }
       return true;
     } catch (error) {
       console.error("Could not save the manuscript.", error);
@@ -1036,8 +1884,29 @@
     return location.hash.split("/")[2] === "writing";
   }
 
+  function isStoryPreviewRoute() {
+    return location.hash.split("/")[2] === "preview";
+  }
+
   function writingWorkspaceRoute(storyId, chapterId) {
     return "#project-stories/" + encodeURIComponent(storyId) + "/writing/" + encodeURIComponent(chapterId);
+  }
+
+  function storyPreviewRoute(storyId, mode, chapterId) {
+    const route = "#project-stories/" + encodeURIComponent(storyId) + "/preview/" + mode;
+    return mode === "chapter" && chapterId
+      ? route + "/" + encodeURIComponent(chapterId)
+      : route;
+  }
+
+  function selectedPreviewMode() {
+    const parts = location.hash.split("/");
+    return parts[3] === "chapter" ? "chapter" : "story";
+  }
+
+  function selectedPreviewChapterId() {
+    const parts = location.hash.split("/");
+    return parts[4] ? decodeURIComponent(parts[4]) : "";
   }
 
   function selectedChapterId() {
@@ -1179,6 +2048,1016 @@
     return output.join("");
   }
 
+  function collectVisibleEditorText(root) {
+    let text = "";
+    const segments = [];
+    const blockTags = new Set(["blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ol", "p", "ul"]);
+    function boundary() {
+      if (text && !text.endsWith("\n")) text += "\n";
+    }
+    function visit(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (!node.nodeValue) return;
+        const start = text.length;
+        text += node.nodeValue;
+        segments.push({ node: node, start: start, end: text.length });
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      const tag = node.tagName.toLowerCase();
+      const isBlock = blockTags.has(tag) || tag === "hr";
+      if (isBlock) boundary();
+      if (tag === "br" || tag === "hr") {
+        boundary();
+        return;
+      }
+      Array.from(node.childNodes).forEach(visit);
+      if (isBlock) boundary();
+    }
+    Array.from(root.childNodes).forEach(visit);
+    return { text: text, segments: segments };
+  }
+
+  function editorRangeForTextOffsets(visible, start, end) {
+    const startSegment = visible.segments.find(function (segment) {
+      return start >= segment.start && start < segment.end;
+    });
+    const endOffset = Math.max(start, end - 1);
+    const endSegment = visible.segments.find(function (segment) {
+      return endOffset >= segment.start && endOffset < segment.end;
+    });
+    if (!startSegment || !endSegment) return null;
+    const range = document.createRange();
+    range.setStart(startSegment.node, start - startSegment.start);
+    range.setEnd(endSegment.node, end - endSegment.start);
+    return range;
+  }
+
+  function renderWritingFindResults(panel, session) {
+    const list = panel.querySelector("[data-writing-find-results]");
+    const status = panel.querySelector("[data-writing-find-status]");
+    const count = panel.querySelector("[data-writing-find-count]");
+    const previous = panel.querySelector("[data-writing-find-previous]");
+    const next = panel.querySelector("[data-writing-find-next]");
+    if (!list || !status || !count || !previous || !next) return;
+    count.textContent = session.findTotal.toLocaleString();
+    previous.disabled = !session.findResults.length;
+    next.disabled = !session.findResults.length;
+    if (!session.findTotal) {
+      status.textContent = session.findQuery ? "No matches found." : "Enter text to search.";
+    } else {
+      status.textContent = "Match " + (session.findIndex + 1) + " of " +
+        session.findResults.length.toLocaleString() + " navigable" +
+        (session.findResults.length < session.findTotal
+          ? " (" + session.findTotal.toLocaleString() + " found)"
+          : "") + ". Select a result to navigate.";
+    }
+    list.innerHTML = session.findResults.slice(0, 250).map(function (match, index) {
+      return '<li><button type="button" class="writing-find-result' +
+        (index === session.findIndex ? ' is-active' : '') +
+        '" data-writing-find-result="' + index + '">' +
+        '<span>Chapter ' + String(match.chapterIndex + 1).padStart(2, "0") + '</span>' +
+        '<strong>' + escapeHtml(match.title || "Untitled chapter") + '</strong>' +
+        '<small>' + escapeHtml(match.snippet) + '</small></button></li>';
+    }).join("");
+    const overflow = panel.querySelector("[data-writing-find-overflow]");
+    if (overflow) {
+      const displayed = Math.min(250, session.findResults.length);
+      overflow.hidden = session.findTotal <= displayed;
+      overflow.textContent = "Showing the first " + displayed.toLocaleString() +
+        " of " + session.findResults.length.toLocaleString() + " navigable results.";
+    }
+  }
+
+  function searchManuscript(project, story, state, session, panel) {
+    const query = session.findQuery.trim();
+    session.findResults = [];
+    session.findTotal = 0;
+    session.findIndex = -1;
+    if (!query) {
+      renderWritingFindResults(panel, session);
+      return;
+    }
+    const chapters = getChapterViews(story);
+    const currentChapterId = state ? state.chapterId : selectedChapterId();
+    const scope = session.findScope === "story" ? chapters : chapters.filter(function (chapter) {
+      return chapter.chapterId === currentChapterId;
+    });
+    const expression = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+    const resultLimit = 10000;
+    scope.forEach(function (chapter) {
+      const body = chapterBodyForTools(chapter, story.id, state);
+      const holder = chapter.chapterId === currentChapterId && state && state.surface
+        ? state.surface
+        : document.createElement("div");
+      if (holder !== state?.surface) holder.innerHTML = renderManuscript(body);
+      const visible = collectVisibleEditorText(holder);
+      let match;
+      while ((match = expression.exec(visible.text)) !== null) {
+        const start = match.index;
+        const end = start + match[0].length;
+        session.findTotal += 1;
+        if (session.findResults.length < resultLimit) {
+          const snippetStart = Math.max(0, start - 42);
+          const snippetEnd = Math.min(visible.text.length, end + 42);
+          session.findResults.push({
+            chapterId: chapter.chapterId,
+            chapterIndex: chapter.index,
+            title: chapter.title,
+            start: start,
+            end: end,
+            snippet: visible.text.slice(snippetStart, snippetEnd).replace(/\n/g, " · ")
+          });
+        }
+        if (!match[0].length) expression.lastIndex += 1;
+      }
+    });
+    session.findIndex = session.findResults.length ? 0 : -1;
+    renderWritingFindResults(panel, session);
+  }
+
+  function selectWritingFindResult(state, match) {
+    if (!state || !state.surface || !match || state.chapterId !== match.chapterId) return false;
+    const visible = collectVisibleEditorText(state.surface);
+    const range = editorRangeForTextOffsets(visible, match.start, match.end);
+    if (!range) return false;
+    const selection = window.getSelection();
+    if (!selection) return false;
+    state.surface.focus();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    rememberEditorSelection(state);
+    const parent = range.startContainer.parentElement;
+    if (parent) parent.scrollIntoView({ block: "center", behavior: "smooth" });
+    return true;
+  }
+
+  function activateWritingFindResult(project, story, state, session, panel, index) {
+    if (!session.findResults.length) return;
+    const boundedIndex = (index + session.findResults.length) % session.findResults.length;
+    session.findIndex = boundedIndex;
+    const match = session.findResults[boundedIndex];
+    renderWritingFindResults(panel, session);
+    if (match.chapterId !== state?.chapterId) {
+      pendingWritingFind = {
+        projectId: project.id,
+        storyId: story.id,
+        chapterId: match.chapterId,
+        resultIndex: boundedIndex
+      };
+      session.open = true;
+      location.hash = writingWorkspaceRoute(story.id, match.chapterId);
+      return;
+    }
+    if (!selectWritingFindResult(state, match)) {
+      panel.querySelector("[data-writing-find-status]").textContent =
+        "The match was found, but its text could not be selected in the editor.";
+    }
+  }
+
+  function renderStoryVersionList(panel, projectId, storyId, chapter) {
+    const list = panel.querySelector("[data-writing-version-list]");
+    const message = panel.querySelector("[data-writing-version-message]");
+    if (!list || !message) return;
+    if (!chapter) {
+      list.replaceChildren();
+      message.textContent = "Create or select a chapter to view its saved versions.";
+      return;
+    }
+    const result = readStoryVersions(projectId, storyId, chapter.chapterId);
+    if (!result.available) {
+      list.replaceChildren();
+      message.textContent = "Version history is unavailable because its saved data could not be read safely.";
+      return;
+    }
+    list.innerHTML = result.versions.map(function (version) {
+      return '<li><button type="button" class="writing-version-entry" data-writing-version-preview="' +
+        escapeHtml(version.versionId) + '">' +
+        '<strong>' + escapeHtml(dateLabel(version.createdAt) || "Earlier version") + '</strong>' +
+        '<span>' + Number(version.wordCount || 0).toLocaleString() + ' words</span>' +
+        '</button></li>';
+    }).join("");
+    message.textContent = result.versions.length
+      ? "Showing up to " + MAX_STORY_VERSIONS + " saved versions for this chapter."
+      : "No saved versions yet. The previous saved text is captured when you save a manuscript change.";
+  }
+
+  function refreshWritingToolStatistics(project, story, state, session, panel) {
+    if (!panel) return;
+    const chapter = state
+      ? getChapterViews(story).find(function (entry) { return entry.chapterId === state.chapterId; })
+      : null;
+    const chapterText = state ? state.draft : chapter ? splitEditorBody(chapter.sectionText).text : "";
+    const chapterStats = manuscriptStats(chapterText);
+    const wholeStoryStats = storyStats(story, state);
+    const projectWords = projectWordCount(project, state);
+    const values = {
+      "chapter-words": chapterStats.words,
+      "chapter-characters": chapterStats.characters,
+      "chapter-paragraphs": chapterStats.paragraphs,
+      "chapter-reading-time": chapterStats.readingMinutes,
+      "story-words": wholeStoryStats.words,
+      "story-characters": wholeStoryStats.characters,
+      "story-paragraphs": wholeStoryStats.paragraphs,
+      "story-chapters": wholeStoryStats.chapters,
+      "story-reading-time": wholeStoryStats.readingMinutes
+    };
+    Object.keys(values).forEach(function (key) {
+      const element = panel.querySelector('[data-writing-stat="' + key + '"]');
+      if (element) element.textContent = Number(values[key]).toLocaleString();
+    });
+    const goalResult = readWritingGoalRecord(project.id);
+    const goalStatus = panel.querySelector("[data-writing-goal-status]");
+    const dailyProgress = panel.querySelector("[data-writing-daily-progress]");
+    const dailyMeter = panel.querySelector("[data-writing-daily-meter]");
+    const dailyTargetInput = panel.querySelector("[data-writing-daily-target]");
+    const storyTargetInput = panel.querySelector("[data-writing-story-target]");
+    const storyTarget = Number.isFinite(story.wordGoal) && story.wordGoal > 0 ? story.wordGoal : 0;
+    if (storyTargetInput && document.activeElement !== storyTargetInput) {
+      storyTargetInput.value = storyTarget ? String(storyTarget) : "";
+    }
+    const storyProgress = panel.querySelector("[data-writing-story-progress]");
+    const storyMeter = panel.querySelector("[data-writing-story-meter]");
+    if (storyProgress) {
+      storyProgress.textContent = storyTarget
+        ? wholeStoryStats.words.toLocaleString() + " of " + storyTarget.toLocaleString() +
+          " words (" + Math.min(100, Math.round(wholeStoryStats.words / storyTarget * 100)) + "%)"
+        : "No story word target set.";
+    }
+    if (storyMeter) {
+      storyMeter.max = storyTarget || 1;
+      storyMeter.value = storyTarget ? Math.min(wholeStoryStats.words, storyTarget) : 0;
+      storyMeter.setAttribute("aria-label", storyTarget
+        ? "Story word goal progress"
+        : "No story word goal set");
+    }
+    if (!goalResult.available) {
+      if (goalStatus) goalStatus.textContent = "Daily goal storage is unavailable or uses an unrecognized format.";
+      if (dailyTargetInput) dailyTargetInput.disabled = true;
+      if (dailyProgress) dailyProgress.textContent = "Progress unavailable.";
+      if (dailyMeter) dailyMeter.value = 0;
+      return;
+    }
+    const goal = goalResult.value;
+    if (dailyTargetInput && document.activeElement !== dailyTargetInput) {
+      dailyTargetInput.value = goal.dailyTarget > 0 ? String(goal.dailyTarget) : "";
+    }
+    if (goal.dailyTarget <= 0) {
+      if (goalStatus) goalStatus.textContent = "Daily goal is optional and currently turned off.";
+      if (dailyProgress) dailyProgress.textContent = "No daily target set.";
+      if (dailyMeter) {
+        dailyMeter.max = 1;
+        dailyMeter.value = 0;
+      }
+      return;
+    }
+    const today = localDateKey();
+    if (goal.dailyDate !== today) {
+      if (goalStatus) goalStatus.textContent = "Starting today’s progress baseline…";
+      if (dailyProgress) dailyProgress.textContent = "Updating daily baseline.";
+      if (dailyMeter) dailyMeter.value = 0;
+      if (!session.dailyRefreshPromise) {
+        const nextGoal = { ...goal, dailyDate: today, baselineWords: projectWords };
+        session.dailyRefreshPromise = writeWritingGoalRecord(project.id, nextGoal)
+          .then(function () {
+            session.dailyRefreshPromise = null;
+            refreshWritingToolStatistics(project, story, state, session, panel);
+          })
+          .catch(function (error) {
+            session.dailyRefreshPromise = null;
+            if (goalStatus) goalStatus.textContent =
+              "Daily progress could not be updated: " + (error instanceof Error ? error.message : String(error));
+          });
+      }
+      return;
+    }
+    const dailyWords = Math.max(0, projectWords - goal.baselineWords);
+    const dailyPercent = Math.min(100, Math.round(dailyWords / goal.dailyTarget * 100));
+    if (goalStatus) goalStatus.textContent = "Progress is net project-wide manuscript growth since the start of today.";
+    if (dailyProgress) {
+      dailyProgress.textContent = dailyWords.toLocaleString() + " of " +
+        goal.dailyTarget.toLocaleString() + " words (" + dailyPercent + "%)";
+    }
+    if (dailyMeter) {
+      dailyMeter.max = goal.dailyTarget;
+      dailyMeter.value = Math.min(dailyWords, goal.dailyTarget);
+      dailyMeter.setAttribute("aria-label", "Daily word goal progress");
+    }
+  }
+
+  function scheduleWritingToolsRefresh(state) {
+    window.clearTimeout(writingToolsRefreshTimer);
+    writingToolsRefreshTimer = window.setTimeout(function () {
+      if (!state || writingEditorState !== state) return;
+      const project = getProject();
+      if (!project || project.id !== state.projectId) return;
+      const story = readStories(project).find(function (entry) {
+        return entry.id === state.storyId;
+      });
+      if (!story) return;
+      const session = getWritingToolsSession(project.id, story.id);
+      const panel = document.querySelector("[data-writing-tools-panel]");
+      if (panel) refreshWritingToolStatistics(project, story, state, session, panel);
+    }, 180);
+  }
+
+  function safeManuscriptFilename(value) {
+    const name = String(value || "")
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "")
+      .replace(/[.]+$/g, "")
+      .slice(0, 100) || "manuscript";
+    return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name.split(".")[0])
+      ? "manuscript-" + name
+      : name;
+  }
+
+  function downloadManuscript(text, filename, mimeType) {
+    const blob = new Blob([String(text || "")], {
+      type: mimeType || "text/markdown;charset=utf-8"
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function exportImageSource(source) {
+    const safeSource = safeImageSource(source);
+    if (!safeSource || /^blob:/i.test(safeSource)) return "";
+    if (/^data:image\/(?:png|jpe?g|gif|webp|svg\+xml);base64,/i.test(safeSource)) {
+      return safeSource;
+    }
+    try {
+      const url = new URL(safeSource, location.href);
+      return url.origin === location.origin && (url.protocol === "http:" || url.protocol === "https:")
+        ? url.href
+        : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function renderedManuscriptMarkup(text, includeImages, standalone) {
+    const sourceText = String(text || "").replace(
+      /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g,
+      function (marker, alt, source) {
+        const supported = includeImages
+          ? standalone ? exportImageSource(source) : safeImageSource(source)
+          : "";
+        return supported ? marker : (alt ? "[Image: " + alt + "]" : "[Image]");
+      }
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderManuscript(sourceText);
+    container.querySelectorAll("img").forEach(function (image) {
+      const alt = image.getAttribute("alt") || "";
+      const source = includeImages
+        ? standalone ? exportImageSource(image.getAttribute("src")) : safeImageSource(image.getAttribute("src"))
+        : "";
+      if (!source) {
+        image.replaceWith(document.createTextNode(alt ? "[Image: " + alt + "]" : "[Image]"));
+        return;
+      }
+      image.setAttribute("src", source);
+    });
+    return container.innerHTML;
+  }
+
+  function renderedManuscriptText(markup) {
+    const container = document.createElement("div");
+    container.innerHTML = markup;
+    function textFor(node) {
+      if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || "";
+      if (node.nodeType !== Node.ELEMENT_NODE) return "";
+      const tag = node.tagName.toLowerCase();
+      if (tag === "img") {
+        const alt = node.getAttribute("alt") || "";
+        return alt ? "[Image: " + alt + "]" : "[Image]";
+      }
+      if (tag === "br") return "\n";
+      if (tag === "hr") return "\n[Scene break]\n\n";
+      const content = Array.from(node.childNodes).map(textFor).join("");
+      if (tag === "li") {
+        const parent = node.parentElement;
+        const siblings = parent ? Array.from(parent.children).filter(function (child) {
+          return child.tagName.toLowerCase() === "li";
+        }) : [];
+        const marker = parent && parent.tagName.toLowerCase() === "ol"
+          ? String(siblings.indexOf(node) + 1) + ". "
+          : "- ";
+        return marker + content.trim() + "\n";
+      }
+      if (/^h[1-6]$/.test(tag)) return content.trim() + "\n\n";
+      if (tag === "p") return content.trim() + "\n\n";
+      if (tag === "blockquote") {
+        return content.trim().split("\n").map(function (line) {
+          return line ? "    " + line : "";
+        }).join("\n") + "\n\n";
+      }
+      if (tag === "ul" || tag === "ol") return content + "\n";
+      return content;
+    }
+    return Array.from(container.childNodes).map(textFor).join("")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  function standaloneReadingHtml(story, sections, options, project) {
+    const rootStyle = getComputedStyle(document.documentElement);
+    const background = rootStyle.getPropertyValue("--color-background").trim() || "#fff";
+    const text = rootStyle.getPropertyValue("--color-text").trim() || "#111";
+    const muted = rootStyle.getPropertyValue("--color-muted").trim() || text;
+    const border = rootStyle.getPropertyValue("--color-border").trim() || "#ccc";
+    const accent = rootStyle.getPropertyValue("--color-accent").trim() || text;
+    const title = story.title || "Untitled story";
+    const author = typeof story.author === "string" ? story.author.trim() : "";
+    const cover = options.includeImages && project
+      ? exportImageSource(storyCover(project, story))
+      : "";
+    const introduction = [
+      '<header class="book-title">',
+      cover ? '<img class="book-cover" src="' + escapeHtml(cover) + '" alt="">' : "",
+      '<h1>' + escapeHtml(title) + '</h1>',
+      options.includeAuthor && author ? '<p class="book-author">' + escapeHtml(author) + '</p>' : "",
+      options.includeDescription && story.summary
+        ? '<p class="book-description">' + escapeHtml(story.summary) + '</p>' : "",
+      '</header>'
+    ].join("");
+    const chapters = sections.map(function (section, index) {
+      const chapterHeading = options.includeChapterTitles && section.chapterId
+        ? '<h2>' + escapeHtml(section.title || "Untitled chapter") + '</h2>'
+        : "";
+      const source = renderedManuscriptMarkup(section.body, options.includeImages, true);
+      return '<article class="book-chapter"' + (index ? ' data-page-break="true"' : "") + '>' +
+        chapterHeading + '<div class="book-prose">' + source + '</div></article>';
+    }).join("");
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<meta name="author" content="' + escapeHtml(options.includeAuthor ? author : "") + '">' +
+      '<meta name="description" content="' + escapeHtml(options.includeDescription ? story.summary || "" : "") + '">' +
+      '<title>' + escapeHtml(title) + '</title><style>' +
+      'body{margin:0;background:' + background + ';color:' + text + ';font:18px/1.75 Georgia,"Times New Roman",serif}' +
+      'main{width:min(44rem,calc(100% - 3rem));margin:3rem auto 6rem}' +
+      '.book-title{border-bottom:1px solid ' + border + ';margin-bottom:3rem;padding:1rem 0 2rem;text-align:center}' +
+      '.book-title h1,.book-chapter h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;line-height:1.15}' +
+      '.book-title h1{font-size:clamp(2.4rem,7vw,4rem);margin:.7rem 0}' +
+      '.book-chapter h2{font-size:2rem;margin:0 0 1.8rem}' +
+      '.book-author,.book-description{color:' + muted + '}.book-description{max-width:38rem;margin:1.5rem auto 0}' +
+      '.book-cover{display:block;max-width:min(100%,22rem);max-height:24rem;object-fit:contain;margin:0 auto 1.5rem}' +
+      '.book-chapter{margin:0 0 3rem}.book-prose{overflow-wrap:anywhere}' +
+      '.book-prose p{margin:0 0 1.1em}.book-prose blockquote{border-left:2px solid ' + accent +
+      ';color:' + muted + ';margin:1.2rem 0;padding-left:1rem}' +
+      '.book-prose img{display:block;max-width:100%;height:auto;margin:1.5rem auto}' +
+      '.book-prose hr{width:3rem;margin:2rem auto;border:0;border-top:1px solid ' + border + '}' +
+      '.book-prose ul,.book-prose ol{padding-left:1.5em}' +
+      '@page{margin:.75in}@media print{body{background:#fff;color:#111}.book-chapter[data-page-break="true"]{break-before:page}' +
+      '.book-prose img{max-height:9in;break-inside:avoid}h1,h2{break-after:avoid}p,li{orphans:3;widows:3}' +
+      'main{width:auto;margin:0}.book-title{padding-top:0}}' +
+      '</style></head><body><main>' + introduction + chapters + '</main></body></html>';
+  }
+
+  function plainTextExport(story, sections, options) {
+    const lines = [story.title || "Untitled story"];
+    if (options.includeAuthor && typeof story.author === "string" && story.author.trim()) {
+      lines.push("By " + story.author.trim());
+    }
+    if (options.includeDescription && story.summary) lines.push(story.summary);
+    sections.forEach(function (section) {
+      if (options.includeChapterTitles && section.chapterId) {
+        lines.push("", section.title || "Untitled chapter", "");
+      } else {
+        lines.push("");
+      }
+      lines.push(renderedManuscriptText(
+        renderedManuscriptMarkup(section.body, options.includeImages, false)
+      ));
+    });
+    return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+  }
+
+  function markdownExport(story, sections, options) {
+    function safeMarkdownText(value) {
+      const tags = [];
+      return String(value || "").replace(/<\/?(?:u|s|del)>/gi, function (tag) {
+        const token = "FTEXPORTTAG" + tags.length + "TOKEN";
+        tags.push(tag.toLowerCase());
+        return token;
+      }).replace(/</g, "&lt;")
+        .replace(/FTEXPORTTAG(\d+)TOKEN/g, function (token, index) {
+          return tags[Number(index)] || token;
+        });
+    }
+    const lines = ["# " + safeMarkdownText(story.title || "Untitled story")];
+    if (options.includeAuthor && typeof story.author === "string" && story.author.trim()) {
+      lines.push("", "By " + safeMarkdownText(story.author.trim()));
+    }
+    if (options.includeDescription && story.summary) lines.push("", safeMarkdownText(story.summary));
+    sections.forEach(function (section) {
+      if (options.includeChapterTitles && section.chapterId) {
+        lines.push("", "## " + safeMarkdownText(section.title || "Untitled chapter"), "");
+      } else {
+        lines.push("", "");
+      }
+      const body = section.body || "";
+      const imageHandledBody = options.includeImages
+        ? body
+        : body.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (match, alt) {
+            return alt ? "[Image: " + alt + "]" : "[Image]";
+          });
+      lines.push(safeMarkdownText(imageHandledBody));
+    });
+    return lines.join("\n").replace(/\n{4,}/g, "\n\n\n").trim() + "\n";
+  }
+
+  function printReadingHtml(html, title) {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return false;
+    let printRequested = false;
+    function requestPrint() {
+      if (printRequested || printWindow.closed) return;
+      printRequested = true;
+      printWindow.focus();
+      printWindow.print();
+    }
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.document.title = title;
+    printWindow.addEventListener("load", requestPrint, { once: true });
+    window.setTimeout(requestPrint, 500);
+    return true;
+  }
+
+  function renderWritingToolsMarkup(project, story, chapter, session) {
+    const goal = readWritingGoalRecord(project.id);
+    const dailyTarget = goal.available && goal.value.dailyTarget > 0
+      ? String(goal.value.dailyTarget)
+      : "";
+    const storyTarget = Number.isFinite(story.wordGoal) && story.wordGoal > 0
+      ? String(story.wordGoal)
+      : "";
+    const exportChapters = getChapterViews(story).filter(function (entry) {
+      return entry.extracted;
+    });
+    const exportChapterOptions = exportChapters.map(function (entry, index) {
+      return '<option value="' + escapeHtml(entry.chapterId) + '"' +
+        (chapter && entry.chapterId === chapter.chapterId ? " selected" : "") + '>' +
+        String(index + 1).padStart(2, "0") + " · " +
+        escapeHtml(entry.title || "Untitled chapter") + '</option>';
+    }).join("");
+    const hasAuthor = typeof story.author === "string" && story.author.trim();
+    return '<section class="writing-tools-panel" id="writing-tools-panel" data-writing-tools-panel aria-label="Writing workspace tools"' +
+      (session.open ? "" : " hidden") + '>' +
+      '<details class="writing-tools-section" open><summary>Manuscript statistics</summary>' +
+      '<div class="writing-tools-content">' +
+      '<div class="writing-stats-columns">' +
+      '<section aria-labelledby="writing-chapter-stats-title"><h3 id="writing-chapter-stats-title">Current chapter</h3>' +
+      '<dl class="writing-stats-list">' +
+      '<div><dt>Words</dt><dd data-writing-stat="chapter-words">0</dd></div>' +
+      '<div><dt>Characters (with spaces)</dt><dd data-writing-stat="chapter-characters">0</dd></div>' +
+      '<div><dt>Paragraphs</dt><dd data-writing-stat="chapter-paragraphs">0</dd></div>' +
+      '<div><dt>Reading time</dt><dd><span data-writing-stat="chapter-reading-time">0</span> min</dd></div>' +
+      '</dl></section>' +
+      '<section aria-labelledby="writing-story-stats-title"><h3 id="writing-story-stats-title">Whole story</h3>' +
+      '<dl class="writing-stats-list">' +
+      '<div><dt>Words</dt><dd data-writing-stat="story-words">0</dd></div>' +
+      '<div><dt>Characters (with spaces)</dt><dd data-writing-stat="story-characters">0</dd></div>' +
+      '<div><dt>Paragraphs</dt><dd data-writing-stat="story-paragraphs">0</dd></div>' +
+      '<div><dt>Chapters</dt><dd data-writing-stat="story-chapters">0</dd></div>' +
+      '<div><dt>Reading time</dt><dd><span data-writing-stat="story-reading-time">0</span> min</dd></div>' +
+      '</dl></section></div>' +
+      '<p class="writing-tools-note">Counts use manuscript text, exclude chapter boundary headings and formatting markers, and estimate reading at 200 words per minute.</p>' +
+      '</div></details>' +
+      '<details class="writing-tools-section"' + (session.findQuery ? " open" : "") + '><summary>Find in manuscript</summary>' +
+      '<div class="writing-tools-content">' +
+      '<form class="writing-find-form" data-writing-find-form>' +
+      '<label>Search text<input type="search" data-writing-find-query value="' + escapeHtml(session.findQuery) +
+      '" autocomplete="off"></label>' +
+      '<label>Search scope<select data-writing-find-scope>' +
+      '<option value="chapter"' + (session.findScope === "chapter" ? " selected" : "") + '>Current chapter</option>' +
+      '<option value="story"' + (session.findScope === "story" ? " selected" : "") + '>Entire story</option>' +
+      '</select></label>' +
+      '<button class="button button-secondary" type="submit">Find</button></form>' +
+      '<p class="writing-tools-note">Read-only search uses the rendered manuscript. Replace is unavailable because replacements across serialized formatting markers cannot yet be guaranteed safe.</p>' +
+      '<p class="writing-find-summary" aria-live="polite"><strong data-writing-find-count>0</strong> matches · <span data-writing-find-status role="status">Enter text to search.</span></p>' +
+      '<div class="writing-find-navigation"><button class="button button-secondary" type="button" data-writing-find-previous disabled>Previous match</button>' +
+      '<button class="button button-secondary" type="button" data-writing-find-next disabled>Next match</button></div>' +
+      '<ol class="writing-find-results" data-writing-find-results></ol>' +
+      '<p class="writing-tools-note" data-writing-find-overflow hidden></p>' +
+      '</div></details>' +
+      '<details class="writing-tools-section"><summary>Writing goals</summary>' +
+      '<div class="writing-tools-content">' +
+      '<form class="writing-goal-form" data-writing-story-goal-form>' +
+      '<label>Story word target<input type="number" min="0" max="100000000" step="1" data-writing-story-target value="' +
+      escapeHtml(storyTarget) + '" inputmode="numeric"></label>' +
+      '<button class="button button-secondary" type="submit">Save story target</button></form>' +
+      '<p class="writing-goal-progress" data-writing-story-progress>No story word target set.</p>' +
+      '<progress data-writing-story-meter max="1" value="0" aria-label="Story word goal progress"></progress>' +
+      '<form class="writing-goal-form" data-writing-daily-goal-form>' +
+      '<label>Daily word target<input type="number" min="0" max="1000000" step="1" data-writing-daily-target value="' +
+      escapeHtml(dailyTarget) + '" inputmode="numeric"' + (goal.available ? "" : " disabled") + '></label>' +
+      '<button class="button button-secondary" type="submit"' + (goal.available ? "" : " disabled") +
+      '>Save daily target</button></form>' +
+      '<p class="writing-goal-progress" data-writing-daily-progress>No daily target set.</p>' +
+      '<progress data-writing-daily-meter max="1" value="0" aria-label="Daily word goal progress"></progress>' +
+      '<p class="writing-tools-note" data-writing-goal-status role="status">' +
+      (goal.available ? "Goals are optional. A daily target tracks net project-wide manuscript growth." :
+        "Daily goal storage is unavailable or uses an unrecognized format.") + '</p>' +
+      '<p class="writing-tools-error" data-writing-goal-error role="alert" hidden></p>' +
+      '</div></details>' +
+      '<details class="writing-tools-section"><summary>Version history</summary>' +
+      '<div class="writing-tools-content">' +
+      '<p class="writing-tools-note">Saved manuscript versions are associated with this stable chapter ID. Unsaved drafts remain in recovery storage.</p>' +
+      '<ol class="writing-version-list" data-writing-version-list></ol>' +
+      '<p class="writing-tools-note" data-writing-version-message></p>' +
+      '<p class="writing-tools-error" data-writing-version-error role="alert" hidden></p>' +
+      '</div></details>' +
+      '<details class="writing-tools-section"><summary>Export manuscript</summary>' +
+      '<form class="writing-tools-content writing-export-form" data-writing-export-form>' +
+      '<label>Export scope<select data-writing-export-scope>' +
+      '<option value="story">Entire story</option>' +
+      '<option value="selected"' + (chapter && chapter.extracted ? " selected" : "") +
+      '>Selected chapters</option>' +
+      '</select></label>' +
+      '<label>Chapters<select data-writing-export-chapters multiple size="' +
+      Math.min(Math.max(exportChapters.length, 2), 5) + '" aria-describedby="writing-export-chapters-help"' +
+      (exportChapters.length ? "" : " disabled") + '>' + exportChapterOptions + '</select></label>' +
+      '<p class="writing-tools-note" id="writing-export-chapters-help">Use Ctrl or Command to select more than one chapter.</p>' +
+      '<label>Format<select data-writing-export-format><option value="txt">Plain text (.txt)</option>' +
+      '<option value="md">Markdown (.md)</option><option value="html">Standalone HTML (.html)</option>' +
+      '<option value="pdf">Print / Save as PDF</option></select></label>' +
+      '<fieldset><legend>Include in export</legend>' +
+      '<label><input type="checkbox" data-export-description checked> Story description</label>' +
+      '<label><input type="checkbox" data-export-chapter-titles checked> Chapter titles</label>' +
+      (hasAuthor
+        ? '<label><input type="checkbox" data-export-author checked> Author information</label>'
+        : '<p class="writing-tools-note">No author information is available for this story.</p>') +
+      '<label><input type="checkbox" data-export-images checked> Supported images</label>' +
+      '</fieldset>' +
+      '<button class="button button-secondary" type="submit"' + (!story.text ? " disabled" : "") +
+      '>Export saved manuscript</button>' +
+      '<a class="button button-secondary writing-preview-launch" href="' +
+      storyPreviewRoute(story.id, "story") + '">Preview full story</a>' +
+      '<p class="writing-tools-note">Exports and previews use saved manuscript content only. Image references that cannot be safely resolved are represented by their alt text.</p>' +
+      '<p class="writing-tools-error" data-writing-export-error role="alert" hidden></p>' +
+      '</form></details></section>' +
+      '<dialog class="writing-version-dialog" data-writing-version-dialog aria-labelledby="writing-version-dialog-title">' +
+      '<h2 id="writing-version-dialog-title">Previous manuscript version</h2>' +
+      '<p data-writing-version-meta></p>' +
+      '<div class="writing-version-preview writing-prose" data-writing-version-preview></div>' +
+      '<p class="writing-tools-error" data-writing-version-dialog-error role="alert" hidden></p>' +
+      '<div class="writing-version-dialog-actions">' +
+      '<button class="button button-primary" type="button" data-writing-version-restore>Restore this version</button>' +
+      '<button class="button button-secondary" type="button" data-writing-version-close>Close preview</button>' +
+      '</div></dialog>';
+  }
+
+  function bindWritingTools(project, story, chapter, state, session, details) {
+    const panel = details.querySelector("[data-writing-tools-panel]");
+    const toggle = details.querySelector("[data-writing-tools-toggle]");
+    if (!panel || !toggle) return;
+    toggle.addEventListener("click", function () {
+      session.open = !session.open;
+      panel.hidden = !session.open;
+      toggle.setAttribute("aria-expanded", String(session.open));
+      if (session.open) refreshWritingToolStatistics(project, story, state, session, panel);
+    });
+
+    refreshWritingToolStatistics(project, story, state, session, panel);
+    renderStoryVersionList(panel, project.id, story.id, chapter);
+    renderWritingFindResults(panel, session);
+
+    const findForm = panel.querySelector("[data-writing-find-form]");
+    findForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      session.findQuery = panel.querySelector("[data-writing-find-query]").value;
+      session.findScope = panel.querySelector("[data-writing-find-scope]").value;
+      searchManuscript(project, story, state, session, panel);
+    });
+    panel.querySelector("[data-writing-find-query]").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        findForm.requestSubmit();
+      }
+    });
+    panel.querySelector("[data-writing-find-previous]").addEventListener("click", function () {
+      activateWritingFindResult(project, story, state, session, panel, session.findIndex - 1);
+    });
+    panel.querySelector("[data-writing-find-next]").addEventListener("click", function () {
+      activateWritingFindResult(project, story, state, session, panel, session.findIndex + 1);
+    });
+    panel.querySelector("[data-writing-find-results]").addEventListener("click", function (event) {
+      const button = event.target.closest("[data-writing-find-result]");
+      if (button) {
+        activateWritingFindResult(
+          project, story, state, session, panel, Number(button.dataset.writingFindResult)
+        );
+      }
+    });
+
+    panel.querySelector("[data-writing-story-goal-form]").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const input = form.querySelector("[data-writing-story-target]");
+      const error = panel.querySelector("[data-writing-goal-error]");
+      const rawValue = input.value.trim();
+      const target = rawValue ? Number(rawValue) : 0;
+      if (!Number.isSafeInteger(target) || target < 0 || target > 100000000) {
+        error.textContent = "Enter a whole-number story target between 0 and 100,000,000.";
+        error.hidden = false;
+        input.focus();
+        return;
+      }
+      error.hidden = true;
+      const saveButton = form.querySelector("button[type=submit]");
+      saveButton.disabled = true;
+      try {
+        const stories = readStories(project);
+        const targetStory = stories.find(function (entry) { return entry.id === story.id; });
+        if (!targetStory) throw new Error("The story is no longer available.");
+        targetStory.wordGoal = target;
+        if (!writeStories(project, stories)) throw new Error("Browser storage rejected the story target.");
+        const storage = window.FictionTaleStorage;
+        if (storage && typeof storage.flush === "function") await storage.flush();
+        const key = "FictionTales.projects." + project.id + ".stories.v1";
+        if (storage && typeof storage.verify === "function" &&
+            !(await storage.verify(key, stories))) {
+          throw new Error("The story target could not be verified in browser storage.");
+        }
+        story.wordGoal = target;
+        refreshWritingToolStatistics(project, story, state, session, panel);
+        showStatus(target ? "Story word target saved." : "Story word target turned off.");
+      } catch (saveError) {
+        error.textContent = "The story target was not confirmed as saved. " +
+          (saveError instanceof Error ? saveError.message : String(saveError));
+        error.hidden = false;
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    panel.querySelector("[data-writing-daily-goal-form]").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const input = form.querySelector("[data-writing-daily-target]");
+      const error = panel.querySelector("[data-writing-goal-error]");
+      const rawValue = input.value.trim();
+      const target = rawValue ? Number(rawValue) : 0;
+      if (!Number.isSafeInteger(target) || target < 0 || target > 1000000) {
+        error.textContent = "Enter a whole-number daily target between 0 and 1,000,000.";
+        error.hidden = false;
+        input.focus();
+        return;
+      }
+      const current = readWritingGoalRecord(project.id);
+      if (!current.available) {
+        error.textContent = "The existing daily goal data could not be read safely.";
+        error.hidden = false;
+        return;
+      }
+      error.hidden = true;
+      const saveButton = form.querySelector("button[type=submit]");
+      saveButton.disabled = true;
+      try {
+        const today = localDateKey();
+        const shouldSetBaseline = target > 0 &&
+          (current.value.dailyTarget <= 0 || current.value.dailyDate !== today);
+        const nextGoal = {
+          ...current.value,
+          version: 1,
+          dailyTarget: target,
+          dailyDate: target ? today : "",
+          baselineWords: target
+            ? shouldSetBaseline ? projectWordCount(project, state) : current.value.baselineWords
+            : 0
+        };
+        await writeWritingGoalRecord(project.id, nextGoal);
+        refreshWritingToolStatistics(project, story, state, session, panel);
+        showStatus(target ? "Daily word target saved." : "Daily word target turned off.");
+      } catch (saveError) {
+        error.textContent = "The daily target was not confirmed as saved. " +
+          (saveError instanceof Error ? saveError.message : String(saveError));
+        error.hidden = false;
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    const exportForm = panel.querySelector("[data-writing-export-form]");
+    const exportScope = exportForm.querySelector("[data-writing-export-scope]");
+    const exportChapterSelect = exportForm.querySelector("[data-writing-export-chapters]");
+    const exportError = exportForm.querySelector("[data-writing-export-error]");
+    exportScope.addEventListener("change", function () {
+      exportChapterSelect.disabled = exportScope.value !== "selected" ||
+        !exportChapterSelect.options.length;
+    });
+    exportForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      exportError.hidden = true;
+      const storedStory = readStories(project).find(function (entry) { return entry.id === story.id; });
+      if (!storedStory || !storedStory.text.trim()) {
+        exportError.textContent = "The saved story is unavailable or has no manuscript content to export.";
+        exportError.hidden = false;
+        return;
+      }
+
+      const chapters = getChapterViews(storedStory).filter(function (entry) {
+        return entry.extracted;
+      });
+      let sections;
+      if (exportScope.value === "selected") {
+        const selectedIds = new Set(Array.from(exportChapterSelect.selectedOptions).map(function (option) {
+          return option.value;
+        }));
+        sections = chapters.filter(function (entry) {
+          return selectedIds.has(entry.chapterId);
+        });
+        if (!sections.length) {
+          exportError.textContent = "Select at least one saved chapter to export.";
+          exportError.hidden = false;
+          exportChapterSelect.focus();
+          return;
+        }
+      } else if (chapters.length) {
+        sections = chapters;
+      } else {
+        sections = [{
+          chapterId: "",
+          title: "",
+          body: storedStory.text
+        }];
+      }
+      sections = sections.map(function (entry) {
+        return {
+          chapterId: entry.chapterId || "",
+          title: entry.title || "",
+          position: Number.isInteger(entry.index) ? entry.index + 1 : 0,
+          body: entry.chapterId ? splitEditorBody(entry.sectionText).text : entry.body
+        };
+      });
+
+      const options = {
+        includeDescription: exportForm.querySelector("[data-export-description]").checked,
+        includeChapterTitles: exportForm.querySelector("[data-export-chapter-titles]").checked,
+        includeAuthor: Boolean(exportForm.querySelector("[data-export-author]") &&
+          exportForm.querySelector("[data-export-author]").checked),
+        includeImages: exportForm.querySelector("[data-export-images]").checked
+      };
+      const format = exportForm.querySelector("[data-writing-export-format]").value;
+      const chapterPart = sections.length === 1 && sections[0].chapterId
+        ? "-chapter-" + String(sections[0].position).padStart(2, "0") + "-" +
+          safeManuscriptFilename(sections[0].title)
+        : sections.length < chapters.length && sections.length
+          ? "-selected-chapters"
+          : "";
+      const baseFilename = safeManuscriptFilename(storedStory.title) + chapterPart;
+      const html = standaloneReadingHtml(storedStory, sections, options, project);
+      if (format === "pdf") {
+        if (!printReadingHtml(html, storedStory.title || "FictionTale manuscript")) {
+          exportError.textContent = "The print window was blocked. Allow pop-ups for FictionTale, then try again.";
+          exportError.hidden = false;
+          return;
+        }
+        showStatus("Print preview opened. Choose Save as PDF in the browser's print dialog.");
+      } else if (format === "html") {
+        downloadManuscript(html, baseFilename + ".html", "text/html;charset=utf-8");
+        showStatus("Standalone HTML manuscript exported.");
+      } else if (format === "txt") {
+        downloadManuscript(
+          plainTextExport(storedStory, sections, options),
+          baseFilename + ".txt",
+          "text/plain;charset=utf-8"
+        );
+        showStatus("Plain-text manuscript exported.");
+      } else {
+        downloadManuscript(
+          markdownExport(storedStory, sections, options),
+          baseFilename + ".md",
+          "text/markdown;charset=utf-8"
+        );
+        showStatus("Markdown manuscript exported.");
+      }
+    });
+
+    const versionDialog = details.querySelector("[data-writing-version-dialog]");
+    panel.querySelector("[data-writing-version-list]").addEventListener("click", function (event) {
+      const button = event.target.closest("[data-writing-version-preview]");
+      if (!button || !chapter) return;
+      const versions = readStoryVersions(project.id, story.id, chapter.chapterId);
+      const version = versions.versions.find(function (entry) {
+        return entry.versionId === button.dataset.writingVersionPreview;
+      });
+      if (!versions.available || !version) {
+        panel.querySelector("[data-writing-version-message]").textContent =
+          "That saved version is no longer available.";
+        return;
+      }
+      session.previewVersionId = version.versionId;
+      versionDialog.querySelector("[data-writing-version-meta]").textContent =
+        (dateLabel(version.createdAt) || "Earlier version") + " · " +
+        Number(version.wordCount || 0).toLocaleString() + " words · " +
+        (version.chapterTitle || chapter.title);
+      versionDialog.querySelector("[data-writing-version-preview]").innerHTML =
+        renderManuscript(version.body);
+      const restoreButton = versionDialog.querySelector("[data-writing-version-restore]");
+      restoreButton.disabled = Boolean(state && editorIsDirty(state));
+      const restoreError = versionDialog.querySelector("[data-writing-version-dialog-error]");
+      restoreError.textContent = state && editorIsDirty(state)
+        ? "Save or discard the current unsaved edits before restoring a saved version."
+        : "";
+      restoreError.hidden = !restoreError.textContent;
+      versionDialog.showModal();
+    });
+    versionDialog.querySelector("[data-writing-version-close]").addEventListener("click", function () {
+      versionDialog.close();
+    });
+    versionDialog.addEventListener("cancel", function (event) {
+      event.preventDefault();
+      versionDialog.close();
+    });
+    versionDialog.querySelector("[data-writing-version-restore]").addEventListener("click", async function (event) {
+      const restoreButton = event.currentTarget;
+      const restoreError = versionDialog.querySelector("[data-writing-version-dialog-error]");
+      if (!state || editorIsDirty(state)) {
+        restoreError.textContent = "Save or discard the current unsaved edits before restoring a saved version.";
+        restoreError.hidden = false;
+        restoreButton.disabled = true;
+        return;
+      }
+      const version = readStoryVersions(project.id, story.id, state.chapterId).versions.find(function (entry) {
+        return entry.versionId === session.previewVersionId;
+      });
+      if (!version) {
+        restoreError.textContent = "This saved version is no longer available.";
+        restoreError.hidden = false;
+        return;
+      }
+      if (version.body === state.saved) {
+        versionDialog.close();
+        showStatus("This version already matches the saved chapter.");
+        return;
+      }
+      restoreButton.disabled = true;
+      restoreError.hidden = true;
+      try {
+        const currentChapter = getChapterViews(readStories(project).find(function (entry) {
+          return entry.id === story.id;
+        }) || story).find(function (entry) { return entry.chapterId === state.chapterId; });
+        await appendStoryVersion(project.id, story.id, state.chapterId, state.saved,
+          currentChapter ? currentChapter.title : chapter.title);
+        state.draft = version.body;
+        state.surface.innerHTML = renderManuscript(state.draft);
+        state.selectionRange = null;
+        state.status = "unsaved";
+        state.errorMessage = "";
+        state.history = [
+          { value: state.saved, bookmark: { start: 0, end: 0 } },
+          { value: state.draft, bookmark: { start: 0, end: 0 } }
+        ];
+        state.historyIndex = state.history.length - 1;
+        scheduleWritingRecovery(state);
+        updateEditorStatus();
+        const saved = await persistEditorDraft(state, { skipVersionSnapshot: true });
+        if (!saved) {
+          versionDialog.close();
+          showStatus("The restored version remains an unsaved editor draft; the previous saved manuscript is unchanged.");
+          return;
+        }
+        versionDialog.close();
+        showStatus("The selected chapter version was restored. The replaced version is available in history.");
+        renderStoryVersionList(panel, project.id, story.id, chapter);
+      } catch (restoreFailure) {
+        restoreError.textContent = "The version was not restored. " +
+          (restoreFailure instanceof Error ? restoreFailure.message : String(restoreFailure));
+        restoreError.hidden = false;
+        restoreButton.disabled = false;
+        showStatus("The version was not restored; the saved manuscript is unchanged.");
+      }
+    });
+
+    if (pendingWritingFind && pendingWritingFind.projectId === project.id &&
+        pendingWritingFind.storyId === story.id && state &&
+        pendingWritingFind.chapterId === state.chapterId) {
+      const pending = pendingWritingFind;
+      pendingWritingFind = null;
+      window.requestAnimationFrame(function () {
+        const match = session.findResults[pending.resultIndex];
+        if (!match || !selectWritingFindResult(state, match)) {
+          const status = panel.querySelector("[data-writing-find-status]");
+          if (status) status.textContent = "The match was found, but its text could not be selected in the editor.";
+        }
+      });
+    }
+  }
+
   function renderWritingWorkspace(project, story) {
     const details = document.querySelector("#story-details");
     if (!details) return;
@@ -1195,12 +3074,13 @@
     const selected = chapters.find(function (chapter) {
       return chapter.chapterId === selectedChapterId();
     }) || chapters[0] || null;
+    const toolsSession = getWritingToolsSession(project.id, story.id);
     const boundaryMismatch = Boolean(selected &&
       (!selected.extracted || (Array.isArray(story.chapterMeta) &&
       story.chapterMeta.length !== chapters.length)));
     const compactLayout = window.matchMedia("(max-width: 1100px)").matches;
-    const mobileLayout = window.matchMedia("(max-width: 768px)").matches;
-    let navigationOpen = (Boolean(pendingChapterFocus) && mobileLayout) || !mobileLayout;
+    const tabletLayout = window.matchMedia("(max-width: 900px)").matches;
+    let navigationOpen = Boolean(pendingChapterFocus) || !tabletLayout;
     let inspectorOpen = !compactLayout;
     let focusMode = false;
     let restorePanels = { navigation: navigationOpen, inspector: inspectorOpen };
@@ -1211,6 +3091,8 @@
         writingEditorState.chapterId === selected.chapterId;
       if (!stateMatches) {
         const body = splitEditorBody(selected.sectionText);
+        const recovery = readWritingRecovery(project.id, story.id, selected.chapterId);
+        const availableRecovery = recovery && recovery.draft !== body.text ? recovery : null;
         writingEditorState = {
           projectId: project.id,
           storyId: story.id,
@@ -1222,13 +3104,18 @@
           draft: body.text,
           status: "saved",
           editable: !boundaryMismatch,
-          selection: { start: 0, end: 0, direction: "none" },
+          selectionRange: null,
+          recoveryAvailable: availableRecovery,
+          recoveryStatus: "",
+          recoveryMessage: "",
+          recoveryTimer: 0,
+          recoveryWrite: null,
           history: [],
           historyIndex: -1,
           historyTimer: 0,
-          textarea: null
+          surface: null
         };
-        writingEditorState.history.push({ value: body.text, start: 0, end: 0, direction: "none" });
+        writingEditorState.history.push({ value: body.text, bookmark: { start: 0, end: 0 } });
         writingEditorState.historyIndex = 0;
       }
       writingEditorState.route = location.hash;
@@ -1269,10 +3156,17 @@
       (selected
         ? '<button class="button button-primary writing-save-button" type="button" data-writing-save>Save</button>'
         : '') +
+      (selected
+        ? '<a class="button button-secondary" href="' +
+          storyPreviewRoute(story.id, "chapter", selected.chapterId) + '">Preview chapter</a>'
+        : '<a class="button button-secondary" href="' + storyPreviewRoute(story.id, "story") +
+          '">Preview story</a>') +
       '<button class="button button-secondary writing-panel-toggle" type="button" data-writing-toggle="navigation" aria-controls="writing-chapter-nav" aria-expanded="' + navigationOpen + '">Chapters</button>' +
       '<button class="button button-secondary writing-panel-toggle" type="button" data-writing-toggle="inspector" aria-controls="writing-inspector" aria-expanded="' + inspectorOpen + '">Context</button>' +
+      '<button class="button button-secondary" type="button" data-writing-tools-toggle aria-controls="writing-tools-panel" aria-expanded="' + toolsSession.open + '">Writing tools</button>' +
       '<button class="button button-secondary" type="button" data-writing-focus>Focus Mode</button>' +
       '</div></header>' +
+      renderWritingToolsMarkup(project, story, selected, toolsSession) +
       '<div class="writing-workspace-grid">' +
       '<aside class="writing-chapter-nav" id="writing-chapter-nav" aria-label="Chapter navigation">' +
       '<p class="writing-panel-kicker">Story</p><h2>' + escapeHtml(story.title) + '</h2>' +
@@ -1282,45 +3176,62 @@
         : '<p class="writing-panel-empty">No chapters have been added.</p>') +
       '</aside>' +
       '<section class="writing-reading-area" aria-labelledby="writing-chapter-title">' +
-      '<div class="writing-reading-topline"><span>Manuscript</span><span>Markdown source</span></div>' +
+      '<div class="writing-reading-topline"><span>Manuscript</span><span>Visual editing surface</span></div>' +
       (selected
         ? '<div class="writing-page writing-editor-page" data-chapter-id="' + escapeHtml(selected.chapterId) + '">' +
           '<p class="writing-page-position">Chapter ' + String(selected.index + 1).padStart(2, "0") + '</p>' +
           '<h2 id="writing-chapter-title">' + escapeHtml(selected.title || "Untitled chapter") + '</h2>' +
           '<div class="writing-editor-toolbar" role="toolbar" aria-label="Manuscript formatting">' +
+        '<div class="writing-format-group writing-format-group-style" role="group" aria-label="Text style"><span class="writing-format-group-label">Text style</span>' +
+        '<label class="writing-heading-control"><span>Paragraph style</span><select data-writing-heading aria-label="Set paragraph style or heading level"' + (boundaryMismatch ? ' disabled' : '') + '>' +
+        '<option value="none" disabled>Select a paragraph</option><option value="mixed" disabled>Mixed styles</option><option value="normal">Normal text</option><option value="3">Heading 3</option><option value="4">Heading 4</option><option value="5">Heading 5</option><option value="6">Heading 6</option></select></label></div>' +
+        '<div class="writing-format-group" role="group" aria-label="Text emphasis"><span class="writing-format-group-label">Text emphasis</span>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-format="bold" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Control+B Meta+B" title="Bold (Ctrl/⌘+B)"' + (boundaryMismatch ? ' disabled' : '') + '><strong>B</strong></button>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-format="italic" aria-label="Italic" aria-pressed="false" aria-keyshortcuts="Control+I Meta+I" title="Italic (Ctrl/⌘+I)"' + (boundaryMismatch ? ' disabled' : '') + '><em>I</em></button>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-format="underline" aria-label="Underline" aria-pressed="false" aria-keyshortcuts="Control+U Meta+U" title="Underline (Ctrl/⌘+U)"' + (boundaryMismatch ? ' disabled' : '') + '><u>U</u></button>' +
-          '<button class="button button-secondary writing-format-button" type="button" data-writing-format="strikethrough" aria-label="Strikethrough" aria-pressed="false" aria-keyshortcuts="Control+Shift+X Meta+Shift+X" title="Strikethrough (Ctrl/⌘+Shift+X)"' + (boundaryMismatch ? ' disabled' : '') + '>S</button>' +
-          '<label class="writing-heading-control">Heading <select data-writing-heading aria-label="Apply an in-chapter heading level"' + (boundaryMismatch ? ' disabled' : '') + '>' +
-          '<option value="">Normal text</option><option value="3">Heading 3</option><option value="4">Heading 4</option><option value="5">Heading 5</option><option value="6">Heading 6</option></select></label>' +
-          '<button class="button button-secondary writing-format-button" type="button" data-writing-format="quote" aria-label="Toggle blockquote" title="Toggle blockquote"' + (boundaryMismatch ? ' disabled' : '') + '>Quote</button>' +
-          '<button class="button button-secondary writing-format-button" type="button" data-writing-format="unordered-list" aria-label="Toggle bulleted list" title="Toggle bulleted list"' + (boundaryMismatch ? ' disabled' : '') + '>• List</button>' +
-          '<button class="button button-secondary writing-format-button" type="button" data-writing-format="ordered-list" aria-label="Toggle numbered list" title="Toggle numbered list"' + (boundaryMismatch ? ' disabled' : '') + '>1. List</button>' +
-          '<button class="button button-secondary writing-format-button" type="button" data-writing-format="scene-break" aria-label="Insert scene break" title="Insert scene break"' + (boundaryMismatch ? ' disabled' : '') + '>Scene break</button>' +
-          '<span class="writing-toolbar-separator" aria-hidden="true"></span>' +
+        '<button class="button button-secondary writing-format-button" type="button" data-writing-format="strikethrough" aria-label="Strikethrough" aria-pressed="false" aria-keyshortcuts="Control+Shift+X Meta+Shift+X" title="Strikethrough (Ctrl/⌘+Shift+X)"' + (boundaryMismatch ? ' disabled' : '') + '>S</button></div>' +
+        '<div class="writing-format-group" role="group" aria-label="Paragraph structure"><span class="writing-format-group-label">Paragraph structure</span>' +
+        '<button class="button button-secondary writing-format-button" type="button" data-writing-format="quote" aria-label="Toggle blockquote" title="Toggle blockquote" aria-pressed="false"' + (boundaryMismatch ? ' disabled' : '') + '>Quote</button>' +
+        '<button class="button button-secondary writing-format-button" type="button" data-writing-format="unordered-list" aria-label="Toggle bulleted list" title="Toggle bulleted list" aria-pressed="false"' + (boundaryMismatch ? ' disabled' : '') + '>• List</button>' +
+        '<button class="button button-secondary writing-format-button" type="button" data-writing-format="ordered-list" aria-label="Toggle numbered list" title="Toggle numbered list" aria-pressed="false"' + (boundaryMismatch ? ' disabled' : '') + '>1. List</button>' +
+        '<button class="button button-secondary writing-format-button" type="button" data-writing-format="scene-break" aria-label="Insert scene break" title="Insert scene break"' + (boundaryMismatch ? ' disabled' : '') + '>Scene break</button></div>' +
+        '<div class="writing-format-group" role="group" aria-label="Editing history"><span class="writing-format-group-label">History</span>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-undo aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl/⌘+Z)"' + (boundaryMismatch ? ' disabled' : '') + '>Undo</button>' +
-          '<button class="button button-secondary writing-format-button" type="button" data-writing-redo aria-label="Redo" aria-keyshortcuts="Control+Y Meta+Shift+Z" title="Redo (Ctrl+Y / ⌘+Shift+Z)"' + (boundaryMismatch ? ' disabled' : '') + '>Redo</button>' +
-          '</div>' +
+        '<button class="button button-secondary writing-format-button" type="button" data-writing-redo aria-label="Redo" aria-keyshortcuts="Control+Y Meta+Shift+Z" title="Redo (Ctrl+Y / ⌘+Shift+Z)"' + (boundaryMismatch ? ' disabled' : '') + '>Redo</button></div>' +
+        '</div>' +
           (boundaryMismatch
             ? '<p class="writing-editor-error" role="alert">This manuscript’s saved chapter records do not match its supported # and ## chapter boundaries. Editing is disabled to protect chapter content and metadata; make a backup and review the legacy format before continuing.</p>'
             : '') +
-          '<p class="writing-editor-help">Formatting is stored in the manuscript’s existing Markdown source. Use headings 3–6 within a chapter; headings 1–2 identify chapters. Chapter titles and metadata are managed separately.</p>' +
-          '<textarea class="writing-editor-input" data-writing-editor aria-label="Manuscript text for ' +
-          escapeHtml(selected.title || "Untitled chapter") + '" spellcheck="true"' + (boundaryMismatch ? ' readonly' : '') + '>' +
-          escapeHtml(writingEditorState.draft) + '</textarea>' +
-          '<details class="writing-preview"><summary>Rendered preview</summary><div class="writing-prose" data-writing-preview>' +
-          renderManuscript(writingEditorState.leading + writingEditorState.draft + writingEditorState.trailing) +
-          '</div></details>' +
+          '<p class="writing-editor-help">Formatting appears as you write and is saved in the manuscript’s existing format. Use headings 3–6 within a chapter; headings 1–2 identify chapters.</p>' +
+          (writingEditorState.recoveryAvailable
+            ? '<div class="writing-recovery-prompt" role="region" aria-label="Unsaved writing recovery">' +
+              '<p>An unsaved version of this chapter is available from ' +
+              escapeHtml(dateLabel(writingEditorState.recoveryAvailable.updatedAt) || "an earlier session") +
+              '. Your saved manuscript has not been changed.</p>' +
+              '<div><button class="button button-primary" type="button" data-writing-recovery-restore>Restore unsaved version</button>' +
+              '<button class="button button-secondary" type="button" data-writing-recovery-discard>Discard recovery copy</button></div></div>'
+            : '') +
+          '<div class="writing-prose writing-editor-input writing-editor-surface" data-writing-editor ' +
+          'contenteditable="' + (!boundaryMismatch) + '" role="textbox" aria-multiline="true" spellcheck="true" ' +
+          'aria-label="Manuscript text for ' + escapeHtml(selected.title || "Untitled chapter") + '"' +
+          (boundaryMismatch ? ' aria-readonly="true"' : '') + '>' +
+          renderManuscript(writingEditorState.draft) + '</div>' +
           '<p class="writing-editor-error" data-writing-save-error role="alert"' +
           (writingEditorState.errorMessage ? '' : ' hidden') + '>' +
           escapeHtml(writingEditorState.errorMessage || "") + '</p>' +
+          '<p class="writing-editor-error" data-writing-recovery-error role="alert"' +
+          (writingEditorState.recoveryMessage ? '' : ' hidden') + '>' +
+          escapeHtml(writingEditorState.recoveryMessage || "") + '</p>' +
           '<footer class="writing-status-bar" aria-label="Manuscript status">' +
           '<span>Chapter ' + String(selected.index + 1).padStart(2, "0") + ' · ' + escapeHtml(selected.title || "Untitled chapter") + '</span>' +
           '<span><span data-writing-word-count>' + countManuscriptWords(writingEditorState.draft).toLocaleString() + '</span> words</span>' +
           '<span data-writing-save-status data-state="' + writingEditorState.status + '" role="status">' +
           (writingEditorState.status === "error" ? "Save failed — your changes are still here" :
-            editorIsDirty(writingEditorState) ? "Unsaved changes" : "Saved") + '</span></footer>' +
+            editorIsDirty(writingEditorState)
+              ? writingEditorState.recoveryStatus === "saved"
+                ? "Unsaved changes · recovery copy saved"
+                : "Unsaved changes"
+              : "Saved") + '</span></footer>' +
           '</div>'
         : '<div class="writing-page writing-empty-page"><p class="writing-page-position">Manuscript</p>' +
           '<h2 id="writing-chapter-title">A place for your story</h2><div class="writing-prose">' +
@@ -1346,14 +3257,9 @@
     const workspace = details.querySelector(".writing-workspace");
     const navPanel = details.querySelector("#writing-chapter-nav");
     const inspectorPanel = details.querySelector("#writing-inspector");
-    const textarea = details.querySelector("[data-writing-editor]");
-    if (textarea && writingEditorState) {
-      writingEditorState.textarea = textarea;
-      textarea.setSelectionRange(
-        writingEditorState.selection.start,
-        writingEditorState.selection.end,
-        writingEditorState.selection.direction
-      );
+    const surface = details.querySelector("[data-writing-editor]");
+    if (surface && writingEditorState) {
+      writingEditorState.surface = surface;
     }
     function updatePanels() {
       workspace.dataset.navOpen = String(navigationOpen);
@@ -1377,7 +3283,7 @@
         }
         const panel = button.dataset.writingToggle;
         const next = panel === "navigation" ? !navigationOpen : !inspectorOpen;
-        if (window.matchMedia("(max-width: 768px)").matches && next) {
+        if (window.matchMedia("(max-width: 1100px)").matches && next) {
           navigationOpen = panel === "navigation";
           inspectorOpen = panel === "inspector";
         } else if (panel === "navigation") {
@@ -1401,57 +3307,16 @@
       }
       updatePanels();
     });
-    if (textarea && writingEditorState) {
+    if (surface && writingEditorState) {
       const state = writingEditorState;
       function rememberSelection() {
-        state.selection = {
-          start: textarea.selectionStart,
-          end: textarea.selectionEnd,
-          direction: textarea.selectionDirection
-        };
-        setEditorSelectionState(textarea);
+        rememberEditorSelection(state);
       }
-      function applyInline(open, close) {
-        toggleInlineFormatting(textarea, open, close);
-        pushEditorHistory(state);
-        rememberSelection();
-      }
-      function applyBlock(prefix, level, setHeading) {
-        const selection = document.activeElement === textarea
-          ? {
-            start: textarea.selectionStart,
-            end: textarea.selectionEnd,
-            direction: textarea.selectionDirection
-          }
-          : state.selection || {
-            start: textarea.selectionStart,
-            end: textarea.selectionEnd
-          };
-        textarea.setSelectionRange(selection.start, selection.end, selection.direction || "none");
-        toggleBlockFormatting(textarea, prefix, level, setHeading);
-        pushEditorHistory(state);
-        rememberSelection();
-      }
-      textarea.addEventListener("input", function () {
-        state.draft = textarea.value;
-        state.status = editorIsDirty(state) ? "unsaved" : "saved";
-        state.errorMessage = "";
-        const error = details.querySelector("[data-writing-save-error]");
-        if (error) {
-          error.hidden = true;
-          error.textContent = "";
-        }
-        const preview = details.querySelector("[data-writing-preview]");
-        if (preview) preview.innerHTML = renderManuscript(state.leading + state.draft + state.trailing);
-        window.clearTimeout(state.historyTimer);
-        state.historyTimer = window.setTimeout(function () { pushEditorHistory(state); }, 450);
-        updateEditorStatus();
+      surface.addEventListener("input", function () { applyEditorInput(state); });
+      ["keyup", "mouseup", "click", "focus"].forEach(function (eventName) {
+        surface.addEventListener(eventName, rememberSelection);
       });
-      ["keyup", "mouseup", "select", "focus"].forEach(function (eventName) {
-        textarea.addEventListener(eventName, rememberSelection);
-      });
-      textarea.addEventListener("blur", rememberSelection);
-      textarea.addEventListener("keydown", function (event) {
+      surface.addEventListener("keydown", function (event) {
         if (state.editable === false) return;
         if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
         const key = event.key.toLowerCase();
@@ -1463,80 +3328,118 @@
           restoreEditorHistory(state, -1);
         } else if (key === "b") {
           event.preventDefault();
-          applyInline("**", "**");
+          runEditorCommand(state, "bold");
         } else if (key === "i") {
           event.preventDefault();
-          applyInline("*", "*");
+          runEditorCommand(state, "italic");
         } else if (key === "u") {
           event.preventDefault();
-          applyInline("<u>", "</u>");
+          runEditorCommand(state, "underline");
         } else if (key === "x" && event.shiftKey) {
           event.preventDefault();
-          applyInline("~~", "~~");
+          runEditorCommand(state, "strikeThrough");
         }
       });
       details.querySelectorAll("[data-writing-format]").forEach(function (button) {
         button.addEventListener("mousedown", function (event) { event.preventDefault(); });
         button.addEventListener("click", function () {
           const format = button.dataset.writingFormat;
-          if (format === "bold") applyInline("**", "**");
-          else if (format === "italic") applyInline("*", "*");
-          else if (format === "underline") applyInline("<u>", "</u>");
-          else if (format === "strikethrough") applyInline("~~", "~~");
-          else if (format === "quote") applyBlock("> ", 0);
-          else if (format === "unordered-list") applyBlock("- ", 0);
-          else if (format === "ordered-list") applyBlock("1. ", 0);
+          if (format === "bold") runEditorCommand(state, "bold");
+          else if (format === "italic") runEditorCommand(state, "italic");
+          else if (format === "underline") runEditorCommand(state, "underline");
+          else if (format === "strikethrough") runEditorCommand(state, "strikeThrough");
+          else if (format === "quote") setEditorQuote(state);
+          else if (format === "unordered-list") setEditorList(state, "ul");
+          else if (format === "ordered-list") setEditorList(state, "ol");
           else if (format === "scene-break") {
-            const start = textarea.selectionEnd;
-            const end = start;
-            const before = textarea.value.slice(0, start);
-            const after = textarea.value.slice(end);
-            const prefix = before && !before.endsWith("\n") ? "\n" : "";
-            const suffix = after && !after.startsWith("\n") ? "\n" : "";
-            editorReplaceSelection(textarea, prefix + "* * *" + suffix, false);
-            pushEditorHistory(state);
-            rememberSelection();
+            runEditorCommand(state, "insertHorizontalRule");
+            const breaks = surface.querySelectorAll("hr:not(.writing-scene-break)");
+            if (breaks.length) breaks[breaks.length - 1].classList.add("writing-scene-break");
+            surface.dispatchEvent(new Event("input", { bubbles: true }));
           }
         });
       });
-      details.querySelector("[data-writing-heading]").addEventListener("mousedown", rememberSelection);
       details.querySelector("[data-writing-heading]").addEventListener("change", function (event) {
-        const level = event.target.value ? Number(event.target.value) : 0;
-        if (level === 0 || (level >= 3 && level <= 6)) applyBlock("", level, true);
-        event.target.value = "";
+        const value = event.target.value;
+        const level = value === "normal" ? 0 : Number(value);
+        if (value === "normal" || (level >= 3 && level <= 6)) setEditorHeading(state, level);
       });
       details.querySelector("[data-writing-undo]").addEventListener("mousedown", function (event) { event.preventDefault(); });
       details.querySelector("[data-writing-undo]").addEventListener("click", function () {
         restoreEditorHistory(state, -1);
-        textarea.focus();
+        surface.focus();
         rememberSelection();
       });
       details.querySelector("[data-writing-redo]").addEventListener("mousedown", function (event) { event.preventDefault(); });
       details.querySelector("[data-writing-redo]").addEventListener("click", function () {
         restoreEditorHistory(state, 1);
-        textarea.focus();
+        surface.focus();
         rememberSelection();
       });
       details.querySelector("[data-writing-save]").addEventListener("click", function () {
         persistEditorDraft(state);
       });
+      const restoreButton = details.querySelector("[data-writing-recovery-restore]");
+      if (restoreButton) {
+        restoreButton.addEventListener("click", function () {
+          if (!state.recoveryAvailable) return;
+          state.draft = state.recoveryAvailable.draft;
+          state.status = editorIsDirty(state) ? "unsaved" : "saved";
+          state.recoveryStatus = "saved";
+          state.surface.innerHTML = renderManuscript(state.draft);
+          state.selectionRange = null;
+          state.history = [
+            { value: state.saved, bookmark: { start: 0, end: 0 } },
+            { value: state.draft, bookmark: { start: 0, end: 0 } }
+          ];
+          state.historyIndex = state.history.length - 1;
+          state.recoveryAvailable = null;
+          details.querySelector(".writing-recovery-prompt")?.remove();
+          scheduleWritingRecovery(state);
+          updateEditorStatus();
+          surface.focus();
+          pushEditorHistory(state);
+        });
+      }
+      const discardRecoveryButton = details.querySelector("[data-writing-recovery-discard]");
+      if (discardRecoveryButton) {
+        discardRecoveryButton.addEventListener("click", async function () {
+          discardRecoveryButton.disabled = true;
+          try {
+            await clearWritingRecovery(state);
+            state.recoveryAvailable = null;
+            details.querySelector(".writing-recovery-prompt")?.remove();
+            showStatus("Recovery copy discarded; the saved manuscript was unchanged.");
+          } catch (error) {
+            state.recoveryStatus = "error";
+            state.recoveryMessage = error instanceof Error ? error.message : String(error);
+            const message = details.querySelector("[data-writing-recovery-error]");
+            message.textContent = "The recovery copy could not be discarded. " + state.recoveryMessage;
+            message.hidden = false;
+          } finally {
+            discardRecoveryButton.disabled = false;
+            updateEditorStatus();
+          }
+        });
+      }
       updateEditorStatus();
-      setEditorSelectionState(textarea);
+      setEditorSelectionState(surface);
     }
+    bindWritingTools(project, story, selected, writingEditorState, toolsSession, details);
     const unsavedDialog = details.querySelector("[data-writing-unsaved-dialog]");
     if (unsavedDialog) {
       const stayButton = unsavedDialog.querySelector("[data-writing-stay]");
       stayButton.addEventListener("click", function () {
         writingPendingRoute = "";
         unsavedDialog.close();
-        writingEditorState?.textarea?.focus();
+        writingEditorState?.surface?.focus();
       });
       unsavedDialog.addEventListener("cancel", function (event) {
         event.preventDefault();
         event.stopPropagation();
         writingPendingRoute = "";
         unsavedDialog.close();
-        writingEditorState?.textarea?.focus();
+        writingEditorState?.surface?.focus();
       });
       unsavedDialog.addEventListener("keydown", function (event) {
         if (event.key === "Escape") event.stopPropagation();
@@ -1560,7 +3463,23 @@
         writingEditorState = null;
         if (nextRoute) location.hash = nextRoute;
       });
-      unsavedDialog.querySelector("[data-writing-discard-and-leave]").addEventListener("click", function () {
+      unsavedDialog.querySelector("[data-writing-discard-and-leave]").addEventListener("click", async function (event) {
+        const button = event.currentTarget;
+        const state = writingEditorState;
+        button.disabled = true;
+        const message = unsavedDialog.querySelector("[data-writing-dialog-error]");
+        message.hidden = true;
+        try {
+          await clearWritingRecovery(state);
+        } catch (error) {
+          message.textContent = "The recovery copy could not be discarded. Your manuscript remains open. " +
+            (error instanceof Error ? error.message : String(error));
+          message.hidden = false;
+          button.disabled = false;
+          button.focus();
+          return;
+        }
+        button.disabled = false;
         unsavedDialog.close();
         const nextRoute = writingPendingRoute;
         writingPendingRoute = "";
@@ -1594,18 +3513,22 @@
     });
     updatePanels();
     writingResizeHandler = function () {
+      const compact = window.matchMedia("(max-width: 1100px)").matches;
+      const tablet = window.matchMedia("(max-width: 900px)").matches;
       if (focusMode) {
+        restorePanels = { navigation: !tablet, inspector: !compact };
         navigationOpen = false;
         inspectorOpen = false;
       } else {
-        const compact = window.matchMedia("(max-width: 1100px)").matches;
-        const mobile = window.matchMedia("(max-width: 768px)").matches;
-        navigationOpen = !mobile;
+        navigationOpen = !tablet;
         inspectorOpen = !compact;
       }
       updatePanels();
     };
     window.addEventListener("resize", writingResizeHandler);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", writingResizeHandler);
+    }
     if (focusedChapterId) {
       const matchingLink = Array.from(details.querySelectorAll("[data-writing-chapter-id]")).find(function (link) {
         return link.dataset.writingChapterId === focusedChapterId;
@@ -1917,6 +3840,18 @@
     const chapterViews = getChapterViews(story);
     const chapters = chapterViews.length;
     const words = countWords(story.text);
+    const cinemaLibrary = readCinemaLibrarySettings(project);
+    const hasCinemaScenes = storyHasReaderScenes(project, story);
+    const isCinemaReaderReady = isStoryReaderReady(project, story, cinemaLibrary.settings);
+    const cinemaPublishingStatus = cinemaLibrary.error
+      ? '<p class="story-cinema-publishing-status" role="alert">' + escapeHtml(cinemaLibrary.error) + '</p>'
+      : '<p class="story-cinema-publishing-status" role="status">' +
+        (isCinemaReaderReady
+          ? 'Reader-Ready · This story is listed in FictionCinema.'
+          : hasCinemaScenes
+            ? 'Private draft · This story stays out of FictionCinema until you mark it Reader-Ready.'
+            : 'Private draft · Add a stable chapter and Scene Studio scene before publishing.') +
+        '</p>';
     const chapterRows = chapterViews.length
       ? chapterViews.slice(0, 6).map(function (chapter, index) {
           const meta = chapter.meta || {};
@@ -1952,8 +3887,24 @@
       '<div class="story-chapter-heading"><h2 id="story-chapter-title">Chapters</h2><span>' + chapters + ' total</span></div>' +
       '<ol class="story-chapter-list">' + chapterRows + '</ol>' +
       '</section>' +
+      '<section class="story-cinema-publishing" aria-labelledby="story-cinema-publishing-title">' +
+      '<div><p class="story-featured-label">FICTIONCINEMA</p>' +
+      '<h2 id="story-cinema-publishing-title">Reader availability</h2>' +
+      cinemaPublishingStatus + '</div>' +
+      '<button class="button ' + (isCinemaReaderReady ? 'button-secondary' : 'button-primary') +
+      '" type="button" data-toggle-cinema-publication="' + escapeHtml(story.id) + '"' +
+      (cinemaLibrary.error || (!isCinemaReaderReady && (!hasCinemaScenes || isCinemaDraft(project, story.id)))
+        ? ' disabled'
+        : '') +
+      ' aria-pressed="' + String(isCinemaReaderReady) + '">' +
+      (isCinemaReaderReady ? 'Remove from FictionCinema' : 'Mark Reader-Ready') + '</button>' +
+      '</section>' +
       '<div class="story-details-actions">' +
       '<a class="button button-primary" href="#project-stories/' + encodeURIComponent(story.id) + '/chapters">Manage Chapters</a>' +
+      (isCinemaReaderReady
+        ? '<a class="button button-secondary" href="#fictioncinema/story/' + encodeURIComponent(story.id) + '">Read in FictionCinema</a>'
+        : '<span class="story-cinema-private-note">FictionCinema access is off until this story is marked Reader-Ready.</span>') +
+      '<a class="button button-secondary" href="' + storyPreviewRoute(story.id, "story") + '">Preview full story</a>' +
       '<button class="button button-secondary" type="button" data-delete-story="' + escapeHtml(story.id) + '">Move Story to Recently Deleted</button>' +
       '</div>';
 
@@ -1968,13 +3919,162 @@
     }
   }
 
+  function renderStoryPreview(project, story) {
+    const details = document.querySelector("#story-details");
+    if (!details) return;
+    clearWritingResizeHandler();
+    const storedChapterViews = getChapterViews(story);
+    const chapters = storedChapterViews.filter(function (chapter) {
+      return chapter.extracted;
+    });
+    const mode = selectedPreviewMode();
+    const requestedChapterId = selectedPreviewChapterId();
+    const selected = mode === "chapter"
+      ? chapters.find(function (chapter) { return chapter.chapterId === requestedChapterId; })
+      : null;
+    const cover = safeImageSource(storyCover(project, story));
+    const author = typeof story.author === "string" ? story.author.trim() : "";
+    const title = story.title || "Untitled story";
+    const storyRoute = "#project-stories/" + encodeURIComponent(story.id);
+    const firstChapter = chapters[0] || null;
+    const contentChapters = chapters.length
+      ? mode === "chapter" ? (selected ? [selected] : []) : chapters
+      : mode === "chapter" ? [] : [{
+          chapterId: "",
+          title: "",
+          sectionText: story.text || ""
+        }];
+    const prologue = mode === "story"
+      ? chapters.length
+        ? extractChapterSections(story.text || "").prefix.trim()
+        : story.text.trim()
+      : "";
+    const chapterContent = contentChapters.map(function (chapter, index) {
+      const body = splitEditorBody(chapter.sectionText).text;
+      const anchor = "story-preview-section-" + String(chapter.index == null ? index : chapter.index + 1);
+      return '<article class="story-preview-chapter" id="' + anchor + '"' +
+        (mode === "chapter" ? ' aria-labelledby="story-preview-chapter-title"' : "") + '>' +
+        (chapter.chapterId
+          ? '<h2' + (mode === "chapter" ? ' id="story-preview-chapter-title"' : "") + '>' +
+            escapeHtml(chapter.title || "Untitled chapter") + '</h2>'
+          : "") +
+        (body.trim()
+          ? '<div class="writing-prose story-preview-prose">' +
+            renderedManuscriptMarkup(body, true, false) + '</div>'
+          : '<p class="story-preview-empty">No saved manuscript text is available for this chapter.</p>') +
+        '</article>';
+    }).join("");
+    const chapterNavigation = chapters.length
+      ? '<nav class="story-preview-chapter-nav" aria-label="Chapter navigation"><h2>Chapters</h2><ol>' +
+        chapters.map(function (chapter, index) {
+          const active = selected && selected.chapterId === chapter.chapterId;
+          return '<li>' + (mode === "story"
+            ? '<button type="button" data-preview-jump="story-preview-section-' +
+              String(index + 1) + '">'
+            : '<a href="' + storyPreviewRoute(story.id, "chapter", chapter.chapterId) + '"' +
+              (active ? ' aria-current="page"' : "") + '>') +
+            String(index + 1).padStart(2, "0") + " · " +
+            escapeHtml(chapter.title || "Untitled chapter") +
+            (mode === "story" ? '</button></li>' : '</a></li>');
+        }).join("") + '</ol></nav>'
+      : "";
+    const previous = selected && chapters[selected.index - 1];
+    const next = selected && chapters[selected.index + 1];
+    const validSelection = mode !== "chapter" || Boolean(selected);
+    const unsupportedBoundaries = storedChapterViews.length > 0 && !chapters.length && story.text.trim();
+
+    details.innerHTML =
+      '<section class="story-preview" data-story-preview aria-labelledby="story-preview-title">' +
+      '<header class="story-preview-toolbar" data-preview-toolbar>' +
+      '<a class="story-back-link" href="' + storyRoute + '">← Exit Preview</a>' +
+      '<div class="story-preview-actions">' +
+      '<a class="button button-secondary" href="' + storyPreviewRoute(story.id, "story") + '"' +
+      (mode === "story" ? ' aria-current="page"' : "") + '>Full story</a>' +
+      (selected
+        ? '<a class="button button-secondary" href="' +
+          storyPreviewRoute(story.id, "chapter", selected.chapterId) + '" aria-current="page">This chapter</a>'
+        : firstChapter
+          ? '<a class="button button-secondary" href="' +
+            storyPreviewRoute(story.id, "chapter", firstChapter.chapterId) + '">First chapter</a>'
+          : "") +
+      '<button class="button button-secondary" type="button" data-preview-reading-mode aria-pressed="false">Reading Mode</button>' +
+      '<a class="button button-primary" href="' +
+        writingWorkspaceRoute(story.id, selected ? selected.chapterId : firstChapter ? firstChapter.chapterId : "") +
+        '">Continue writing</a>' +
+      '</div></header>' +
+      '<div class="story-preview-layout">' +
+      chapterNavigation +
+      '<article class="story-preview-book">' +
+      '<header class="story-preview-title-page">' +
+      (cover ? '<img class="story-preview-cover" src="' + escapeHtml(cover) + '" alt="' +
+        escapeHtml(title + " cover") + '" loading="lazy" referrerpolicy="no-referrer">' : "") +
+      '<p class="story-library-eyebrow">' + (mode === "chapter" ? "Chapter preview" : "Story preview") + '</p>' +
+      '<h1 id="story-preview-title" tabindex="-1">' + escapeHtml(title) + '</h1>' +
+      (author ? '<p class="story-preview-author">By ' + escapeHtml(author) + '</p>' : "") +
+      (story.summary ? '<p class="story-preview-description">' + escapeHtml(story.summary) + '</p>' : "") +
+      '</header>' +
+      (!validSelection
+        ? '<section class="story-preview-empty" role="status"><h2>Chapter unavailable</h2>' +
+          '<p>This chapter ID has no matching supported manuscript boundary. Chapter text is not assigned by title alone; review the saved manuscript or return to the full story.</p>' +
+          '<a class="button button-secondary" href="' + storyPreviewRoute(story.id, "story") + '">Preview full story</a></section>'
+        : (unsupportedBoundaries
+          ? '<p class="story-preview-warning" role="note">Chapter metadata is present, but the manuscript does not contain supported chapter boundaries. The saved text below is shown as unassigned content rather than being matched by title.</p>'
+          : "") + (prologue
+          ? '<section class="story-preview-prologue" aria-label="' +
+            (chapters.length ? "Story opening" : "Unassigned manuscript content") + '">' +
+            '<div class="writing-prose story-preview-prose">' +
+            renderedManuscriptMarkup(prologue, true, false) + '</div></section>'
+          : "") + chapterContent) +
+      (mode === "chapter" && selected
+        ? '<nav class="story-preview-pager" aria-label="Adjacent chapters">' +
+          (previous
+            ? '<a class="button button-secondary" rel="prev" href="' +
+              storyPreviewRoute(story.id, "chapter", previous.chapterId) + '">← ' +
+              escapeHtml(previous.title || "Previous chapter") + '</a>'
+            : '<span></span>') +
+          (next
+            ? '<a class="button button-secondary" rel="next" href="' +
+              storyPreviewRoute(story.id, "chapter", next.chapterId) + '">' +
+              escapeHtml(next.title || "Next chapter") + ' →</a>'
+            : "") + '</nav>'
+        : "") +
+      (!contentChapters.length && !prologue && validSelection
+        ? '<p class="story-preview-empty" role="status">No saved manuscript text is available to preview.</p>'
+        : "") +
+      '</article></div>' +
+      '<footer class="story-preview-exit"><a class="button button-secondary" href="' + storyRoute +
+      '">Exit preview</a></footer></section>';
+    document.querySelector("#story-library")?.classList.add("is-story-preview-route");
+    const preview = details.querySelector("[data-story-preview]");
+    const readingModeButton = details.querySelector("[data-preview-reading-mode]");
+    readingModeButton.addEventListener("click", function () {
+      const active = preview.classList.toggle("is-reading-mode");
+      readingModeButton.setAttribute("aria-pressed", String(active));
+      readingModeButton.textContent = active ? "Exit Reading Mode" : "Reading Mode";
+    });
+    details.querySelectorAll("[data-preview-jump]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const target = document.getElementById(button.dataset.previewJump);
+        if (!target) return;
+        target.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "start"
+        });
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      });
+    });
+  }
+
   function render() {
     if (!isStoriesRoute()) {
       clearWritingResizeHandler();
+      document.querySelector("#story-library")?.classList.remove("is-story-preview-route");
       return;
     }
     const project = getProject();
     const library = document.querySelector("#story-library");
+    if (!isStoryPreviewRoute()) library?.classList.remove("is-story-preview-route");
     if (library) library.hidden = false;
     if (!project) {
       const content = document.querySelector("#story-library-content");
@@ -2032,6 +4132,41 @@
       }
       return;
     }
+    if (isStoryPreviewRoute()) {
+      if (content) content.hidden = true;
+      if (details) {
+        details.hidden = false;
+        details.setAttribute("aria-busy", "true");
+      }
+      library?.classList.remove("is-writing-workspace-route");
+      library?.classList.add("is-story-preview-route");
+      writingEditorState = null;
+      try {
+        const story = readStories(project).find(function (entry) {
+          return entry.id === selectedStoryId();
+        });
+        if (story) {
+          renderStoryPreview(project, story);
+        } else if (details) {
+          details.innerHTML =
+            '<a class="story-back-link" href="#project-stories">← Back to Story Library</a>' +
+            '<div class="story-details-empty"><h1>Story unavailable</h1>' +
+            '<p>The saved story could not be found in this project.</p></div>';
+        }
+        details?.removeAttribute("aria-busy");
+      } catch (error) {
+        console.error("Could not render the saved story preview.", error);
+        if (details) {
+          details.removeAttribute("aria-busy");
+          details.innerHTML =
+            '<a class="story-back-link" href="#project-stories">← Back to Story Library</a>' +
+            '<div class="chapter-error-state" role="alert"><h1>Story preview unavailable</h1>' +
+            '<p>The saved manuscript could not be rendered safely. Your story data was not changed.</p></div>';
+        }
+      }
+      return;
+    }
+    library?.classList.remove("is-story-preview-route");
     library?.classList.remove("is-writing-workspace-route");
     if (content) content.hidden = false;
     const stories = filteredStories(project);
@@ -2186,6 +4321,14 @@
       if (deleteButton) openDeleteDialog(deleteButton.dataset.deleteStory);
       const restoreButton = event.target.closest("[data-restore-story]");
       if (restoreButton) restoreStory(Number(restoreButton.dataset.restoreStory));
+      const cinemaToggle = event.target.closest("[data-toggle-cinema-publication]");
+      if (cinemaToggle) {
+        setCinemaPublication(
+          getProject(),
+          cinemaToggle.dataset.toggleCinemaPublication,
+          cinemaToggle.getAttribute("aria-pressed") !== "true"
+        );
+      }
     });
   }
 
@@ -2194,16 +4337,31 @@
     render();
     window.addEventListener("fictiontale-storage-error", function (event) {
       const message = event.detail?.message || "A chapter change could not be saved. Existing browser data was left in place.";
-      const expectedKey = writingEditorState
+      const expectedStoryKey = writingEditorState
         ? "FictionTales.projects." + writingEditorState.projectId + ".stories.v1"
         : "";
+      const expectedRecoveryKey = writingEditorState
+        ? "FictionTales.projects." + writingEditorState.projectId + ".writing-recovery.v1"
+        : "";
       if (writingEditorState && isWritingWorkspaceRoute() &&
-          (!event.detail?.key || event.detail.key === expectedKey)) {
+          (!event.detail?.key || event.detail.key === expectedStoryKey)) {
         writingEditorState.status = "error";
         writingEditorState.errorMessage = message;
         const error = document.querySelector("[data-writing-save-error]");
         if (error) {
           error.textContent = message + " Your manuscript changes remain in the editor.";
+          error.hidden = false;
+        }
+        updateEditorStatus();
+        return;
+      }
+      if (writingEditorState && isWritingWorkspaceRoute() &&
+          event.detail?.key === expectedRecoveryKey) {
+        writingEditorState.recoveryStatus = "error";
+        writingEditorState.recoveryMessage = message;
+        const error = document.querySelector("[data-writing-recovery-error]");
+        if (error) {
+          error.textContent = "The recovery copy could not be saved. Keep this tab open and save your manuscript before leaving. " + message;
           error.hidden = false;
         }
         updateEditorStatus();
@@ -2224,14 +4382,22 @@
   });
   document.addEventListener("selectionchange", function () {
     const state = writingEditorState;
-    const textarea = state && state.textarea;
-    if (!textarea || document.activeElement !== textarea) return;
-    state.selection = {
-      start: textarea.selectionStart,
-      end: textarea.selectionEnd,
-      direction: textarea.selectionDirection
-    };
-    setEditorSelectionState(textarea);
+    if (!state || !state.surface) return;
+    const range = cloneEditorSelection(state.surface);
+    if (!range) return;
+    state.selectionRange = range;
+    setEditorSelectionState(state.surface);
+  });
+  window.addEventListener("beforeunload", function (event) {
+    const state = writingEditorState;
+    if (!state || !editorIsDirty(state)) return;
+    state.recoveryWrite = writeWritingRecoverySnapshot(state).catch(function (error) {
+      state.recoveryStatus = "error";
+      state.recoveryMessage = error instanceof Error ? error.message : String(error);
+      return false;
+    });
+    event.preventDefault();
+    event.returnValue = "Your manuscript has unsaved changes.";
   });
   window.addEventListener("hashchange", function () {
     const state = writingEditorState;
