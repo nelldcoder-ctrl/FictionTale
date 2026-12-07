@@ -507,14 +507,8 @@
       window.dispatchEvent(new CustomEvent('fictiontale-storage-updated', { detail: { key } }));
       return true;
     } catch (error) {
-      if (database) {
-        try {
-          values.set(key, JSON.parse(serialized));
-          queueWrite(key, generation, serialized, previousValue, hadPreviousValue);
-          return true;
-        } catch (serializationError) {
-          console.error(`Could not queue "${key}" for IndexedDB storage.`, serializationError);
-        }
+      if (generations.get(key) === generation) {
+        values.delete(key);
       }
       console.error(`Could not save "${key}" in browser storage.`, error);
       return false;

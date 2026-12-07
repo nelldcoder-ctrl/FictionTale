@@ -315,17 +315,27 @@
   function renderModulePreview(page, project) {
     const preview = document.querySelector("#workspace-module-preview");
     const overview = document.querySelector("#workspace-overview-panel");
+    const storyLibrary = document.querySelector("#story-library");
     if (!preview || !overview) return;
 
     if (page === "overview") {
       overview.hidden = false;
       preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = true;
+      return;
+    }
+
+    if (page === "stories") {
+      overview.hidden = true;
+      preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = false;
       return;
     }
 
     const details = MODULE_DETAILS[page] || MODULE_DETAILS.stories;
     overview.hidden = true;
     preview.hidden = false;
+    if (storyLibrary) storyLibrary.hidden = true;
 
     document.querySelector("#workspace-module-icon").innerHTML = details.icon;
     document.querySelector("#workspace-module-title").textContent = details.title;
@@ -415,6 +425,15 @@
   function chooseModule(moduleName, customMessage) {
     const targetHash = MODULE_HASHES[moduleName] || "#project-overview";
     const label = MODULE_DETAILS[moduleName]?.title || moduleName;
+    if (moduleName === "stories") {
+      pendingModuleNotice = "";
+      if (location.hash === targetHash) {
+        renderWorkspace();
+      } else {
+        location.hash = targetHash;
+      }
+      return;
+    }
     const message = customMessage ||
       (label + " is Coming Soon. It is available in a later FictionTale milestone.");
 
@@ -599,7 +618,7 @@
           window.FictionTaleUI.hidePopover(morePopover);
         }
         const moduleName = link.dataset.workspaceLink || link.dataset.workspacePage;
-        if (moduleName && moduleName !== "overview") {
+        if (moduleName && moduleName !== "overview" && moduleName !== "stories") {
           pendingModuleNotice = (MODULE_DETAILS[moduleName]?.title || moduleName) +
             " is Coming Soon. It is available in a later FictionTale milestone.";
         }
