@@ -50,6 +50,7 @@
     <script src="js/script.js" defer></script>
     <script src="js/project-library.js" defer></script>
     <script src="js/project-overview.js" defer></script>
+    <script src="js/story-library.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -649,6 +650,82 @@
             </div>
           </section>
 
+          <section class="story-library" id="story-library" aria-labelledby="story-library-title" hidden>
+            <header class="story-library-header">
+              <div>
+                <p class="story-library-eyebrow">Creative writing</p>
+                <h1 id="story-library-title" tabindex="-1">Story Library</h1>
+                <p class="story-library-introduction">Shape your manuscripts, track each chapter, and return to the page already in progress.</p>
+              </div>
+              <button class="button button-primary" id="story-create-open" type="button">New story</button>
+            </header>
+
+            <div id="story-library-content">
+              <article class="story-featured" id="story-featured"></article>
+
+              <section class="story-active-section" aria-labelledby="story-active-title">
+                <div class="story-section-heading">
+                  <h2 id="story-active-title">Active Projects</h2>
+                  <div class="story-view-controls" aria-label="Story presentation">
+                    <button class="story-view-button is-active" type="button" data-story-view="grid" aria-label="Grid view" aria-pressed="true">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    </button>
+                    <button class="story-view-button" type="button" data-story-view="list" aria-label="List view" aria-pressed="false">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r=".75"/><circle cx="3.5" cy="12" r=".75"/><circle cx="3.5" cy="18" r=".75"/></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="story-library-controls" role="search">
+                  <label class="story-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <span class="visually-hidden">Search stories</span>
+                    <input id="story-search" type="search" placeholder="Search stories..." autocomplete="off">
+                  </label>
+                  <label>
+                    <span class="visually-hidden">Filter stories by status</span>
+                    <select id="story-status-filter">
+                      <option value="">All statuses</option>
+                      <option value="drafting">Drafting</option>
+                      <option value="outline">Outlining</option>
+                      <option value="paused">Paused</option>
+                      <option value="complete">Complete</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span class="visually-hidden">Sort stories</span>
+                    <select id="story-sort">
+                      <option value="edited">Recently edited</option>
+                      <option value="title">Title A–Z</option>
+                      <option value="chapters">Most chapters</option>
+                      <option value="words">Longest manuscript</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="story-card-grid" id="story-card-grid"></div>
+                <div class="story-empty" id="story-empty" hidden>
+                  <span class="story-empty-mark" aria-hidden="true">f.</span>
+                  <h3>Your first story starts here</h3>
+                  <p>Create a manuscript record and begin organizing the story.</p>
+                  <button class="button button-primary" id="story-empty-create" type="button">Create a story</button>
+                </div>
+              </section>
+
+              <section class="story-recently-deleted" id="story-recently-deleted" aria-labelledby="story-deleted-title" hidden>
+                <details>
+                  <summary>
+                    <span id="story-deleted-title">Recently Deleted</span>
+                    <span class="story-deleted-count" id="story-deleted-count">0</span>
+                  </summary>
+                  <div class="story-deleted-list" id="story-deleted-list"></div>
+                </details>
+              </section>
+            </div>
+
+            <section class="story-details" id="story-details" aria-labelledby="story-details-title" hidden></section>
+          </section>
+
           <div class="workspace-status" id="workspace-status" role="status" aria-live="polite"></div>
         </div>
       </main>
@@ -748,6 +825,98 @@
         </div>
       </nav>
     </div>
+
+    <dialog class="story-create-dialog app-dialog" id="story-create-dialog" closedby="any" aria-labelledby="story-create-title">
+      <form class="story-create-dialog__content" id="story-create-form">
+        <h1 class="dialog-title" id="story-create-title">Create a story</h1>
+        <p>Start a manuscript record in this project's Story Library.</p>
+        <label>
+          <span>Story title</span>
+          <input id="story-create-name" name="title" maxlength="120" required placeholder="Untitled story">
+        </label>
+        <label>
+          <span>Short description</span>
+          <textarea id="story-create-summary" name="summary" maxlength="400" rows="4" placeholder="A brief description of the story..."></textarea>
+        </label>
+        <label>
+          <span>Status</span>
+          <select id="story-create-status" name="status">
+            <option value="outline">Outlining</option>
+            <option value="drafting" selected>Drafting</option>
+            <option value="paused">Paused</option>
+            <option value="complete">Complete</option>
+          </select>
+        </label>
+        <div class="story-create-dialog__actions">
+          <button class="button button-secondary" id="story-create-cancel" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Create story</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="story-delete-dialog app-dialog" id="story-delete-dialog" closedby="any" aria-labelledby="story-delete-title">
+      <div class="story-delete-dialog__content">
+        <h1 class="dialog-title" id="story-delete-title">Move story to Recently Deleted?</h1>
+        <p id="story-delete-summary">The story will leave the active library. You can restore it later.</p>
+        <div class="story-delete-dialog__actions">
+          <button class="button button-secondary" id="story-delete-cancel" type="button">Cancel</button>
+          <button class="button story-delete-confirm" id="story-delete-confirm" type="button">Move to deleted</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="chapter-create-dialog app-dialog" id="chapter-create-dialog" closedby="any" aria-labelledby="chapter-create-title">
+      <form class="chapter-create-dialog__content" id="chapter-create-form">
+        <h1 class="dialog-title" id="chapter-create-title">Create a chapter</h1>
+        <p>The chapter will be added to the story manuscript using the existing heading format.</p>
+        <label>
+          <span>Chapter title</span>
+          <input id="chapter-create-title-input" name="title" maxlength="160" required placeholder="Chapter 1">
+        </label>
+        <label>
+          <span>Summary</span>
+          <textarea id="chapter-create-summary" name="summary" maxlength="400" rows="3" placeholder="Optional chapter summary"></textarea>
+        </label>
+        <label>
+          <span>Status</span>
+          <select id="chapter-create-status" name="status">
+            <option value="draft" selected>Draft</option>
+            <option value="outline">Outline</option>
+            <option value="complete">Complete</option>
+          </select>
+        </label>
+        <div class="chapter-create-dialog__actions">
+          <button class="button button-secondary" id="chapter-create-cancel" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Create chapter</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="chapter-rename-dialog app-dialog" id="chapter-rename-dialog" closedby="any" aria-labelledby="chapter-rename-title">
+      <form class="chapter-rename-dialog__content" id="chapter-rename-form">
+        <h1 class="dialog-title" id="chapter-rename-title">Rename chapter</h1>
+        <p id="chapter-rename-summary"></p>
+        <label>
+          <span>Chapter title</span>
+          <input id="chapter-rename-title-input" maxlength="160" required>
+        </label>
+        <div class="chapter-rename-dialog__actions">
+          <button class="button button-secondary" id="chapter-rename-cancel" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Rename chapter</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="chapter-delete-dialog app-dialog" id="chapter-delete-dialog" closedby="any" aria-labelledby="chapter-delete-title">
+      <div class="chapter-delete-dialog__content">
+        <h1 class="dialog-title" id="chapter-delete-title">Move chapter to Recently Deleted?</h1>
+        <p id="chapter-delete-summary"></p>
+        <div class="chapter-delete-dialog__actions">
+          <button class="button button-secondary" id="chapter-delete-cancel" type="button">Cancel</button>
+          <button class="button story-delete-confirm" id="chapter-delete-confirm" type="button">Move to deleted</button>
+        </div>
+      </div>
+    </dialog>
 
     <dialog class="workspace-import-dialog app-dialog" id="workspace-import-dialog" closedby="any" aria-labelledby="workspace-import-title">
       <form class="workspace-import-dialog__content" id="workspace-import-form" method="dialog">
