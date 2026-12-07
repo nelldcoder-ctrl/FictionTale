@@ -3642,7 +3642,26 @@
     const story = stories.find(function (entry) { return entry.id === pendingDeleteId; });
     if (!story) return;
     const remaining = stories.filter(function (entry) { return entry.id !== pendingDeleteId; });
+    const cinema = readCinemaLibrarySettings(project);
+    let cinemaUpdate = null;
+    if (cinema.settings && cinema.settings.publishedStoryIds.includes(pendingDeleteId)) {
+      cinemaUpdate = {
+        ...cinema.settings,
+        publishedStoryIds: cinema.settings.publishedStoryIds.filter(function (id) {
+          return id !== pendingDeleteId;
+        }),
+        publishingUpdatedAt: { ...cinema.settings.publishingUpdatedAt }
+      };
+      delete cinemaUpdate.publishingUpdatedAt[pendingDeleteId];
+      if (!window.FictionTaleProjectLibrary.writeProject(project.id, CINEMA_LIBRARY_KEY, cinemaUpdate)) {
+        showStatus("FictionCinema publishing could not be updated. The story was not moved.");
+        return;
+      }
+    }
     if (!writeStories(project, remaining)) {
+      if (cinemaUpdate) {
+        window.FictionTaleProjectLibrary.writeProject(project.id, CINEMA_LIBRARY_KEY, cinema.settings);
+      }
       showStatus("The story could not be moved. Check browser storage.");
       return;
     }

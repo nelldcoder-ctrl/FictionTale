@@ -66,6 +66,17 @@
   }
 
   function readCinemaLibrary(project) {
+    const storage = window.FictionTaleStorage;
+    const storageKey = "FictionTales.projects." + project.id + ".cinema-library.v1";
+    if (storage) {
+      if (typeof storage.hasUnavailableIndexedData === "function" &&
+          storage.hasUnavailableIndexedData()) {
+        return { settings: null, error: "FictionCinema data could not be read from browser storage. Restore browser storage or a project backup, then retry." };
+      }
+      if (typeof storage.isCorrupted === "function" && storage.isCorrupted(storageKey)) {
+        return { settings: null, error: "FictionCinema publishing data is corrupted. Restore or clear the corrupted storage entry before retrying." };
+      }
+    }
     const raw = library().readProject(project.id, CINEMA_LIBRARY_KEY, {});
     if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
         (raw.publishedStoryIds !== undefined && !Array.isArray(raw.publishedStoryIds))) {
@@ -452,6 +463,12 @@
       : null;
   }
 
+  function readingStatusLabel(progress) {
+    if (!progress) return "Not started";
+    if (progress.completed >= progress.total && progress.total > 0) return "Completed";
+    return "In progress";
+  }
+
   function renderLibrary(project) {
     const storiesValue = project
       ? library().readProject(project.id, STORIES_KEY, [])
@@ -476,6 +493,17 @@
           return isReaderEligible(story, cinemaLibrary.settings, scenes);
         })
       : [];
+    const publishedIds = new Set(cinemaLibrary.settings
+      ? cinemaLibrary.settings.publishedStoryIds
+      : []);
+    const privateCount = stories.filter(function (story) {
+      return !publishedIds.has(story.id) ||
+        story.isDraft === true || story.status === "draft" || story.progress === "draft";
+    }).length;
+    const noSceneCount = stories.filter(function (story) {
+      return publishedIds.has(story.id) &&
+        !storyHasReadableScenes(story, scenes);
+    }).length;
     const query = libraryQuery.trim().toLocaleLowerCase();
     const cards = eligibleStories.filter(function (story) {
       const tags = Array.isArray(story.tags) ? story.tags : [];
@@ -500,6 +528,7 @@
         ' · ' + (Array.isArray(story.chapterMeta) ? story.chapterMeta.length : 0) +
         ' chapter' + (Array.isArray(story.chapterMeta) && story.chapterMeta.length === 1 ? "" : "s") +
         '</p>' +
+        '<p class="cinema-library-status">' + escapeHtml(readingStatusLabel(progress)) + '</p>' +
         (progress
           ? '<p class="cinema-library-progress">' + progress.completed + ' of ' +
             progress.total + ' entries read</p>'
@@ -511,6 +540,10 @@
 
     root.innerHTML =
       '<section class="cinema-library" aria-labelledby="fictioncinema-title">' +
+      '<nav class="cinema-library-toolbar" aria-label="FictionCinema navigation">' +
+      '<a class="cinema-library-brand" href="#landing-page" aria-label="FictionTale home">FictionTale</a>' +
+      '<a class="button button-secondary" href="#projects">Creative Studio</a>' +
+      '</nav>' +
       '<p class="story-library-eyebrow">A story world, on screen</p>' +
       '<h1 id="fictioncinema-title" tabindex="-1">FictionCinema</h1>' +
       '<p class="cinema-library-intro">A quiet place for Reader-Ready stories. Private drafts stay in Creative Studio until you choose to publish them.</p>' +
@@ -518,16 +551,25 @@
       '<input id="cinema-story-search" type="search" value="' + escapeHtml(libraryQuery) +
       '" placeholder="Search Reader-Ready stories" autocomplete="off"></label>' +
       (cinemaLibrary.error
-        ? '<p class="cinema-warning" role="alert">' + escapeHtml(cinemaLibrary.error) + '</p>'
-        : "") +
-      (cards
+        ? '<section class="cinema-library-storage-error" role="alert">' +
+          '<h2>FictionCinema could not read saved data</h2>' +
+          '<p>' + escapeHtml(cinemaLibrary.error) + '</p>' +
+          '<button class="button button-secondary" type="button" data-cinema-action="retry-library">Retry storage read</button>' +
+          '<a class="button button-secondary" href="#project-settings">Open project recovery settings</a>' +
+          '</section>'
+        : cards
         ? '<div class="cinema-library-grid">' + cards + '</div>'
         : '<section class="story-empty" role="status"><h2>' +
           (eligibleStories.length && query ? "No stories match your search" : "The stories are gathering") +
           '</h2><p>' +
           (eligibleStories.length && query
             ? "Try another title, description, author, or tag."
-            : "Stories you explicitly mark Reader-Ready in Story Details appear here. Unfinished drafts remain private.") +
+            : noSceneCount
+              ? noSceneCount + " published story " + (noSceneCount === 1 ? "has" : "have") +
+                " no readable scenes yet. Create scenes in Scene Studio, then return here."
+              : privateCount
+                ? "No published Reader-Ready stories are available. Unfinished drafts remain private; mark a saved story as Reader-Ready in Story Details after adding a chapter and Scene Studio scene."
+                : "Stories you explicitly mark Reader-Ready in Story Details appear here. Unfinished drafts remain private.") +
           '</p>' +
           (!eligibleStories.length
             ? '<a class="button button-secondary" href="#project-stories">Choose a story in Creative Studio</a>'
@@ -629,6 +671,31 @@
       return item.key === state.record.currentKey;
     });
     if (index >= 0) return index;
+    if (state.record.chapterId) {
+      if (state.record.blockId) {
+        const blockIndex = state.items.findIndex(function (item) {
+          return item.chapterId === state.record.chapterId &&
+            (!state.record.sceneId || item.sceneId === state.record.sceneId) &&
+            item.block && item.block.id === state.record.blockId;
+        });
+        if (blockIndex >= 0) return blockIndex;
+      }
+      const chapterIndex = state.items.findIndex(function (item) {
+        return item.chapterId === state.record.chapterId &&
+          (!state.record.sceneId || item.sceneId === state.record.sceneId);
+      });
+      if (chapterIndex >= 0) return chapterIndex;
+      const chapterStart = state.items.findIndex(function (item) {
+        return item.chapterId === state.record.chapterId;
+      });
+      if (chapterStart >= 0) return chapterStart;
+    }
+    if (state.record.sceneId) {
+      const sceneIndex = state.items.findIndex(function (item) {
+        return item.sceneId === state.record.sceneId;
+      });
+      if (sceneIndex >= 0) return sceneIndex;
+    }
     const unreadIndex = state.items.findIndex(function (item) {
       return !state.record.completedKeys.includes(item.key);
     });
@@ -637,6 +704,11 @@
 
   function renderChapterNavigation() {
     const activeItem = state.items[currentIndex()];
+    const options = state.chapters.map(function (chapter) {
+      const active = activeItem && activeItem.chapterId === chapter.id;
+      return '<option value="' + escapeHtml(chapter.id) + '"' +
+        (active ? " selected" : "") + '>' + escapeHtml(chapter.title) + '</option>';
+    }).join("");
     const links = state.chapters.map(function (chapter) {
       const active = activeItem && activeItem.chapterId === chapter.id;
       const metadata = (Array.isArray(state.story.chapterMeta) ? state.story.chapterMeta : [])
@@ -649,7 +721,11 @@
         '</button></li>';
     }).join("");
     return links
-      ? '<nav class="cinema-chapter-nav" aria-label="Story chapters"><h2>Chapters</h2><ol>' +
+      ? '<nav class="cinema-chapter-nav" aria-label="Story chapters"><h2>Chapters</h2>' +
+        '<label class="cinema-chapter-select">Jump to chapter' +
+        '<select data-cinema-chapter-select' + (state.saving ? " disabled" : "") + '>' +
+        (options || '<option value="">No chapters available</option>') + '</select></label>' +
+        '<ol>' +
         links + '</ol></nav>'
       : "";
   }
@@ -660,8 +736,10 @@
     const position = state.sceneStarts.findIndex(function (scene) {
       return item && scene.chapterId === item.chapterId && scene.sceneId === item.sceneId;
     });
+    if (position < 0) return -1;
     const adjacent = position + direction;
-    return position >= 0 && adjacent >= 0 && adjacent < state.sceneStarts.length
+    if (adjacent < 0 || adjacent >= state.sceneStarts.length) return -1;
+    return state.sceneStarts[adjacent].chapterId === item.chapterId
       ? state.sceneStarts[adjacent].index
       : -1;
   }
@@ -1179,11 +1257,18 @@
 
   function resetReaderSettings() {
     if (!state) return;
+    cancelAutoAdvance();
+    state.autoAdvance = false;
+    state.autoStatus = "Auto-Advance is off.";
     persistReaderSettings(DEFAULT_READER_SETTINGS, true);
     if (!root || !state) return;
+    renderReader();
     root.querySelectorAll("[data-cinema-setting]").forEach(function (control) {
       control.value = String(state.settings[control.dataset.cinemaSetting]);
     });
+    const autoControl = root.querySelector("[data-cinema-setting-auto]");
+    if (autoControl) autoControl.checked = false;
+    applyReaderSettings();
   }
 
   function handlePanelBackdrop(event) {
@@ -1402,12 +1487,19 @@
       case "reset-settings":
         resetReaderSettings();
         break;
+      case "retry-library":
+        renderLibrary(activeProject());
+        break;
     }
   }
 
   function handleReaderChange(event) {
     const target = event.target;
     if (!target || !target.matches) return;
+    if (target.matches("[data-cinema-chapter-select]")) {
+      jumpToChapter(target.value);
+      return;
+    }
     if (target.matches("[data-cinema-setting-auto]")) {
       toggleAutoAdvance(target.checked);
       return;

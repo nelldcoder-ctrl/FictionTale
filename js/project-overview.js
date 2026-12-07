@@ -118,6 +118,21 @@
     return projects.find(function (project) { return project.id === activeId; }) || projects[0] || null;
   }
 
+  function getContinueStory(project) {
+    const service = window.FictionTaleProjectLibrary;
+    if (!project || !service) return null;
+    const stories = service.readProject(project.id, "FictionTales.stories.v1", []);
+    if (!Array.isArray(stories)) return null;
+    return stories.filter(function (story) {
+      return story && typeof story.id === "string" && story.id;
+    }).reduce(function (mostRecent, story) {
+      if (!mostRecent) return story;
+      return String(story.updatedAt || "") > String(mostRecent.updatedAt || "")
+        ? story
+        : mostRecent;
+    }, null);
+  }
+
   function countRecords(value) {
     if (Array.isArray(value)) return value.length;
     if (value && typeof value === "object") return Object.keys(value).length;
@@ -320,14 +335,21 @@
     const preview = document.querySelector("#workspace-module-preview");
     const overview = document.querySelector("#workspace-overview-panel");
     const storyLibrary = document.querySelector("#story-library");
+    const characterManagement = document.querySelector("#character-management-workspace");
     const sceneStudio = document.querySelector("#scene-studio-workspace");
     const fictionCinema = document.querySelector("#fictioncinema-workspace");
+    const workspace = document.querySelector("#project-workspace");
     if (!preview || !overview) return;
+
+    if (workspace) {
+      workspace.classList.toggle("cinema-dedicated", page === "fictioncinema");
+    }
 
     if (page === "fictioncinema") {
       overview.hidden = true;
       preview.hidden = true;
       if (storyLibrary) storyLibrary.hidden = true;
+      if (characterManagement) characterManagement.hidden = true;
       if (sceneStudio) sceneStudio.hidden = true;
       if (fictionCinema) fictionCinema.hidden = false;
       document.dispatchEvent(new CustomEvent("fictiontale-fictioncinema-render", {
@@ -342,6 +364,7 @@
       overview.hidden = true;
       preview.hidden = true;
       if (storyLibrary) storyLibrary.hidden = true;
+      if (characterManagement) characterManagement.hidden = true;
       if (sceneStudio) sceneStudio.hidden = false;
       document.dispatchEvent(new CustomEvent("fictiontale-scene-studio-render", {
         detail: { projectId: project ? project.id : "" }
@@ -355,6 +378,7 @@
       overview.hidden = false;
       preview.hidden = true;
       if (storyLibrary) storyLibrary.hidden = true;
+      if (characterManagement) characterManagement.hidden = true;
       return;
     }
 
@@ -362,9 +386,23 @@
       overview.hidden = true;
       preview.hidden = true;
       if (storyLibrary) storyLibrary.hidden = false;
+      if (characterManagement) characterManagement.hidden = true;
       return;
     }
 
+    if (page === "characters") {
+      overview.hidden = true;
+      preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = true;
+      if (characterManagement) characterManagement.hidden = false;
+      if (sceneStudio) sceneStudio.hidden = true;
+      document.dispatchEvent(new CustomEvent("fictiontale-character-management-render", {
+        detail: { projectId: project ? project.id : "" }
+      }));
+      return;
+    }
+
+    if (characterManagement) characterManagement.hidden = true;
     const details = MODULE_DETAILS[page] || MODULE_DETAILS.stories;
     overview.hidden = true;
     preview.hidden = false;
@@ -446,7 +484,10 @@
       renderProjectSelector(project);
       renderProgress(project);
       renderActivity(project);
-      document.querySelector("#workspace-continue span").textContent = "Continue Working";
+      const continueStory = getContinueStory(project);
+      document.querySelector("#workspace-continue span").textContent = continueStory
+        ? "Continue Working · " + (continueStory.title || "Untitled story")
+        : "Continue Working";
     }
 
     if (pendingModuleNotice) {
@@ -458,7 +499,7 @@
   function chooseModule(moduleName, customMessage) {
     const targetHash = MODULE_HASHES[moduleName] || "#project-overview";
     const label = MODULE_DETAILS[moduleName]?.title || moduleName;
-    if (moduleName === "stories" || moduleName === "scene-studio") {
+    if (moduleName === "stories" || moduleName === "scene-studio" || moduleName === "characters") {
       pendingModuleNotice = "";
       if (location.hash === targetHash) {
         renderWorkspace();
@@ -511,11 +552,9 @@
         location.hash = "#projects";
         return;
       }
-      const stories = window.FictionTaleProjectLibrary
-        ? window.FictionTaleProjectLibrary.readProject(project.id, "FictionTales.stories.v1", [])
-        : [];
-      if (Array.isArray(stories) && stories.length) {
-        chooseModule("stories");
+      const story = getContinueStory(project);
+      if (story) {
+        location.hash = "#project-stories/" + encodeURIComponent(story.id);
       } else {
         chooseModule("stories", "Create the first story in the Stories module (Coming Soon).");
       }
@@ -652,7 +691,7 @@
         }
         const moduleName = link.dataset.workspaceLink || link.dataset.workspacePage;
         if (moduleName && moduleName !== "overview" && moduleName !== "stories" &&
-            moduleName !== "scene-studio") {
+            moduleName !== "scene-studio" && moduleName !== "characters") {
           pendingModuleNotice = (MODULE_DETAILS[moduleName]?.title || moduleName) +
             " is Coming Soon. It is available in a later FictionTale milestone.";
         }
