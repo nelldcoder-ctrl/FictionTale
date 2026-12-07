@@ -7,6 +7,7 @@
     "FictionTales.characters.v1",
     "FictionTales.stories.v1",
     "FictionTales.story-drafts.v1",
+    "FictionTales.writing-recovery.v1",
     "FictionTales.book-series.v1",
     "FictionTales.dialogue-drafts.v1",
     "FictionTales.places.v1",
@@ -14,6 +15,8 @@
     "FictionTales.planning.v1",
     "FictionTales.lore.v1",
     "FictionTales.cinema-scenes.v1",
+    "FictionTales.cinema-library.v1",
+    "FictionTales.cinema-progress.v1",
     "FictionTales.cast-groups.v1"
   ];
 
@@ -24,6 +27,7 @@
     worldbuilding: "#project-worldbuilding",
     planning: "#project-planning",
     "scene-studio": "#project-scene-studio",
+    fictioncinema: "#fictioncinema",
     settings: "#project-settings"
   };
 
@@ -316,7 +320,36 @@
     const preview = document.querySelector("#workspace-module-preview");
     const overview = document.querySelector("#workspace-overview-panel");
     const storyLibrary = document.querySelector("#story-library");
+    const sceneStudio = document.querySelector("#scene-studio-workspace");
+    const fictionCinema = document.querySelector("#fictioncinema-workspace");
     if (!preview || !overview) return;
+
+    if (page === "fictioncinema") {
+      overview.hidden = true;
+      preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = true;
+      if (sceneStudio) sceneStudio.hidden = true;
+      if (fictionCinema) fictionCinema.hidden = false;
+      document.dispatchEvent(new CustomEvent("fictiontale-fictioncinema-render", {
+        detail: { projectId: project ? project.id : "" }
+      }));
+      return;
+    }
+
+    if (fictionCinema) fictionCinema.hidden = true;
+
+    if (page === "scene-studio") {
+      overview.hidden = true;
+      preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = true;
+      if (sceneStudio) sceneStudio.hidden = false;
+      document.dispatchEvent(new CustomEvent("fictiontale-scene-studio-render", {
+        detail: { projectId: project ? project.id : "" }
+      }));
+      return;
+    }
+
+    if (sceneStudio) sceneStudio.hidden = true;
 
     if (page === "overview") {
       overview.hidden = false;
@@ -425,7 +458,7 @@
   function chooseModule(moduleName, customMessage) {
     const targetHash = MODULE_HASHES[moduleName] || "#project-overview";
     const label = MODULE_DETAILS[moduleName]?.title || moduleName;
-    if (moduleName === "stories") {
+    if (moduleName === "stories" || moduleName === "scene-studio") {
       pendingModuleNotice = "";
       if (location.hash === targetHash) {
         renderWorkspace();
@@ -618,7 +651,8 @@
           window.FictionTaleUI.hidePopover(morePopover);
         }
         const moduleName = link.dataset.workspaceLink || link.dataset.workspacePage;
-        if (moduleName && moduleName !== "overview" && moduleName !== "stories") {
+        if (moduleName && moduleName !== "overview" && moduleName !== "stories" &&
+            moduleName !== "scene-studio") {
           pendingModuleNotice = (MODULE_DETAILS[moduleName]?.title || moduleName) +
             " is Coming Soon. It is available in a later FictionTale milestone.";
         }
