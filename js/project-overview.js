@@ -306,8 +306,22 @@
     if (moduleName === "planning") {
       const planning = service.readProject(project.id, "FictionTales.planning.v1", {});
       const series = service.readProject(project.id, "FictionTales.book-series.v1", []);
+      const outlines = Array.isArray(planning?.outlines) ? planning.outlines : [];
+      const acts = outlines.reduce(function (total, outline) {
+        return total + (Array.isArray(outline.acts) ? outline.acts.length : 0);
+      }, 0);
+      const beats = outlines.reduce(function (total, outline) {
+        return total + (Array.isArray(outline.acts) ? outline.acts.reduce(function (actTotal, act) {
+          return actTotal + (Array.isArray(act.sequences) ? act.sequences.reduce(function (sequenceTotal, sequence) {
+            return sequenceTotal + (Array.isArray(sequence.beats) ? sequence.beats.length : 0);
+          }, 0) : 0);
+        }, 0) : 0);
+      }, 0);
       return [
         { label: "Outline Beats", value: countRecords(planning?.outline) },
+        { label: "Plot Outlines", value: countRecords(outlines) },
+        { label: "Acts", value: acts },
+        { label: "Plot Beats", value: beats },
         { label: "Timeline Events", value: countRecords(planning?.events) },
         { label: "Prompts", value: countRecords(planning?.prompts) },
         { label: "Scene Cards", value: countRecords(planning?.sceneCards) },

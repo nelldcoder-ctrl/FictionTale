@@ -11,6 +11,9 @@
     section: "start",
     planning: null,
     stories: [],
+    characters: [],
+    places: [],
+    worldEntries: [],
     loadError: "",
     storageError: "",
     promptQuery: "",
@@ -20,6 +23,14 @@
     sceneQuery: "",
     sceneStatus: "",
     sceneSort: "updated",
+    outlineStoryId: "",
+    outlineView: "structured",
+    outlineExpanded: {},
+    editingOutlineId: "",
+    editingActId: "",
+    editingSequenceId: "",
+    editingBeatId: "",
+    outlineMode: "",
     editingPromptId: "",
     editingSceneId: "",
     dirty: false,
@@ -60,7 +71,8 @@
 
   function parseRoute() {
     const hash = location.hash;
-    if (hash.startsWith("#project-planning/prompts")) state.section = "prompts";
+    if (hash.startsWith("#project-planning/outline")) state.section = "outline";
+    else if (hash.startsWith("#project-planning/prompts")) state.section = "prompts";
     else if (hash.startsWith("#project-planning/scenes")) state.section = "scenes";
     else state.section = "start";
   }
@@ -75,6 +87,7 @@
     if (!Array.isArray(planning.moodboards)) planning.moodboards = [];
     if (!Array.isArray(planning.prompts)) planning.prompts = [];
     if (!Array.isArray(planning.sceneCards)) planning.sceneCards = [];
+    if (!Array.isArray(planning.outlines)) planning.outlines = [];
     return planning;
   }
 
@@ -93,6 +106,9 @@
       const raw = read(PLANNING_KEY, {});
       state.planning = normalizePlanning(raw);
       state.stories = Array.isArray(read(STORIES_KEY, [])) ? read(STORIES_KEY, []) : [];
+      state.characters = Array.isArray(read("FictionTales.characters.v1", [])) ? read("FictionTales.characters.v1", []) : [];
+      state.places = Array.isArray(read("FictionTales.places.v1", [])) ? read("FictionTales.places.v1", []) : [];
+      state.worldEntries = Array.isArray(read("FictionTales.world-entries.v1", [])) ? read("FictionTales.world-entries.v1", []) : [];
     } catch (error) {
       state.loadError = error instanceof Error ? error.message : "Planning could not be loaded.";
       state.planning = null;
@@ -127,6 +143,7 @@
         '<p>Turn story ideas into clear next steps before they reach the manuscript or Scene Studio.</p></div></header>' +
       '<nav class="planning-nav" aria-label="Planning sections">' +
         '<button type="button" data-planning-section="start" class="' + (state.section === "start" ? "is-active" : "") + '" aria-current="' + (state.section === "start" ? "page" : "false") + '">Start Here</button>' +
+        '<button type="button" data-planning-section="outline" class="' + (state.section === "outline" ? "is-active" : "") + '" aria-current="' + (state.section === "outline" ? "page" : "false") + '">Plot Outline</button>' +
         '<button type="button" data-planning-section="prompts" class="' + (state.section === "prompts" ? "is-active" : "") + '" aria-current="' + (state.section === "prompts" ? "page" : "false") + '">Prompts</button>' +
         '<button type="button" data-planning-section="scenes" class="' + (state.section === "scenes" ? "is-active" : "") + '" aria-current="' + (state.section === "scenes" ? "page" : "false") + '">Scene Cards</button>' +
       '</nav><div id="planning-content" class="planning-content"></div>' +
@@ -153,6 +170,13 @@
           '<label class="planning-field planning-field-wide"><span>Notes <small>Optional</small></span><textarea id="planning-scene-notes" rows="4" maxlength="4000"></textarea></label>' +
         '</div><p class="planning-form-error" id="planning-scene-error" role="alert" hidden></p>' +
         '<div class="planning-dialog-actions"><button class="button button-secondary" type="button" data-planning-action="close-scene">Cancel</button><button class="button button-primary" type="submit">Save scene card</button></div>' +
+      '</form></dialog>' +
+      '<dialog class="planning-dialog" id="planning-outline-dialog"><form id="planning-outline-form">' +
+        '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Plot Outline</p><h2 id="planning-outline-dialog-title">Create outline</h2></div>' +
+        '<div class="planning-field-grid" id="planning-outline-fields"></div>' +
+        '<p class="planning-form-error" id="planning-outline-error" role="alert" hidden></p>' +
+        '<div class="planning-dialog-actions"><button class="button button-secondary" type="button" data-planning-action="close-outline">Cancel</button>' +
+          '<button class="button button-primary" type="submit" id="planning-outline-save">Save</button></div>' +
       '</form></dialog>';
 
     renderSection();
@@ -189,7 +213,8 @@
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-current", active ? "page" : "false");
     });
-    if (state.section === "prompts") renderPrompts(content);
+    if (state.section === "outline") renderOutline(content);
+    else if (state.section === "prompts") renderPrompts(content);
     else if (state.section === "scenes") renderSceneCards(content);
     else renderStart(content);
   }
@@ -239,6 +264,119 @@
       }).join("") + '</div>' :
       '<section class="planning-empty"><h3>No planning activity yet</h3><p>Create a prompt or scene card to begin organizing this project.</p></section>') +
       '</section>';
+  }
+
+  function outlinesForStory(storyId) {
+    return (Array.isArray(state.planning.outlines) ? state.planning.outlines : [])
+      .filter(function (outline) { return outline && outline.storyId === storyId; });
+  }
+
+  function selectedOutline() {
+    const storyId = state.outlineStoryId;
+    if (!storyId) return null;
+    const outlines = outlinesForStory(storyId);
+    return outlines.find(function (outline) { return outline.id === state.editingOutlineId; }) || outlines[0] || null;
+  }
+
+  function renderOutline(content) {
+    if (!state.outlineStoryId && state.stories.length) state.outlineStoryId = state.stories[0].id;
+    const storyId = state.outlineStoryId;
+    const outline = selectedOutline();
+    const acts = outline && Array.isArray(outline.acts) ? outline.acts : [];
+    const sequences = acts.reduce(function (total, act) {
+      return total + (Array.isArray(act.sequences) ? act.sequences.length : 0);
+    }, 0);
+    const beats = acts.reduce(function (total, act) {
+      return total + (Array.isArray(act.sequences) ? act.sequences.reduce(function (sum, sequence) {
+        return sum + (Array.isArray(sequence.beats) ? sequence.beats.length : 0);
+      }, 0) : 0);
+    }, 0);
+    const linkedCards = acts.reduce(function (total, act) {
+      return total + (Array.isArray(act.sequences) ? act.sequences.reduce(function (sum, sequence) {
+        return sum + (Array.isArray(sequence.beats) ? sequence.beats.filter(function (beat) { return beat.sceneCardId; }).length : 0);
+      }, 0) : 0);
+    }, 0);
+    content.innerHTML =
+      '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Plot Structure</p><h2>Plot Outline</h2>' +
+        '<p>Shape a story without changing its manuscript or Scene Studio scenes.</p></div>' +
+        '<button class="button button-primary" type="button" data-planning-action="create-outline">Create outline</button></div>' +
+      '<div class="planning-outline-toolbar"><label><span>Story</span><select id="planning-outline-story">' +
+        storyOptions(storyId, false) + '</select></label>' +
+        '<div class="planning-view-controls" role="group" aria-label="Outline presentation">' +
+          '<button type="button" data-planning-outline-view="structured" class="' + (state.outlineView === "structured" ? "is-active" : "") + '>Structured</button>' +
+          '<button type="button" data-planning-outline-view="list" class="' + (state.outlineView === "list" ? "is-active" : "") + '>List</button></div></div>' +
+      (storyId
+        ? (outline
+          ? '<section class="planning-outline"><div class="planning-outline-summary">' +
+              '<article><strong>' + acts.length + '</strong><span>Acts</span></article>' +
+              '<article><strong>' + sequences + '</strong><span>Sequences</span></article>' +
+              '<article><strong>' + beats + '</strong><span>Plot beats</span></article>' +
+              '<article><strong>' + linkedCards + '</strong><span>Linked scene cards</span></article></div>' +
+              '<div class="planning-outline-actions"><button class="button button-secondary" type="button" data-planning-action="add-act">Add act</button></div>' +
+              (state.outlineView === "list" ? renderBeatList(outline) : renderStructuredOutline(outline)) + '</section>'
+          : '<section class="planning-empty"><h3>No plot outline yet</h3><p>Create an outline for ' + escapeHtml(storyName(storyId)) + ' and start with a single act or beat.</p>' +
+            '<button class="button button-primary" type="button" data-planning-action="create-outline">Create outline</button></section>')
+        : '<section class="planning-empty"><h3>Choose a story</h3><p>Create or open a Story before building a plot outline.</p><a class="button button-primary" href="#project-stories">Open Stories</a></section>');
+  }
+
+  function renderStructuredOutline(outline) {
+    const acts = Array.isArray(outline.acts) ? outline.acts : [];
+    if (!acts.length) {
+      return '<section class="planning-empty"><h3>No acts yet</h3><p>Add the first act or build a flexible outline with ungrouped beats later.</p></section>';
+    }
+    return '<div class="planning-act-list">' + acts.map(function (act, actIndex) {
+      const expanded = state.outlineExpanded[act.id] !== false;
+      const sequences = Array.isArray(act.sequences) ? act.sequences : [];
+      return '<article class="planning-act"><header><button type="button" class="planning-expand-button" data-planning-action="toggle-act" data-act-id="' + escapeHtml(act.id) + '" aria-expanded="' + expanded + '">' +
+        '<span>' + escapeHtml(act.title || "Act " + (actIndex + 1)) + '</span></button>' +
+        '<div class="planning-card-actions"><button class="button button-secondary" type="button" data-planning-action="move-act-up" data-act-id="' + escapeHtml(act.id) + '"' + (actIndex === 0 ? " disabled" : "") + '>Move up</button>' +
+        '<button class="button button-secondary" type="button" data-planning-action="move-act-down" data-act-id="' + escapeHtml(act.id) + '"' + (actIndex === acts.length - 1 ? " disabled" : "") + '>Move down</button>' +
+        '<button class="button button-secondary" type="button" data-planning-action="edit-act" data-act-id="' + escapeHtml(act.id) + '">Edit</button>' +
+        '<button class="button button-secondary" type="button" data-planning-action="delete-act" data-act-id="' + escapeHtml(act.id) + '">Delete</button></div></header>' +
+        (expanded ? '<div class="planning-act-body">' + sequences.map(function (sequence, sequenceIndex) {
+          const sequenceExpanded = state.outlineExpanded[sequence.id] !== false;
+          const beats = Array.isArray(sequence.beats) ? sequence.beats : [];
+          return '<section class="planning-sequence"><header><button type="button" class="planning-expand-button" data-planning-action="toggle-sequence" data-sequence-id="' + escapeHtml(sequence.id) + '" aria-expanded="' + sequenceExpanded + '">' +
+            '<span>' + escapeHtml(sequence.title || "Sequence " + (sequenceIndex + 1)) + '</span></button>' +
+            '<div class="planning-card-actions"><button class="button button-secondary" type="button" data-planning-action="move-sequence-up" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '"' + (sequenceIndex === 0 ? " disabled" : "") + '>Move up</button>' +
+            '<button class="button button-secondary" type="button" data-planning-action="move-sequence-down" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '"' + (sequenceIndex === sequences.length - 1 ? " disabled" : "") + '>Move down</button>' +
+            '<button class="button button-secondary" type="button" data-planning-action="edit-sequence" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '">Edit</button>' +
+            '<button class="button button-secondary" type="button" data-planning-action="delete-sequence" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '">Delete</button></div></header>' +
+            (sequenceExpanded ? '<div class="planning-beat-list">' + beats.map(function (beat, beatIndex) {
+              return '<article class="planning-beat"><div><span class="planning-card-meta">' + escapeHtml(beat.category || "Other") + ' · ' + escapeHtml(beat.status || "Idea") + '</span>' +
+                '<h3>' + escapeHtml(beat.title || "Untitled beat") + '</h3><p>' + escapeHtml(beat.summary || "No summary.") + '</p>' +
+                (beat.characterId ? '<p class="planning-card-link">Character: ' + escapeHtml((state.characters.find(function (character) { return character.id === beat.characterId; })?.name) || "Unavailable character") + '</p>' : '') +
+                (beat.placeId ? '<p class="planning-card-link">Place: ' + escapeHtml((state.places.find(function (place) { return place.id === beat.placeId; })?.name) || "Unavailable place") + '</p>' : '') +
+                (beat.worldEntryId ? '<p class="planning-card-link">World entry: ' + escapeHtml((state.worldEntries.find(function (entry) { return entry.id === beat.worldEntryId; })?.name) || "Unavailable world entry") + '</p>' : '') +
+                (beat.sceneCardId ? '<p class="planning-card-link">Scene card: ' + escapeHtml((state.planning.sceneCards.find(function (card) { return card.id === beat.sceneCardId; })?.title) || "Unavailable scene card") + '</p>' : '') + '</div>' +
+                '<div class="planning-card-actions"><button class="button button-secondary" type="button" data-planning-action="move-beat-up" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '" data-beat-id="' + escapeHtml(beat.id) + '"' + (beatIndex === 0 ? " disabled" : "") + '>Move up</button>' +
+                '<button class="button button-secondary" type="button" data-planning-action="move-beat-down" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '" data-beat-id="' + escapeHtml(beat.id) + '"' + (beatIndex === beats.length - 1 ? " disabled" : "") + '>Move down</button>' +
+                '<button class="button button-secondary" type="button" data-planning-action="edit-beat" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '" data-beat-id="' + escapeHtml(beat.id) + '">Edit</button>' +
+                '<button class="button button-secondary" type="button" data-planning-action="delete-beat" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '" data-beat-id="' + escapeHtml(beat.id) + '">Delete</button></div></article>';
+            }).join("") + '<button class="button button-secondary" type="button" data-planning-action="add-beat" data-act-id="' + escapeHtml(act.id) + '" data-sequence-id="' + escapeHtml(sequence.id) + '">Add plot beat</button></div>' : '') +
+          '</section>';
+        }).join("") + '<button class="button button-secondary" type="button" data-planning-action="add-sequence" data-act-id="' + escapeHtml(act.id) + '">Add sequence</button></div>' : '') +
+      '</article>';
+    }).join("") + '</div>';
+  }
+
+  function renderBeatList(outline) {
+    const beats = [];
+    (outline.acts || []).forEach(function (act) {
+      (act.sequences || []).forEach(function (sequence) {
+        (sequence.beats || []).forEach(function (beat) {
+          beats.push({ beat: beat, act: act, sequence: sequence });
+        });
+      });
+    });
+    return beats.length
+      ? '<div class="planning-beat-list">' + beats.map(function (entry) {
+          return '<article class="planning-beat"><div><span class="planning-card-meta">' + escapeHtml(entry.beat.category || "Other") + ' · ' + escapeHtml(entry.beat.status || "Idea") + '</span>' +
+            '<h3>' + escapeHtml(entry.beat.title || "Untitled beat") + '</h3><p>' + escapeHtml(entry.beat.summary || "No summary.") + '</p>' +
+            '<small>' + escapeHtml((entry.act.title || "Act") + " · " + (entry.sequence.title || "Sequence")) + '</small></div>' +
+            '<button class="button button-secondary" type="button" data-planning-action="edit-beat" data-act-id="' + escapeHtml(entry.act.id) + '" data-sequence-id="' + escapeHtml(entry.sequence.id) + '" data-beat-id="' + escapeHtml(entry.beat.id) + '">Edit</button></article>';
+        }).join("") + '</div>'
+      : '<section class="planning-empty"><h3>No plot beats yet</h3><p>Add an act and sequence, then create the first beat.</p></section>';
   }
 
   function renderPrompts(content) {
@@ -358,6 +496,247 @@
     error.hidden = false;
   }
 
+  function openOutlineDialog(mode, itemId, actId, sequenceId) {
+    state.outlineMode = mode;
+    state.editingActId = actId || "";
+    state.editingSequenceId = sequenceId || "";
+    state.editingBeatId = itemId && mode === "beat" ? itemId : "";
+    state.editingOutlineId = mode === "outline" ? itemId || "" : state.editingOutlineId;
+    const outline = selectedOutline();
+    const act = actId && outline ? (outline.acts || []).find(function (item) { return item.id === actId; }) : null;
+    const sequence = sequenceId && act ? (act.sequences || []).find(function (item) { return item.id === sequenceId; }) : null;
+    const beat = itemId && sequence ? (sequence.beats || []).find(function (item) { return item.id === itemId; }) : null;
+    const dialog = root.querySelector("#planning-outline-dialog");
+    const fields = root.querySelector("#planning-outline-fields");
+    const title = root.querySelector("#planning-outline-dialog-title");
+    const storyId = state.outlineStoryId || (outline ? outline.storyId : "");
+    let html = "";
+    if (mode === "outline") {
+      title.textContent = outline && itemId ? "Edit outline" : "Create outline";
+      html = '<label class="planning-field planning-field-wide"><span>Outline title</span><input id="outline-title" maxlength="160" value="' + escapeHtml(outline && outline.title || storyName(storyId) + " Plot Outline") + '" required></label>' +
+        '<label class="planning-field planning-field-wide"><span>Summary <small>Optional</small></span><textarea id="outline-summary" rows="4" maxlength="4000">' + escapeHtml(outline ? outline.summary || "" : "") + '</textarea></label>';
+    } else if (mode === "act") {
+      title.textContent = act ? "Edit act" : "Create act";
+      html = '<label class="planning-field planning-field-wide"><span>Act title</span><input id="outline-act-title" maxlength="160" value="' + escapeHtml(act ? act.title : "") + '" required></label>' +
+        '<label class="planning-field planning-field-wide"><span>Description <small>Optional</small></span><textarea id="outline-act-description" rows="4" maxlength="4000">' + escapeHtml(act ? act.description || "" : "") + '</textarea></label>' +
+        '<label class="planning-field planning-field-wide"><span>Purpose <small>Optional</small></span><textarea id="outline-act-purpose" rows="3" maxlength="3000">' + escapeHtml(act ? act.purpose || "" : "") + '</textarea></label>';
+    } else if (mode === "sequence") {
+      title.textContent = sequence ? "Edit sequence" : "Create sequence";
+      html = '<label class="planning-field planning-field-wide"><span>Sequence title</span><input id="outline-sequence-title" maxlength="160" value="' + escapeHtml(sequence ? sequence.title : "") + '" required></label>' +
+        '<label class="planning-field planning-field-wide"><span>Description <small>Optional</small></span><textarea id="outline-sequence-description" rows="4" maxlength="4000">' + escapeHtml(sequence ? sequence.description || "" : "") + '</textarea></label>' +
+        '<label class="planning-field planning-field-wide"><span>Narrative purpose <small>Optional</small></span><textarea id="outline-sequence-purpose" rows="3" maxlength="3000">' + escapeHtml(sequence ? sequence.purpose || "" : "") + '</textarea></label>';
+    } else {
+      title.textContent = beat ? "Edit plot beat" : "Create plot beat";
+      const characterOptions = state.characters.map(function (character) { return '<option value="' + escapeHtml(character.id) + '"' + (beat && beat.characterId === character.id ? " selected" : "") + '>' + escapeHtml(character.name || "Unnamed character") + '</option>'; }).join("");
+      const placeOptions = state.places.map(function (place) { return '<option value="' + escapeHtml(place.id) + '"' + (beat && beat.placeId === place.id ? " selected" : "") + '>' + escapeHtml(place.name || "Unnamed place") + '</option>'; }).join("");
+      const worldOptions = state.worldEntries.map(function (entry) { return '<option value="' + escapeHtml(entry.id) + '"' + (beat && beat.worldEntryId === entry.id ? " selected" : "") + '>' + escapeHtml(entry.name || "Unnamed entry") + '</option>'; }).join("");
+      const cardOptions = (state.planning.sceneCards || []).map(function (card) { return '<option value="' + escapeHtml(card.id) + '"' + (beat && beat.sceneCardId === card.id ? " selected" : "") + '>' + escapeHtml(card.title || "Untitled scene card") + '</option>'; }).join("");
+      const chapters = storyId ? chaptersFor(storyId).map(function (chapter) { return '<option value="' + escapeHtml(chapter.id) + '"' + (beat && beat.chapterId === chapter.id ? " selected" : "") + '>' + escapeHtml(chapter.title) + '</option>'; }).join("") : "";
+      html = '<label class="planning-field planning-field-wide"><span>Beat title</span><input id="outline-beat-title" maxlength="160" value="' + escapeHtml(beat ? beat.title : "") + '" required></label>' +
+        '<label class="planning-field planning-field-wide"><span>Short summary <small>Optional</small></span><textarea id="outline-beat-summary" rows="3" maxlength="3000">' + escapeHtml(beat ? beat.summary || "" : "") + '</textarea></label>' +
+        '<label class="planning-field"><span>Category</span><select id="outline-beat-category">' + ["Opening","Inciting Incident","Rising Action","Turning Point","Midpoint","Complication","Climax","Resolution","Character Moment","Worldbuilding Reveal","Other"].map(function (category) { return '<option value="' + category + '"' + (beat && beat.category === category ? " selected" : "") + '>' + category + '</option>'; }).join("") + '</select></label>' +
+        '<label class="planning-field"><span>Status</span><select id="outline-beat-status"><option>Idea</option><option>Planned</option><option>In Progress</option><option>Ready</option><option>Completed</option></select></label>' +
+        '<label class="planning-field planning-field-wide"><span>What happens? <small>Optional</small></span><textarea id="outline-beat-details" rows="4" maxlength="5000">' + escapeHtml(beat ? beat.details || "" : "") + '</textarea></label>' +
+        '<label class="planning-field planning-field-wide"><span>Why it matters <small>Optional</small></span><textarea id="outline-beat-purpose" rows="3" maxlength="3000">' + escapeHtml(beat ? beat.purpose || "" : "") + '</textarea></label>' +
+        '<label class="planning-field planning-field-wide"><span>Conflict or obstacle <small>Optional</small></span><textarea id="outline-beat-conflict" rows="3" maxlength="3000">' + escapeHtml(beat ? beat.conflict || "" : "") + '</textarea></label>' +
+        '<label class="planning-field"><span>Character <small>Optional</small></span><select id="outline-beat-character"><option value="">No character</option>' + characterOptions + '</select></label>' +
+        '<label class="planning-field"><span>Place <small>Optional</small></span><select id="outline-beat-place"><option value="">No place</option>' + placeOptions + '</select></label>' +
+        '<label class="planning-field"><span>World Entry <small>Optional</small></span><select id="outline-beat-world"><option value="">No world entry</option>' + worldOptions + '</select></label>' +
+        '<label class="planning-field"><span>Chapter <small>Optional</small></span><select id="outline-beat-chapter"><option value="">No chapter</option>' + chapters + '</select></label>' +
+        '<label class="planning-field planning-field-wide"><span>Planning Scene Card <small>Optional</small></span><select id="outline-beat-card"><option value="">No scene card</option>' + cardOptions + '</select></label>' +
+        '<label class="planning-field planning-field-wide"><span>Private author notes <small>Optional</small></span><textarea id="outline-beat-notes" rows="4" maxlength="4000">' + escapeHtml(beat ? beat.privateNotes || "" : "") + '</textarea></label>';
+    }
+    fields.innerHTML = html;
+    if (beat) {
+      if (root.querySelector("#outline-beat-status")) root.querySelector("#outline-beat-status").value = beat.status || "Idea";
+      if (root.querySelector("#outline-beat-category")) root.querySelector("#outline-beat-category").value = beat.category || "Other";
+    }
+    root.querySelector("#planning-outline-error").hidden = true;
+    dialog.showModal();
+  }
+
+  function saveOutlineItem(event) {
+    event.preventEvent && event.preventEvent();
+    event.preventDefault();
+    const mode = state.outlineMode;
+    const now = new Date().toISOString();
+    let outlines = Array.isArray(state.planning.outlines) ? state.planning.outlines : [];
+    if (mode === "outline") {
+      const title = root.querySelector("#outline-title").value.trim();
+      if (!title) { showPlanningError("planning-outline-error", "Enter an outline title."); return; }
+      if (!state.outlineStoryId) { showPlanningError("planning-outline-error", "Choose a Story."); return; }
+      if (state.editingOutlineId) {
+        outlines = outlines.map(function (outline) { return outline.id === state.editingOutlineId ? { ...outline, title: title, summary: root.querySelector("#outline-summary").value.trim(), updatedAt: now } : outline; });
+      } else {
+        const outline = { id: createId("plot-outline"), storyId: state.outlineStoryId, title: title, summary: root.querySelector("#outline-summary").value.trim(), acts: [], createdAt: now, updatedAt: now };
+        outlines = outlines.concat(outline);
+        state.editingOutlineId = outline.id;
+      }
+    } else {
+      const outline = selectedOutline();
+      if (!outline) { showPlanningError("planning-outline-error", "Create an outline first."); return; }
+      let acts = Array.isArray(outline.acts) ? outline.acts : [];
+      if (mode === "act") {
+        const title = root.querySelector("#outline-act-title").value.trim();
+        if (!title) { showPlanningError("planning-outline-error", "Enter an act title."); return; }
+        const record = { id: state.editingActId || createId("plot-act"), title: title, description: root.querySelector("#outline-act-description").value.trim(), purpose: root.querySelector("#outline-act-purpose").value.trim(), status: "Idea", order: state.editingActId ? undefined : acts.length + 1, sequences: [], updatedAt: now };
+        acts = state.editingActId
+          ? acts.map(function (act) { return act.id === state.editingActId ? { ...act, title: record.title, description: record.description, purpose: record.purpose, updatedAt: now } : act; })
+          : acts.concat(record);
+      } else if (mode === "sequence") {
+        const title = root.querySelector("#outline-sequence-title").value.trim();
+        if (!title) { showPlanningError("planning-outline-error", "Enter a sequence title."); return; }
+        acts = acts.map(function (act) {
+          if (act.id !== state.editingActId) return act;
+          const sequences = Array.isArray(act.sequences) ? act.sequences : [];
+          const record = { id: state.editingSequenceId || createId("plot-sequence"), title: title, description: root.querySelector("#outline-sequence-description").value.trim(), purpose: root.querySelector("#outline-sequence-purpose").value.trim(), status: "Idea", beats: [], updatedAt: now };
+          const nextSequences = state.editingSequenceId
+            ? sequences.map(function (sequence) { return sequence.id === state.editingSequenceId ? { ...sequence, title: record.title, description: record.description, purpose: record.purpose, updatedAt: now } : sequence; })
+            : sequences.concat(record);
+          return { ...act, sequences: nextSequences };
+        });
+      } else if (mode === "beat") {
+        const title = root.querySelector("#outline-beat-title").value.trim();
+        if (!title) { showPlanningError("planning-outline-error", "Enter a plot beat title."); return; }
+        acts = acts.map(function (act) {
+          if (act.id !== state.editingActId) return act;
+          const sequences = (act.sequences || []).map(function (sequence) {
+            if (sequence.id !== state.editingSequenceId) return sequence;
+            const beats = Array.isArray(sequence.beats) ? sequence.beats : [];
+            const record = {
+              id: state.editingBeatId || createId("plot-beat"),
+              title: title,
+              summary: root.querySelector("#outline-beat-summary").value.trim(),
+              category: root.querySelector("#outline-beat-category").value,
+              status: root.querySelector("#outline-beat-status").value,
+              details: root.querySelector("#outline-beat-details").value.trim(),
+              purpose: root.querySelector("#outline-beat-purpose").value.trim(),
+              conflict: root.querySelector("#outline-beat-conflict").value.trim(),
+              characterId: root.querySelector("#outline-beat-character").value,
+              placeId: root.querySelector("#outline-beat-place").value,
+              worldEntryId: root.querySelector("#outline-beat-world").value,
+              chapterId: root.querySelector("#outline-beat-chapter").value,
+              sceneCardId: root.querySelector("#outline-beat-card").value,
+              privateNotes: root.querySelector("#outline-beat-notes").value.trim(),
+              storyId: state.outlineStoryId,
+              updatedAt: now
+            };
+            const nextBeats = state.editingBeatId
+              ? beats.map(function (beat) { return beat.id === state.editingBeatId ? { ...beat, ...record } : beat; })
+              : beats.concat({ ...record, createdAt: now });
+            return { ...sequence, beats: nextBeats };
+          });
+          return { ...act, sequences: sequences };
+        });
+      }
+      outlines = outlines.map(function (item) { return item.id === outline.id ? { ...item, acts: acts, updatedAt: now } : item; });
+    }
+    const next = { ...state.planning, outlines: outlines };
+    if (!persistPlanning(next)) {
+      showPlanningError("planning-outline-error", state.storageError);
+      return;
+    }
+    state.planning = next;
+    if (mode === "outline" && !state.editingOutlineId) {
+      const created = next.outlines.filter(function (item) { return item.storyId === state.outlineStoryId; }).slice(-1)[0];
+      if (created) state.editingOutlineId = created.id;
+    }
+    state.dirty = false;
+    root.querySelector("#planning-outline-dialog").close();
+    renderSection();
+    showStatus("Plot outline updated.");
+  }
+
+  function deleteAct(actId) {
+    const outline = selectedOutline();
+    const act = outline && (outline.acts || []).find(function (item) { return item.id === actId; });
+    if (!act || !window.confirm('Delete "' + (act.title || "this act") + '" and its sequences and beats?')) return;
+    persistOutlineMutation(selectedOutline().id, function (nextOutline) {
+      return { ...nextOutline, acts: (nextOutline.acts || []).filter(function (item) { return item.id !== actId; }) };
+    });
+  }
+
+  function deleteSequence(actId, sequenceId) {
+    if (!window.confirm("Delete this sequence and its plot beats?")) return;
+    persistOutlineMutation(selectedOutline().id, function (nextOutline) {
+      return { ...nextOutline, acts: (nextOutline.acts || []).map(function (act) {
+        if (act.id !== actId) return act;
+        return { ...act, sequences: (act.sequences || []).filter(function (sequence) { return sequence.id !== sequenceId; }) };
+      }) };
+    });
+  }
+
+  function deleteBeat(actId, sequenceId, beatId) {
+    if (!window.confirm("Delete this plot beat?")) return;
+    persistOutlineMutation(selectedOutline().id, function (nextOutline) {
+      return { ...nextOutline, acts: (nextOutline.acts || []).map(function (act) {
+        if (act.id !== actId) return act;
+        return { ...act, sequences: (act.sequences || []).map(function (sequence) {
+          if (sequence.id !== sequenceId) return sequence;
+          return { ...sequence, beats: (sequence.beats || []).filter(function (beat) { return beat.id !== beatId; }) };
+        }) };
+      }) };
+    });
+  }
+
+  function moveAct(actId, offset) {
+    persistOutlineMutation(selectedOutline().id, function (nextOutline) {
+      const acts = [...(nextOutline.acts || [])];
+      const index = acts.findIndex(function (act) { return act.id === actId; });
+      const target = index + offset;
+      if (index < 0 || target < 0 || target >= acts.length) return nextOutline;
+      [acts[index], acts[target]] = [acts[target], acts[index]];
+      acts.forEach(function (act, index) { act.order = index + 1; });
+      return { ...nextOutline, acts: acts };
+    });
+  }
+
+  function moveSequence(actId, sequenceId, offset) {
+    persistOutlineMutation(selectedOutline().id, function (nextOutline) {
+      return { ...nextOutline, acts: (nextOutline.acts || []).map(function (act) {
+        if (act.id !== actId) return act;
+        const sequences = [...(act.sequences || [])];
+        const index = sequences.findIndex(function (sequence) { return sequence.id === sequenceId; });
+        const target = index + offset;
+        if (index >= 0 && target >= 0 && target < sequences.length) {
+          [sequences[index], sequences[target]] = [sequences[target], sequences[index]];
+          sequences.forEach(function (sequence, index) { sequence.order = index + 1; });
+        }
+        return { ...act, sequences: sequences };
+      }) };
+    });
+  }
+
+  function moveBeat(actId, sequenceId, beatId, offset) {
+    persistOutlineMutation(selectedOutline().id, function (nextOutline) {
+      return { ...nextOutline, acts: (nextOutline.acts || []).map(function (act) {
+        if (act.id !== actId) return act;
+        return { ...act, sequences: (act.sequences || []).map(function (sequence) {
+          if (sequence.id !== sequenceId) return sequence;
+          const beats = [...(sequence.beats || [])];
+          const index = beats.findIndex(function (beat) { return beat.id === beatId; });
+          const target = index + offset;
+          if (index >= 0 && target >= 0 && target < beats.length) {
+            [beats[index], beats[target]] = [beats[target], beats[index]];
+            beats.forEach(function (beat, index) { beat.order = index + 1; });
+          }
+          return { ...sequence, beats: beats };
+        }) };
+      }) };
+    });
+  }
+
+  function persistOutlineMutation(outlineId, mutate) {
+    const outline = state.planning.outlines.find(function (item) { return item.id === outlineId; });
+    if (!outline) return;
+    const updated = mutate(outline);
+    const next = { ...state.planning, outlines: state.planning.outlines.map(function (item) { return item.id === outlineId ? { ...updated, updatedAt: new Date().toISOString() } : item; }) };
+    if (!persistPlanning(next)) { showStatus(state.storageError); return; }
+    state.planning = next;
+    renderSection();
+    showStatus("Plot outline updated.");
+  }
+
   function showStatus(message) {
     const status = document.querySelector("#workspace-status");
     if (!status) return;
@@ -368,18 +747,49 @@
   }
 
   function handleClick(event) {
+    const outlineView = event.target.closest("[data-planning-outline-view]");
+    if (outlineView) {
+      state.outlineView = outlineView.dataset.planningOutlineView;
+      renderSection();
+      return;
+    }
     const nav = event.target.closest("[data-planning-section]");
     if (nav) {
       state.section = nav.dataset.planningSection;
       location.hash = state.section === "start"
         ? "#project-planning"
-        : "#project-planning/" + (state.section === "prompts" ? "prompts" : "scenes");
+        : "#project-planning/" + (state.section === "prompts" ? "prompts" : state.section === "scenes" ? "scenes" : "outline");
       renderSection();
       return;
     }
     const action = event.target.closest("[data-planning-action]");
     if (!action) return;
     const name = action.dataset.planningAction;
+    if (name === "create-outline") openOutlineDialog("outline");
+    if (name === "add-act") openOutlineDialog("act");
+    if (name === "edit-act") openOutlineDialog("act", action.dataset.actId);
+    if (name === "delete-act") deleteAct(action.dataset.actId);
+    if (name === "move-act-up") moveAct(action.dataset.actId, -1);
+    if (name === "move-act-down") moveAct(action.dataset.actId, 1);
+    if (name === "toggle-act") {
+      state.outlineExpanded[action.dataset.actId] = state.outlineExpanded[action.dataset.actId] === false;
+      renderSection();
+    }
+    if (name === "toggle-sequence") {
+      state.outlineExpanded[action.dataset.sequenceId] = state.outlineExpanded[action.dataset.sequenceId] === false;
+      renderSection();
+    }
+    if (name === "add-sequence") openOutlineDialog("sequence", "", action.dataset.actId);
+    if (name === "edit-sequence") openOutlineDialog("sequence", action.dataset.sequenceId, action.dataset.actId);
+    if (name === "delete-sequence") deleteSequence(action.dataset.actId, action.dataset.sequenceId);
+    if (name === "move-sequence-up") moveSequence(action.dataset.actId, action.dataset.sequenceId, -1);
+    if (name === "move-sequence-down") moveSequence(action.dataset.actId, action.dataset.sequenceId, 1);
+    if (name === "add-beat") openOutlineDialog("beat", "", action.dataset.actId, action.dataset.sequenceId);
+    if (name === "edit-beat") openOutlineDialog("beat", action.dataset.beatId, action.dataset.actId, action.dataset.sequenceId);
+    if (name === "delete-beat") deleteBeat(action.dataset.actId, action.dataset.sequenceId, action.dataset.beatId);
+    if (name === "move-beat-up") moveBeat(action.dataset.actId, action.dataset.sequenceId, action.dataset.beatId, -1);
+    if (name === "move-beat-down") moveBeat(action.dataset.actId, action.dataset.sequenceId, action.dataset.beatId, 1);
+    if (name === "close-outline") root.querySelector("#planning-outline-dialog")?.close();
     if (name === "retry") refresh(state.projectId);
     if (name === "create-prompt" || name === "view-prompts") {
       if (name === "create-prompt") openPromptEditor(null);
@@ -414,6 +824,17 @@
   }
 
   function handleChange(event) {
+    if (event.target.id === "planning-outline-story") {
+      state.outlineStoryId = event.target.value;
+      state.editingOutlineId = "";
+      renderSection();
+      return;
+    }
+    if (event.target.dataset && event.target.dataset.outlineView) {
+      state.outlineView = event.target.dataset.outlineView;
+      renderSection();
+      return;
+    }
     if (event.target.id === "planning-prompt-category") {
       state.promptCategory = event.target.value;
       renderPrompts(root.querySelector("#planning-content"));
@@ -440,6 +861,10 @@
 
   function handleSubmit(event) {
     event.preventDefault();
+    if (event.target.id === "planning-outline-form") {
+      saveOutlineItem(event);
+      return;
+    }
     if (event.target.id === "planning-prompt-form") savePrompt(event);
     else if (event.target.id === "planning-scene-form") saveSceneCard(event);
   }

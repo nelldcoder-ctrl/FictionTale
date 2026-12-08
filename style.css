@@ -2582,7 +2582,8 @@ select:focus-visible {
   text-decoration: none;
 }
 
-.character-management-nav a.is-active {
+.character-management-nav a.is-active,
+.character-management-nav button.is-active {
   border-bottom-color: var(--color-accent);
   color: var(--color-text);
 }
@@ -10045,6 +10046,156 @@ dialog.app-dialog::backdrop {
   justify-content: flex-end;
 }
 
+.planning-outline-toolbar,
+.planning-outline-summary,
+.planning-outline-actions,
+.planning-act header,
+.planning-sequence header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.planning-outline-toolbar {
+  margin-bottom: 0.85rem;
+}
+
+.planning-outline-toolbar label {
+  display: grid;
+  min-width: 16rem;
+  gap: 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.planning-outline-toolbar select {
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  padding: 0.65rem 0.75rem;
+}
+
+.planning-view-controls {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.planning-view-controls button {
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  padding: 0.55rem 0.8rem;
+  font: 600 0.88rem var(--font-body);
+}
+
+.planning-view-controls button.is-active {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.planning-outline-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 0.85rem;
+}
+
+.planning-outline-summary article {
+  display: grid;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 0.8rem;
+}
+
+.planning-outline-summary strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.planning-outline-summary span {
+  color: var(--color-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.planning-outline-actions {
+  justify-content: flex-start;
+  margin-bottom: 0.75rem;
+}
+
+.planning-act-list,
+.planning-sequence,
+.planning-beat-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.planning-act {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.planning-act > header,
+.planning-sequence > header {
+  align-items: center;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.planning-expand-button {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.planning-act-body {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+}
+
+.planning-sequence {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+}
+
+.planning-beat-list {
+  padding: 0.65rem;
+}
+
+.planning-beat {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  padding: 0.75rem;
+}
+
+.planning-beat h3 {
+  margin: 0.25rem 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
 .planning-workspace :focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
@@ -10093,6 +10244,31 @@ dialog.app-dialog::backdrop {
 
   .planning-dialog-actions {
     flex-direction: column-reverse;
+  }
+
+  .planning-outline-toolbar,
+  .planning-act > header,
+  .planning-sequence > header,
+  .planning-beat {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .planning-outline-toolbar label,
+  .planning-outline-summary {
+    min-width: 0;
+  }
+
+  .planning-outline-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .planning-view-controls {
+    width: 100%;
+  }
+
+  .planning-view-controls button {
+    flex: 1;
   }
 }
 

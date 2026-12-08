@@ -927,6 +927,7 @@
       moodboards: [],
       prompts: [],
       sceneCards: [],
+      outlines: [],
       outline: template.outline.map(function (item) {
         return { ...item, id: createId("outline"), storyId: storyId, createdAt: now };
       })
