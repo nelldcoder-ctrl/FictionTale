@@ -309,6 +309,8 @@
       return [
         { label: "Outline Beats", value: countRecords(planning?.outline) },
         { label: "Timeline Events", value: countRecords(planning?.events) },
+        { label: "Prompts", value: countRecords(planning?.prompts) },
+        { label: "Scene Cards", value: countRecords(planning?.sceneCards) },
         { label: "Series", value: countRecords(series) }
       ];
     }
@@ -336,10 +338,17 @@
     const overview = document.querySelector("#workspace-overview-panel");
     const storyLibrary = document.querySelector("#story-library");
     const characterManagement = document.querySelector("#character-management-workspace");
+    const worldbuilding = document.querySelector("#worldbuilding-workspace");
+    const planning = document.querySelector("#planning-workspace");
     const sceneStudio = document.querySelector("#scene-studio-workspace");
     const fictionCinema = document.querySelector("#fictioncinema-workspace");
     const workspace = document.querySelector("#project-workspace");
     if (!preview || !overview) return;
+
+    const development = document.querySelector("#character-development-workspace");
+    if (page !== "characters" && development) development.hidden = true;
+    if (page !== "worldbuilding" && worldbuilding) worldbuilding.hidden = true;
+    if (page !== "planning" && planning) planning.hidden = true;
 
     if (workspace) {
       workspace.classList.toggle("cinema-dedicated", page === "fictioncinema");
@@ -394,9 +403,50 @@
       overview.hidden = true;
       preview.hidden = true;
       if (storyLibrary) storyLibrary.hidden = true;
-      if (characterManagement) characterManagement.hidden = false;
       if (sceneStudio) sceneStudio.hidden = true;
-      document.dispatchEvent(new CustomEvent("fictiontale-character-management-render", {
+      const development = document.querySelector("#character-development-workspace");
+      if (location.hash.startsWith("#project-characters/development")) {
+        if (characterManagement) characterManagement.hidden = true;
+        if (development) development.hidden = false;
+        document.dispatchEvent(new CustomEvent("fictiontale-character-development-render", {
+          detail: { projectId: project ? project.id : "" }
+        }));
+      } else {
+        if (development) development.hidden = true;
+        if (characterManagement) characterManagement.hidden = false;
+        document.dispatchEvent(new CustomEvent("fictiontale-character-management-render", {
+          detail: { projectId: project ? project.id : "" }
+        }));
+      }
+      return;
+    }
+
+    if (page === "worldbuilding") {
+      pendingModuleNotice = "";
+      overview.hidden = true;
+      preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = true;
+      if (characterManagement) characterManagement.hidden = true;
+      if (development) development.hidden = true;
+      if (sceneStudio) sceneStudio.hidden = true;
+      if (worldbuilding) worldbuilding.hidden = false;
+      document.dispatchEvent(new CustomEvent("fictiontale-worldbuilding-render", {
+        detail: { projectId: project ? project.id : "" }
+      }));
+      return;
+    }
+
+    if (page === "planning") {
+      pendingModuleNotice = "";
+      overview.hidden = true;
+      preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = true;
+      if (characterManagement) characterManagement.hidden = true;
+      if (worldbuilding) worldbuilding.hidden = true;
+      if (development) development.hidden = true;
+      if (sceneStudio) sceneStudio.hidden = true;
+      if (planning) planning.hidden = false;
+      document.dispatchEvent(new CustomEvent("fictiontale-planning-render", {
         detail: { projectId: project ? project.id : "" }
       }));
       return;
@@ -413,6 +463,21 @@
     document.querySelector("#workspace-module-summary").textContent = project
       ? details.summary + ' Currently inspecting "' + project.name + '".'
       : details.summary + " Open or create a project in the Project Library to populate records.";
+
+    if (page === "planning") {
+      const actions = document.querySelector("#workspace-module-preview .workspace-module-actions");
+      if (actions && !actions.querySelector('[href="#project-characters/relationships"]')) {
+        const relationshipLink = document.createElement("a");
+        relationshipLink.className = "button button-secondary";
+        relationshipLink.href = "#project-characters/relationships";
+        relationshipLink.textContent = "Open Character Relationships";
+        actions.insertBefore(relationshipLink, actions.firstChild);
+      }
+    } else {
+      const actions = document.querySelector("#workspace-module-preview .workspace-module-actions");
+      const relationshipLink = actions && actions.querySelector('[href="#project-characters/relationships"]');
+      if (relationshipLink) relationshipLink.remove();
+    }
 
     const stats = getModuleStats(project, page);
     const statsEl = document.querySelector("#workspace-module-stats");
@@ -499,7 +564,8 @@
   function chooseModule(moduleName, customMessage) {
     const targetHash = MODULE_HASHES[moduleName] || "#project-overview";
     const label = MODULE_DETAILS[moduleName]?.title || moduleName;
-    if (moduleName === "stories" || moduleName === "scene-studio" || moduleName === "characters") {
+    if (moduleName === "stories" || moduleName === "scene-studio" || moduleName === "characters" ||
+        moduleName === "planning" || moduleName === "worldbuilding") {
       pendingModuleNotice = "";
       if (location.hash === targetHash) {
         renderWorkspace();
@@ -691,7 +757,8 @@
         }
         const moduleName = link.dataset.workspaceLink || link.dataset.workspacePage;
         if (moduleName && moduleName !== "overview" && moduleName !== "stories" &&
-            moduleName !== "scene-studio" && moduleName !== "characters") {
+            moduleName !== "scene-studio" && moduleName !== "characters" &&
+            moduleName !== "planning" && moduleName !== "worldbuilding") {
           pendingModuleNotice = (MODULE_DETAILS[moduleName]?.title || moduleName) +
             " is Coming Soon. It is available in a later FictionTale milestone.";
         }

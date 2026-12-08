@@ -19,11 +19,18 @@
     "FictionTales.story-versions.v1",
     "FictionTales.character-versions.v1",
     "FictionTales.cast-groups.v1",
+    "FictionTales.character-relationships.v1",
+    "FictionTales.character-timeline.v1",
+    "FictionTales.character-snapshots.v1",
+    "FictionTales.character-arcs.v1",
+    "FictionTales.relationship-history.v1",
+    "FictionTales.character-custom-sections.v1",
     "FictionTales.cinema-scenes.v1",
     "FictionTales.cinema-progress.v1",
     "FictionTales.places.v1",
     "FictionTales.place-draft.v1",
     "FictionTales.world-entries.v1",
+    "FictionTales.world-connections.v1",
     "FictionTales.planning.v1",
     "FictionTales.lore.v1",
     "FictionTales.cinema-library.v1",
@@ -918,6 +925,8 @@
     const planning = {
       events: [],
       moodboards: [],
+      prompts: [],
+      sceneCards: [],
       outline: template.outline.map(function (item) {
         return { ...item, id: createId("outline"), storyId: storyId, createdAt: now };
       })
@@ -928,8 +937,16 @@
       ["FictionTales.story-drafts.v1", {}],
       ["FictionTales.book-series.v1", series],
       ["FictionTales.cast-groups.v1", castGroups],
+      ["FictionTales.character-relationships.v1", []],
+      ["FictionTales.character-versions.v1", []],
+      ["FictionTales.character-timeline.v1", []],
+      ["FictionTales.character-snapshots.v1", []],
+      ["FictionTales.character-arcs.v1", []],
+      ["FictionTales.relationship-history.v1", []],
+      ["FictionTales.character-custom-sections.v1", []],
       ["FictionTales.places.v1", places],
       ["FictionTales.world-entries.v1", worldEntries],
+      ["FictionTales.world-connections.v1", []],
       ["FictionTales.planning.v1", planning],
       ["FictionTales.recently-deleted.v1", []]
     ];

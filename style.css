@@ -1043,6 +1043,10 @@ select:focus-visible {
   box-shadow: var(--shadow-elevated);
 }
 
+.character-workspace-dialog [hidden] {
+  display: none !important;
+}
+
 .new-project-heading {
   display: flex;
   align-items: center;
@@ -1425,6 +1429,782 @@ select:focus-visible {
   }
 }
 
+/* Worldbuilding resource library (Phase 08.1) */
+  .worldbuilding[hidden] {
+    display: none;
+  }
+
+  .worldbuilding {
+    width: 100%;
+    max-width: 76rem;
+    min-width: 0;
+    margin-inline: auto;
+    padding-top: 1.5rem;
+  }
+
+  .worldbuilding-header,
+  .worldbuilding-section-heading,
+  .worldbuilding-detail-topline,
+  .worldbuilding-toolbar,
+  .worldbuilding-detail-actions {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .worldbuilding-header {
+    align-items: flex-end;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+  }
+
+  .worldbuilding-header h1,
+  .worldbuilding-section-heading h2,
+  .worldbuilding-detail h1,
+  .worldbuilding-empty h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: 1.05;
+  }
+
+  .worldbuilding-header h1 {
+    font-size: clamp(2.2rem, 1.6rem + 1.8vw, 3.2rem);
+    line-height: 1;
+  }
+
+  .worldbuilding-header p {
+    max-width: 44rem;
+  }
+
+  .worldbuilding-header p,
+  .worldbuilding-section-heading p,
+  .worldbuilding-detail-description,
+  .worldbuilding-card-body > p,
+  .worldbuilding-detail-links p {
+    color: var(--color-muted);
+  }
+
+  .worldbuilding-nav {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    border-bottom: 1px solid var(--color-border);
+    margin: 1rem 0;
+    overflow-x: auto;
+  }
+
+  .worldbuilding-nav button,
+  .worldbuilding-view-controls button {
+    min-height: 44px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-muted);
+    padding: 0.55rem 0.9rem;
+    font: 600 0.88rem var(--font-body);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .worldbuilding-nav button.is-active,
+  .worldbuilding-view-controls button.is-active {
+    border-bottom-color: var(--color-accent);
+    color: var(--color-text);
+  }
+
+  .worldbuilding-section-heading {
+    align-items: flex-end;
+    margin-bottom: 0.9rem;
+  }
+
+  .worldbuilding-controls {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1.6fr) repeat(3, minmax(8rem, 0.75fr));
+    gap: 0.65rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .worldbuilding-controls label,
+  .worldbuilding-dialog form > label,
+  .worldbuilding-dialog #worldbuilding-create-fields label {
+    display: grid;
+    gap: 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .worldbuilding-controls input,
+  .worldbuilding-controls select,
+  .worldbuilding-dialog input,
+  .worldbuilding-dialog textarea,
+  .worldbuilding-dialog select {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-background);
+    color: var(--color-text);
+    padding: 0.65rem 0.75rem;
+    font: inherit;
+  }
+
+  .worldbuilding-toolbar {
+    align-items: center;
+    min-height: 44px;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 0.9rem;
+    color: var(--color-muted);
+  }
+
+  .worldbuilding-toolbar p {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+
+  .worldbuilding-view-controls {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .worldbuilding-view-controls button {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+  }
+
+  .worldbuilding-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0.85rem;
+  }
+
+  .worldbuilding-card-grid.is-list {
+    grid-template-columns: 1fr;
+  }
+
+  .worldbuilding-card {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+
+  .worldbuilding-card-grid.is-list .worldbuilding-card {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+  }
+
+  .worldbuilding-card-media,
+  .worldbuilding-detail-media {
+    display: grid;
+    min-height: 11rem;
+    place-items: center;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-background));
+    color: var(--color-muted);
+    font-size: 2.5rem;
+  }
+
+  .worldbuilding-card-media img,
+  .worldbuilding-detail-media img {
+    width: 100%;
+    height: 100%;
+    max-height: 11rem;
+    object-fit: cover;
+  }
+
+  .worldbuilding-card-grid.is-list .worldbuilding-card-media {
+    min-height: 100%;
+  }
+
+  .worldbuilding-card-body {
+    display: grid;
+    gap: 0.55rem;
+    padding: 1rem;
+  }
+
+  .worldbuilding-card-body h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .worldbuilding-card-body p {
+    margin: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .worldbuilding-card-meta {
+    margin: 0;
+    color: var(--color-accent);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .worldbuilding-card-count {
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .worldbuilding-tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .worldbuilding-tag-list span {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-background);
+    padding: 0.28rem 0.55rem;
+    color: var(--color-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .worldbuilding-card-body .button {
+    justify-self: start;
+    margin-top: 0.25rem;
+  }
+
+  .worldbuilding-entry-card {
+    min-height: 13rem;
+  }
+
+  .worldbuilding-empty,
+  .worldbuilding-error {
+    display: grid;
+    justify-items: start;
+    gap: 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    padding: clamp(1rem, 3vw, 1.5rem);
+    color: var(--color-muted);
+  }
+
+  .worldbuilding-empty h1,
+  .worldbuilding-error h1 {
+    margin: 0;
+    color: var(--color-text);
+    font-family: var(--font-display);
+    font-weight: 500;
+  }
+
+  .worldbuilding-empty h3,
+  .worldbuilding-empty p,
+  .worldbuilding-error p {
+    margin: 0;
+  }
+
+  .worldbuilding-detail-topline {
+    justify-content: flex-start;
+    margin-bottom: 0.8rem;
+  }
+
+  .worldbuilding-detail-topline a {
+    color: var(--color-muted);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .worldbuilding-detail {
+    display: grid;
+    grid-template-columns: minmax(12rem, 0.72fr) minmax(0, 1.8fr);
+    gap: 1.1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+
+  .worldbuilding-detail-media {
+    min-height: 22rem;
+  }
+
+  .worldbuilding-detail-media img {
+    max-height: 22rem;
+    object-fit: cover;
+  }
+
+  .worldbuilding-detail-body {
+    min-width: 0;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    overflow-wrap: anywhere;
+  }
+
+  .worldbuilding-detail-body h1 {
+    margin: 0.35rem 0;
+    font-size: clamp(2rem, 1.5rem + 2vw, 3.2rem);
+  }
+
+  .worldbuilding-detail-description {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    line-height: 1.6;
+  }
+
+  .worldbuilding-detail-links {
+    display: grid;
+    gap: 0.35rem;
+    border-top: 1px solid var(--color-border);
+    margin-top: 1rem;
+    padding-top: 1rem;
+  }
+
+  .worldbuilding-detail-links h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 500;
+  }
+
+  .worldbuilding-detail-links p {
+    margin: 0;
+  }
+
+  .worldbuilding-detail-actions {
+    justify-content: flex-start;
+    margin-top: 1rem;
+  }
+
+  .worldbuilding-dialog {
+    width: min(42rem, calc(100vw - 2rem));
+    max-height: min(88vh, 48rem);
+    overflow-y: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-elevated);
+    color: var(--color-text);
+    padding: clamp(1rem, 3vw, 1.5rem);
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .worldbuilding-dialog::backdrop {
+    background: var(--dialog-backdrop-open);
+  }
+
+  .worldbuilding-dialog form,
+  .worldbuilding-dialog #worldbuilding-create-fields {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .worldbuilding-dialog-heading h2 {
+    margin: 0.15rem 0;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    font-weight: 500;
+  }
+
+  .worldbuilding-form-error {
+    margin: 0;
+    color: var(--color-danger);
+    font-weight: 700;
+  }
+
+  .worldbuilding-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.55rem;
+  }
+
+  /* Place Profile Editor (Phase 08.2) */
+  .place-editor-header,
+  .place-detail-topline,
+  .place-preview-topline,
+  .place-editor-actions,
+  .place-detail-actions {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .place-editor-header {
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 1rem;
+  }
+
+  .place-editor-header h1,
+  .place-detail h1,
+  .place-preview h1,
+  .place-editor-panel-heading h2,
+  .place-preview-body h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 500;
+  }
+
+  .place-editor-header h1,
+  .place-detail h1,
+  .place-preview h1 {
+    font-size: clamp(2rem, 1.5rem + 2vw, 3.2rem);
+  }
+
+  .place-editor-back,
+  .place-detail-topline a,
+  .place-preview-topline a {
+    color: var(--color-muted);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .place-save-status {
+    color: var(--color-muted);
+  }
+
+  .place-editor-layout {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+    padding-top: 1rem;
+  }
+
+  .place-editor-sidebar {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .place-editor-sidebar nav {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .place-editor-sidebar nav button {
+    min-height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-muted);
+    padding: 0.65rem 0.75rem;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .place-editor-sidebar nav button.is-active {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+  }
+
+  .place-mobile-section {
+    display: none;
+  }
+
+  .place-editor-panels,
+  .place-editor-panel,
+  .place-field-grid {
+    min-width: 0;
+  }
+
+  .place-editor-panel {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    padding: clamp(1rem, 2.5vw, 1.35rem);
+  }
+
+  .place-editor-panel-heading {
+    margin-bottom: 1rem;
+  }
+
+  .place-editor-panel-heading h2 {
+    font-size: 1.45rem;
+  }
+
+  .place-editor-panel-heading p {
+    margin: 0.35rem 0 0;
+    color: var(--color-muted);
+  }
+
+  .place-field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .place-field,
+  .place-field-grid > label {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .place-field-wide {
+    grid-column: 1 / -1;
+  }
+
+  .place-field input,
+  .place-field textarea,
+  .place-field select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-background);
+    color: var(--color-text);
+    padding: 0.65rem 0.75rem;
+    font: inherit;
+  }
+
+  .place-field textarea {
+    resize: vertical;
+  }
+
+  .place-connection-fieldset {
+    grid-column: 1 / -1;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    margin: 0;
+    padding: 0.75rem;
+  }
+
+  .place-connection-fieldset legend {
+    padding: 0 0.35rem;
+    color: var(--color-text);
+    font-weight: 800;
+  }
+
+  .place-connection-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .place-connection-list label {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-background);
+    padding: 0.55rem 0.65rem;
+  }
+
+  .place-connection-list input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--color-primary);
+  }
+
+  .place-connection-list span {
+    display: grid;
+  }
+
+  .place-connection-list small {
+    color: var(--color-muted);
+  }
+
+  .place-form-error {
+    grid-column: 1 / -1;
+  }
+
+  .place-editor-image,
+  .place-detail-media,
+  .place-preview > .place-editor-image {
+    min-height: 14rem;
+  }
+
+  .place-editor-image,
+  .place-detail-media,
+  .place-preview > .place-editor-image {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-background));
+  }
+
+  .place-editor-image img,
+  .place-detail-media img,
+  .place-preview > .place-editor-image img {
+    width: 100%;
+    height: 100%;
+    max-height: 22rem;
+    object-fit: cover;
+  }
+
+  .place-detail,
+  .place-preview {
+    display: grid;
+    grid-template-columns: minmax(12rem, 0.72fr) minmax(0, 1.8fr);
+    gap: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+
+  .place-detail-body,
+  .place-preview-body {
+    min-width: 0;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    overflow-wrap: anywhere;
+  }
+
+  .place-preview-body section {
+    border-top: 1px solid var(--color-border);
+    margin-top: 1rem;
+    padding-top: 1rem;
+  }
+
+  .place-preview-body section h2 {
+    margin: 0 0 0.35rem;
+  }
+
+  .place-preview-private {
+    border-left: 3px solid var(--color-accent);
+    color: var(--color-muted);
+    margin-top: 1rem;
+    padding-left: 0.75rem;
+  }
+
+  .worldbuilding :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 900px) {
+    .place-editor-layout {
+      grid-template-columns: 12rem minmax(0, 1fr);
+    }
+
+    .place-detail,
+    .place-preview {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .place-editor-image,
+    .place-detail-media,
+    .place-preview > .place-editor-image {
+      max-height: 16rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .place-editor-header,
+    .place-detail-topline,
+    .place-preview-topline,
+    .place-editor-actions,
+    .place-detail-actions {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .place-editor-actions .button,
+    .place-detail-actions .button,
+    .place-preview-topline .button {
+      width: 100%;
+    }
+
+    .place-editor-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .place-editor-sidebar {
+      position: static;
+    }
+
+    .place-editor-sidebar nav {
+      display: none;
+    }
+
+    .place-mobile-section {
+      display: grid;
+      gap: 0.35rem;
+      color: var(--color-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .place-mobile-section select {
+      width: 100%;
+      min-height: 44px;
+    }
+
+    .place-field-grid,
+    .place-connection-list {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .worldbuilding-controls {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .worldbuilding-detail {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .worldbuilding-detail-media {
+      min-height: 14rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .worldbuilding-header,
+    .worldbuilding-section-heading,
+    .worldbuilding-toolbar {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .worldbuilding-header .button,
+    .worldbuilding-section-heading .button {
+      width: 100%;
+    }
+
+    .worldbuilding-controls,
+    .worldbuilding-card-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .worldbuilding-card-grid.is-list .worldbuilding-card {
+      grid-template-columns: 1fr;
+    }
+
+    .worldbuilding-card-grid.is-list .worldbuilding-card-media {
+      min-height: 10rem;
+    }
+
+    .worldbuilding-view-controls {
+      width: 100%;
+    }
+
+    .worldbuilding-view-controls button {
+      flex: 1;
+    }
+
+    .worldbuilding-dialog-actions {
+      flex-direction: column-reverse;
+    }
+
+    .worldbuilding-dialog-actions .button {
+      width: 100%;
+    }
+}
+
 /* Character Management (Phase 07.1) */
 .character-management {
   width: 100%;
@@ -1434,6 +2214,330 @@ select:focus-visible {
 
 .character-management[hidden] {
   display: none;
+}
+
+.character-development,
+.character-development[hidden] {
+  width: 100%;
+}
+
+.character-development[hidden] {
+  display: none;
+}
+
+.character-development-header,
+.development-section-heading,
+.development-arc-heading,
+.relationship-history-layout {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.character-development-header {
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 1rem;
+}
+
+.character-development-header h1,
+.development-section-heading h2,
+.character-development-content h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.character-development-header h1 {
+  font-size: clamp(2rem, 1.5rem + 2vw, 3.2rem);
+}
+
+.character-development-header p,
+.development-section-heading p {
+  margin: 0.35rem 0 0;
+  color: var(--color-muted);
+}
+
+.character-development-header-actions,
+.development-record-actions,
+.character-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.character-development-nav {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+  padding-bottom: 0.25rem;
+}
+
+.character-development-nav button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  padding: 0.55rem 0.85rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.character-development-nav button.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+.development-timeline {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.development-record,
+.development-card,
+.development-arc,
+.snapshot-comparison,
+.relationship-history-layout,
+.development-export-options,
+.character-sheet-preview {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.development-record,
+.development-card,
+.development-arc,
+.snapshot-comparison,
+.relationship-history-layout,
+.development-export-options,
+.character-sheet-preview {
+  padding: 1rem;
+}
+
+.development-record {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.development-record h3,
+.development-card h3,
+.development-arc h3 {
+  margin: 0.25rem 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.development-record-meta {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.development-card-grid,
+.snapshot-comparison {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.development-card-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.development-comparison-controls,
+.development-export-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.development-comparison-controls label,
+.development-export-options label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.development-comparison-controls select,
+.development-export-options input,
+.character-development-dialog input,
+.character-development-dialog textarea,
+.character-development-dialog select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  padding: 0.65rem 0.75rem;
+}
+
+.development-export-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 1rem;
+}
+
+.development-export-options label {
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  min-height: 44px;
+}
+
+.development-export-options input {
+  width: 20px;
+  min-height: 20px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.development-export-options .development-private-option {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.75rem;
+}
+
+.development-export-options .button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.development-diff-table {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.development-diff-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.development-diff-table th,
+.development-diff-table td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.development-diff-table small {
+  display: block;
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.development-diff-table tr:last-child th,
+.development-diff-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.development-progression {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+
+.development-progression span {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  padding: 0.75rem;
+}
+
+.development-turning-points {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.character-sheet-preview header {
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+}
+
+.character-sheet-preview h1,
+.character-sheet-preview h2,
+.character-sheet-preview h3 {
+  margin: 0.35rem 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.character-sheet-preview section {
+  break-inside: avoid;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 760px) {
+  .character-development-header,
+  .development-section-heading,
+  .development-arc-heading,
+  .development-record,
+  .relationship-history-layout {
+    flex-direction: column;
+  }
+
+  .character-development-header-actions,
+  .development-record-actions {
+    width: 100%;
+  }
+
+  .character-development-header-actions .button,
+  .development-record-actions .button {
+    flex: 1 1 auto;
+  }
+
+  .development-card-grid,
+  .development-comparison-controls,
+  .development-export-options,
+  .development-progression {
+    grid-template-columns: 1fr;
+  }
+
+  .development-export-options .button,
+  .development-export-options .development-private-option {
+    grid-column: auto;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  #character-sheet-preview,
+  #character-sheet-preview * {
+    visibility: visible;
+  }
+
+  #character-sheet-preview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    background: #fff;
+    color: #111;
+  }
 }
 
 .character-management-header {
@@ -8629,6 +9733,745 @@ dialog.app-dialog::backdrop {
   .inspiration-art {
     justify-self: end;
     margin-top: -1.5rem;
+  }
+}
+
+/* Planning foundation (Phase 09.1) */
+.planning-workspace,
+.planning-workspace[hidden] {
+  width: 100%;
+  max-width: 76rem;
+  min-width: 0;
+  margin-inline: auto;
+  padding-top: 1.5rem;
+}
+
+.planning-workspace[hidden] {
+  display: none;
+}
+
+.planning-header,
+.planning-section-heading,
+.planning-start-heading,
+.planning-card-actions,
+.planning-dialog-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.planning-header {
+  align-items: flex-end;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+}
+
+.planning-header h1,
+.planning-start-heading h2,
+.planning-section-heading h2,
+.planning-card h3,
+.planning-scene-card h3,
+.planning-recent article h3,
+.planning-dialog-heading h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.planning-header h1 {
+  font-size: clamp(2.2rem, 1.6rem + 1.8vw, 3.2rem);
+  line-height: 1;
+}
+
+.planning-header p,
+.planning-start-heading p,
+.planning-section-heading p {
+  max-width: 44rem;
+  color: var(--color-muted);
+}
+
+.planning-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+}
+
+.planning-nav button {
+  min-height: 44px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  padding: 0.55rem 0.8rem;
+  font: 600 0.88rem var(--font-body);
+  cursor: pointer;
+}
+
+.planning-nav button.is-active {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.planning-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.planning-summary-grid article {
+  display: grid;
+  gap: 0.2rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 0.9rem;
+}
+
+.planning-summary-grid strong {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+}
+
+.planning-summary-grid span,
+.planning-card-meta,
+.planning-record-type {
+  color: var(--color-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.planning-start-actions,
+.planning-recent {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  margin-top: 0.85rem;
+  padding: 1rem;
+}
+
+.planning-start-actions h2,
+.planning-recent h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.planning-start-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.planning-recent-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.planning-recent article {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  padding: 0.8rem;
+}
+
+.planning-recent article h3 {
+  margin: 0.25rem 0;
+  font-size: 1.15rem;
+}
+
+.planning-recent article p,
+.planning-recent article small {
+  color: var(--color-muted);
+}
+
+.planning-controls,
+.planning-field-grid {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.planning-controls {
+  grid-template-columns: minmax(12rem, 1.5fr) repeat(3, minmax(8rem, 0.75fr));
+  margin-bottom: 0.85rem;
+}
+
+.planning-controls label,
+.planning-field {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.planning-controls input,
+.planning-controls select,
+.planning-field input,
+.planning-field textarea,
+.planning-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+}
+
+.planning-card-grid,
+.planning-scene-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planning-card-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.planning-card,
+.planning-scene-card {
+  display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 0.9rem;
+}
+
+.planning-card h3,
+.planning-scene-card h3 {
+  margin: 0.25rem 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.planning-card p,
+.planning-scene-card p {
+  color: var(--color-muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.planning-card-link a {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.planning-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.planning-empty,
+.planning-storage-error {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  color: var(--color-muted);
+}
+
+.planning-empty h1,
+.planning-empty h3,
+.planning-storage-error h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.planning-dialog {
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: min(88vh, 48rem);
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-elevated);
+  color: var(--color-text);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  box-shadow: var(--shadow-elevated);
+}
+
+.planning-dialog::backdrop {
+  background: var(--dialog-backdrop-open);
+}
+
+.planning-dialog form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.planning-dialog-heading h2 {
+  font-size: 1.55rem;
+}
+
+.planning-field-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.planning-field-wide {
+  grid-column: 1 / -1;
+}
+
+.planning-form-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.planning-dialog-actions {
+  justify-content: flex-end;
+}
+
+.planning-workspace :focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .planning-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .planning-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .planning-card-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .planning-header,
+  .planning-section-heading,
+  .planning-card,
+  .planning-scene-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .planning-summary-grid,
+  .planning-controls,
+  .planning-recent-list,
+  .planning-field-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .planning-start-actions > div,
+  .planning-card-actions {
+    display: grid;
+  }
+
+  .planning-start-actions .button,
+  .planning-card-actions .button,
+  .planning-dialog-actions .button {
+    width: 100%;
+  }
+
+  .planning-dialog-actions {
+    flex-direction: column-reverse;
+  }
+}
+
+/* World Entry editor (Phase 08.3) */
+.entry-editor-header,
+.entry-preview-topline,
+.entry-editor-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.entry-editor-header {
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 1rem;
+}
+
+.entry-editor-back,
+.entry-preview-topline a {
+  color: var(--color-muted);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.entry-editor-header h1,
+.entry-preview h1,
+.entry-editor-panel-heading h2,
+.entry-preview-body h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.entry-editor-header h1,
+.entry-preview h1 {
+  font-size: clamp(2rem, 1.5rem + 2vw, 3.2rem);
+}
+
+.entry-save-status {
+  color: var(--color-muted);
+}
+
+.entry-editor-layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  padding-top: 1rem;
+}
+
+.entry-editor-sidebar {
+  position: sticky;
+  top: 1rem;
+}
+
+.entry-editor-sidebar nav {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.entry-editor-sidebar nav button {
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry-editor-sidebar nav button.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+.entry-mobile-section {
+  display: none;
+}
+
+.entry-editor-panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: clamp(1rem, 2.5vw, 1.35rem);
+}
+
+.entry-editor-panel-heading {
+  margin-bottom: 1rem;
+}
+
+.entry-editor-panel-heading h2 {
+  font-size: 1.45rem;
+}
+
+.entry-editor-panel-heading p {
+  margin: 0.35rem 0 0;
+  color: var(--color-muted);
+}
+
+.entry-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.entry-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.entry-field-wide {
+  grid-column: 1 / -1;
+}
+
+.entry-field input,
+.entry-field textarea,
+.entry-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+}
+
+.entry-field textarea {
+  resize: vertical;
+}
+
+.entry-form-error {
+  grid-column: 1 / -1;
+  color: var(--color-danger);
+}
+
+.entry-preview {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.72fr) minmax(0, 1.8fr);
+  gap: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.entry-preview-topline {
+  align-items: flex-start;
+  margin-bottom: 0.8rem;
+}
+
+.entry-preview-image {
+  display: grid;
+  min-height: 22rem;
+  place-items: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-background));
+  color: var(--color-muted);
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+}
+
+.entry-preview-image img {
+  width: 100%;
+  height: 100%;
+  max-height: 22rem;
+  object-fit: cover;
+}
+
+.entry-preview-body {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  overflow-wrap: anywhere;
+}
+
+.entry-preview-body section {
+  border-top: 1px solid var(--color-border);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+.entry-preview-body dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.5fr) minmax(0, 1.5fr);
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+  margin: 0;
+  padding: 0.55rem 0;
+}
+
+.entry-preview-body dt {
+  font-weight: 800;
+}
+
+.entry-preview-body dd {
+  margin: 0;
+  color: var(--color-muted);
+  white-space: pre-wrap;
+}
+
+.entry-preview-private {
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-muted);
+  margin-top: 1rem;
+  padding-left: 0.75rem;
+}
+
+@media (max-width: 900px) {
+  .entry-editor-layout {
+    grid-template-columns: 12rem minmax(0, 1fr);
+  }
+
+  .entry-preview {
+    grid-template-columns: 1fr;
+  }
+
+  .entry-preview-image {
+    min-height: 14rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .entry-editor-header,
+  .entry-preview-topline,
+  .entry-editor-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .entry-editor-actions .button,
+  .entry-preview-topline .button {
+    width: 100%;
+  }
+
+  .entry-editor-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .entry-editor-sidebar {
+    position: static;
+  }
+
+  .entry-editor-sidebar nav {
+    display: none;
+  }
+
+  .entry-mobile-section {
+    display: grid;
+    gap: 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .entry-mobile-section select {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .entry-field-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .entry-preview-body dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Same-Document View Transitions & Reduced Motion
+   ========================================================================== */
+.worldbuilding-connection-summary,
+.worldbuilding-connection-list,
+.worldbuilding-resource-connections {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.worldbuilding-connection-summary {
+  grid-template-columns: repeat(2, minmax(0, 12rem));
+  margin: 0.75rem 0;
+}
+
+.worldbuilding-connection-summary article {
+  display: grid;
+  gap: 0.2rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 0.85rem;
+}
+
+.worldbuilding-connection-summary strong {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+}
+
+.worldbuilding-connection-summary span {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.worldbuilding-connection-controls {
+  grid-template-columns: minmax(12rem, 28rem);
+}
+
+.worldbuilding-connection-card {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 0.85rem;
+}
+
+.worldbuilding-connection-card h3 {
+  margin: 0.25rem 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.worldbuilding-connection-card h3 a {
+  color: var(--color-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.worldbuilding-connection-card p {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.worldbuilding-private-note {
+  color: var(--color-accent) !important;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.worldbuilding-resource-connections {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--color-border);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.worldbuilding-resource-connections h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+@media (max-width: 640px) {
+  .worldbuilding-connection-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .worldbuilding-connection-card {
+    flex-direction: column;
+  }
+
+  .worldbuilding-connection-card .button,
+  .worldbuilding-resource-connections .button {
+    width: 100%;
   }
 }
 

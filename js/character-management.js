@@ -5,6 +5,8 @@
   const STORIES_KEY = "FictionTales.stories.v1";
   const CAST_GROUPS_KEY = "FictionTales.cast-groups.v1";
   const RELATIONSHIPS_KEY = "FictionTales.character-relationships.v1";
+  const WORLD_CONNECTIONS_KEY = "FictionTales.world-connections.v1";
+  const CHARACTER_VERSIONS_KEY = "FictionTales.character-versions.v1";
   const root = document.querySelector("#character-management-workspace");
   if (!root) return;
 
@@ -12,6 +14,8 @@
     projectId: "",
     characters: [],
     stories: null,
+    places: [],
+    worldEntries: [],
     loadError: "",
     storageError: "",
     query: "",
@@ -28,12 +32,14 @@
     castSection: "library",
     groups: [],
     relationships: [],
+    worldConnections: [],
     castQuery: "",
     castGroup: "",
     relationshipQuery: "",
     relationshipView: "list",
     editingGroupId: "",
-    editingRelationshipId: ""
+    editingRelationshipId: "",
+    castDataError: ""
   };
 
   function escapeHtml(value) {
@@ -55,6 +61,16 @@
 
   function currentProfileId() {
     const match = location.hash.match(/^#project-characters\/profile\/(.+)$/);
+    if (!match) return "";
+    try {
+      return decodeURIComponent(match[1]);
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function currentEditorId() {
+    const match = location.hash.match(/^#project-characters\/edit\/(.+)$/);
     if (!match) return "";
     try {
       return decodeURIComponent(match[1]);
@@ -118,9 +134,13 @@
     state.loadError = "";
     state.storageError = "";
     state.stories = null;
+    state.places = [];
+    state.worldEntries = [];
     state.characters = [];
     state.groups = [];
     state.relationships = [];
+    state.worldConnections = [];
+    state.castDataError = "";
     if (!service || !projectId) return;
 
     try {
@@ -145,20 +165,48 @@
       state.stories = null;
     }
     try {
+      const places = readCollection(service, projectId, "FictionTales.places.v1", []);
+      state.places = Array.isArray(places) ? places : [];
+    } catch (error) { state.places = []; }
+    try {
+      const entries = readCollection(service, projectId, "FictionTales.world-entries.v1", []);
+      state.worldEntries = Array.isArray(entries) ? entries : [];
+    } catch (error) { state.worldEntries = []; }
+    try {
       const groups = readCollection(service, projectId, CAST_GROUPS_KEY, []);
       if (Array.isArray(groups)) state.groups = groups.filter(function (group) {
         return group && typeof group === "object";
       });
     } catch (error) {
       state.groups = [];
+      state.castDataError = error instanceof Error ? error.message : "Cast group data could not be loaded.";
     }
     try {
       const relationships = readCollection(service, projectId, RELATIONSHIPS_KEY, []);
-      if (Array.isArray(relationships)) state.relationships = relationships.filter(function (relationship) {
+      let relationshipRecords = relationships;
+      if ((!Array.isArray(relationshipRecords) || relationshipRecords.length === 0) && window.FictionTaleStorage) {
+        const legacy = window.FictionTaleStorage.read(RELATIONSHIPS_KEY, null);
+        if (Array.isArray(legacy) && legacy.length) {
+          relationshipRecords = legacy;
+          service.writeProject(projectId, RELATIONSHIPS_KEY, legacy);
+        }
+      }
+      if (Array.isArray(relationshipRecords)) state.relationships = relationshipRecords.filter(function (relationship) {
         return relationship && typeof relationship === "object";
       });
     } catch (error) {
       state.relationships = [];
+      state.castDataError = state.castDataError
+        ? state.castDataError + " Relationship data could not be loaded."
+        : (error instanceof Error ? error.message : "Relationship data could not be loaded.");
+    }
+    try {
+      const worldConnections = readCollection(service, projectId, WORLD_CONNECTIONS_KEY, []);
+      state.worldConnections = Array.isArray(worldConnections) ? worldConnections.filter(function (item) {
+        return item && typeof item === "object";
+      }) : [];
+    } catch (error) {
+      state.worldConnections = [];
     }
   }
 
@@ -199,6 +247,7 @@
             '<label class="character-field character-field-wide">Description<textarea id="relationship-description" rows="4" maxlength="2000" placeholder="Add the shared history or context that matters."></textarea></label></div>' +
           '<p class="character-form-error" id="character-relationship-error" role="alert" hidden></p>' +
           '<div class="character-dialog-actions"><button class="button button-secondary" type="button" data-character-action="cancel-relationship">Cancel</button>' +
+                '<button class="button button-secondary" type="button" data-character-action="open-relationship-history" hidden id="relationship-history-button">History</button>' +
                 '<button class="button button-secondary" type="button" data-character-action="delete-relationship" hidden id="relationship-delete-button">Remove</button>' +
                 '<button class="button button-primary" type="submit">Save relationship</button></div></form></dialog>';
 
@@ -206,6 +255,20 @@
     root.addEventListener("input", handleInput);
     root.addEventListener("change", handleChange);
     root.addEventListener("submit", handleSubmit);
+    root.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      const dialog = event.target.closest("dialog");
+      if (dialog && dialog.open) {
+        event.preventDefault();
+        dialog.close();
+      }
+    });
+    root.querySelectorAll("dialog").forEach(function (dialog) {
+      dialog.addEventListener("cancel", function (event) {
+        event.preventDefault();
+        dialog.close();
+      });
+    });
     root.addEventListener("error", handleImageError, true);
   }
 
@@ -303,13 +366,24 @@
 
   function relationshipCount(characterId) {
     return state.relationships.filter(function (relationship) {
-      return relationship.characterA === characterId || relationship.characterB === characterId;
+      if (relationship.characterA !== characterId && relationship.characterB !== characterId) return false;
+      return state.characters.some(function (character) {
+        return character.id === relationship.characterA;
+      }) && state.characters.some(function (character) {
+        return character.id === relationship.characterB;
+      });
     }).length;
   }
 
   function renderCastWorkspace() {
     const content = root.querySelector("#character-management-content");
     if (!content) return;
+    if (state.castDataError) {
+      content.innerHTML = '<section class="character-storage-error" role="alert"><h2>Cast data unavailable</h2>' +
+        '<p>' + escapeHtml(state.castDataError) + '</p><button class="button button-secondary" type="button" data-character-action="retry">Retry</button></section>';
+      updateWorkspaceNav("cast");
+      return;
+    }
     const query = state.castQuery.trim().toLocaleLowerCase();
     const characters = state.characters.filter(function (character) {
       if (character.archivedAt) return false;
@@ -317,7 +391,7 @@
         const group = groupForCharacter(character.id);
         if (state.castGroup === "__none__" ? Boolean(group) : !group || group.id !== state.castGroup) return false;
       }
-      const haystack = [character.name, character.description, character.role, labels(character.tags).join(" ")].join(" ").toLocaleLower();
+      const haystack = [character.name, character.description, character.role, labels(character.tags).join(" ")].join(" ").toLocaleLowerCase();
       return !query || haystack.includes(query);
     });
     content.innerHTML =
@@ -346,7 +420,7 @@
               '<option value="">No group</option>' + state.groups.map(function (entry) {
                 return '<option value="' + escapeHtml(entry.id) + '"' + (group && group.id === entry.id ? " selected" : "") + '>' + escapeHtml(entry.name || "Unnamed group") + '</option>';
               }).join("") + '</select></label>' +
-            '<div class="character-card-actions"><a class="button button-secondary" href="#project-characters/profile/' + encodeURIComponent(character.id) + '">Edit profile</a>' +
+            '<div class="character-card-actions"><a class="button button-secondary" href="#project-characters/edit/' + encodeURIComponent(character.id) + '">Edit profile</a>' +
               '<button class="button button-secondary" type="button" data-character-action="add-relationship" data-character-id="' + escapeHtml(character.id) + '">Add relationship</button></div>' +
           '</div></article>';
       }).join("") + '</div>' :
@@ -358,6 +432,12 @@
   function renderGroupsWorkspace() {
     const content = root.querySelector("#character-management-content");
     if (!content) return;
+    if (state.castDataError) {
+      content.innerHTML = '<section class="character-storage-error" role="alert"><h2>Cast group data unavailable</h2>' +
+        '<p>' + escapeHtml(state.castDataError) + '</p><button class="button button-secondary" type="button" data-character-action="retry">Retry</button></section>';
+      updateWorkspaceNav("groups");
+      return;
+    }
     content.innerHTML =
       '<div class="cast-workspace-heading"><div><p class="story-library-eyebrow">Cast workspace</p>' +
         '<h2 tabindex="-1">Groups</h2><p>Organize characters by role, family, team, or any grouping that helps.</p></div>' +
@@ -400,13 +480,19 @@
   function renderRelationshipsWorkspace() {
     const content = root.querySelector("#character-management-content");
     if (!content) return;
-    const query = state.relationshipQuery.trim().toLocaleLower();
+    if (state.castDataError) {
+      content.innerHTML = '<section class="character-storage-error" role="alert"><h2>Relationship data unavailable</h2>' +
+        '<p>' + escapeHtml(state.castDataError) + '</p><button class="button button-secondary" type="button" data-character-action="retry">Retry</button></section>';
+      updateWorkspaceNav("relationships");
+      return;
+    }
+    const query = state.relationshipQuery.trim().toLocaleLowerCase();
     const relationships = state.relationships.filter(function (relationship) {
       const first = state.characters.find(function (character) { return character.id === relationship.characterA; });
       const second = state.characters.find(function (character) { return character.id === relationship.characterB; });
       if (!first || !second) return false;
       const haystack = [first.name, second.name, relationship.type, relationship.status, relationship.description, relationship.context]
-        .join(" ").toLocaleLower();
+        .join(" ").toLocaleLowerCase();
       return !query || haystack.includes(query);
     });
     content.innerHTML =
@@ -443,7 +529,7 @@
       connectedIds.add(relationship.characterB);
     });
     const characters = state.characters.filter(function (character) {
-      return !character.archivedAt && (connectedIds.has(character.id) || !relationships.length);
+      return !character.archivedAt;
     });
     return '<div class="relationship-map-layout"><div class="relationship-map" aria-label="Character relationship map">' +
       characters.map(function (character) {
@@ -483,7 +569,7 @@
         '<p class="character-card-description">' + escapeHtml(character.description || "No description yet.") + '</p>' +
         (metadata ? '<div class="character-tag-list">' + metadata + '</div>' : '') +
         '<div class="character-card-actions">' +
-          (id ? '<a class="button button-secondary" href="#project-characters/profile/' + encodeURIComponent(id) + '">Edit profile</a>' :
+          (id ? '<a class="button button-secondary" href="#project-characters/edit/' + encodeURIComponent(id) + '">Edit profile</a>' :
             '<button class="button button-secondary" type="button" disabled>Profile unavailable</button>') +
         '</div>' +
       '</div></article>';
@@ -522,7 +608,8 @@
             '<h2 id="character-editor-title" tabindex="-1">' + escapeHtml(character && character.name ? character.name : "Create a character") + '</h2>' +
             '<p class="character-save-status" id="character-save-status"><span aria-hidden="true"></span>' +
               (character ? "Saved profile" : "New profile") + '</p></div>' +
-          '<div class="character-editor-actions"><button class="button button-secondary" type="button" data-character-action="cancel-editor">Cancel</button>' +
+          '<div class="character-editor-actions">' + (character ? '<a class="button button-secondary" href="#project-characters/development/' + encodeURIComponent(character.id) + '/timeline">Development</a>' : "") +
+            '<button class="button button-secondary" type="button" data-character-action="cancel-editor">Cancel</button>' +
             '<button class="button button-primary" type="submit" id="character-save-button">' + (character ? "Save changes" : "Save character") + '</button></div>' +
         '</header>' +
         '<div class="character-editor-layout">' +
@@ -709,16 +796,46 @@
           '<div class="character-profile-connections"><h3>Relationships</h3>' +
             renderProfileRelationshipSummary(id) +
           '</div>' +
+          '<div class="character-profile-connections"><h3>World connections</h3>' +
+            renderCharacterWorldConnections(id) +
+          '</div>' +
           '<div class="character-profile-actions"><button class="button button-primary" type="button" data-character-action="edit" data-character-id="' + escapeHtml(id) + '">Edit profile</button>' +
+            '<a class="button button-secondary" href="#project-characters/development/' + encodeURIComponent(id) + '/timeline">Development</a>' +
             '<button class="button button-secondary" type="button" data-character-action="' + (character.archivedAt ? "restore" : "archive") + '" data-character-id="' + escapeHtml(id) + '">' +
               (character.archivedAt ? "Restore to library" : "Archive character") + '</button></div>' +
         '</div>' +
       '</article>';
   }
 
+  function renderCharacterWorldConnections(characterId) {
+    const connections = state.worldConnections.filter(function (connection) {
+      return (connection.sourceType === "character" && connection.sourceId === characterId) ||
+        (connection.targetType === "character" && connection.targetId === characterId);
+    });
+    if (!connections.length) return '<p class="character-muted">No world connections recorded.</p>';
+    return '<ul>' + connections.map(function (connection) {
+      const otherType = connection.sourceType === "character" && connection.sourceId === characterId
+        ? connection.targetType : connection.sourceType;
+      const otherId = connection.sourceType === "character" && connection.sourceId === characterId
+        ? connection.targetId : connection.sourceId;
+      const collection = otherType === "place" ? state.places : otherType === "entry" ? state.worldEntries : state.stories;
+      const record = Array.isArray(collection) ? collection.find(function (item) { return item.id === otherId; }) : null;
+      const name = record ? (record.name || record.title || "Unnamed record") : "Unavailable " + otherType;
+      const route = otherType === "place" ? "#project-worldbuilding/place/" + encodeURIComponent(otherId)
+        : otherType === "entry" ? "#project-worldbuilding/entry/" + encodeURIComponent(otherId)
+        : otherType === "story" ? "#project-stories/" + encodeURIComponent(otherId)
+        : "";
+      return '<li>' + (route ? '<a href="' + route + '">' : '<span>') + escapeHtml(name) +
+        (route ? '</a>' : '</span>') + ' · ' + escapeHtml(connection.label || "Related to") + '</li>';
+    }).join("") + '</ul>';
+  }
+
   function renderProfileRelationshipSummary(characterId) {
     const relationships = state.relationships.filter(function (relationship) {
-      return relationship.characterA === characterId || relationship.characterB === characterId;
+      if (relationship.characterA !== characterId && relationship.characterB !== characterId) return false;
+      const firstExists = state.characters.some(function (character) { return character.id === relationship.characterA; });
+      const secondExists = state.characters.some(function (character) { return character.id === relationship.characterB; });
+      return firstExists && secondExists;
     });
     if (!relationships.length) {
       return '<p class="character-muted">No relationships recorded.</p>' +
@@ -733,6 +850,7 @@
         escapeHtml(relationshipTypeLabel(relationship)) + '</button></li>';
     }).join("") + '</ul>' +
       '<div class="character-profile-actions"><a class="button button-secondary" href="#project-characters/relationships">View all relationships</a>' +
+      '<a class="button button-secondary" href="#project-characters/development/' + encodeURIComponent(characterId) + '/relationship-history">Relationship history</a>' +
       '<button class="button button-secondary" type="button" data-character-action="add-relationship" data-character-id="' +
       escapeHtml(characterId) + '">Add relationship</button></div>';
   }
@@ -845,12 +963,13 @@
     root.querySelector("#relationship-custom-status").value = relationship ? relationship.customStatus || "" : "";
     root.querySelector("#character-relationship-error").hidden = true;
     root.querySelector("#relationship-delete-button").hidden = !relationship;
+    root.querySelector("#relationship-history-button").hidden = !relationship;
     dialog.showModal();
   }
 
   async function deleteRelationship(relationshipId) {
     if (!relationshipId) return;
-    if (!window.confirm("Remove this relationship? Both character profiles will remain unchanged.")) return;
+    if (!window.confirm("Remove this current relationship? Both character profiles and historical relationship entries will remain available.")) return;
     const updated = state.relationships.filter(function (relationship) { return relationship.id !== relationshipId; });
     if (await persistProjectCollection(RELATIONSHIPS_KEY, updated)) {
       state.relationships = updated;
@@ -975,7 +1094,7 @@
     state.dirty = false;
     state.activeSection = "identity";
     location.hash = character
-      ? "#project-characters/profile/" + encodeURIComponent(character.id)
+      ? "#project-characters/edit/" + encodeURIComponent(character.id)
       : "#project-characters/new";
   }
 
@@ -1010,7 +1129,9 @@
     const now = new Date().toISOString();
     let updated;
     let createdId = "";
+    let previousProfile = null;
     if (state.editingId) {
+      previousProfile = state.characters.find(function (character) { return character.id === state.editingId; }) || null;
       updated = state.characters.map(function (character) {
         if (character.id !== state.editingId) return character;
         const next = {
@@ -1106,12 +1227,15 @@
       showFormError(state.storageError || "The character could not be saved. Your form entries are still here; try again or check browser storage.");
       return;
     }
+    if (wasEditing && previousProfile) {
+      await recordProfileVersion(previousProfile, updated.find(function (character) { return character.id === editingId; }));
+    }
     state.dirty = false;
     state.baseline = "";
     if (wasEditing) {
       location.hash = "#project-characters/profile/" + encodeURIComponent(editingId);
-      renderEditor(state.characters.find(function (record) { return record.id === editingId; }));
-      root.querySelector("#character-editor-title")?.focus();
+      renderProfile(editingId);
+      root.querySelector(".character-profile-main h2")?.focus();
     } else {
       if (createdId) location.hash = "#project-characters/profile/" + encodeURIComponent(createdId);
       else location.hash = "#project-characters";
@@ -1144,6 +1268,51 @@
       state.storageError = error instanceof Error ? error.message : "Browser storage failed while saving the character.";
       console.error("Could not save character management changes.", error);
       return false;
+    }
+  }
+
+  async function recordProfileVersion(previousProfile, currentProfile) {
+    if (!previousProfile || !currentProfile) return;
+    const normalize = function (profile) {
+      const copy = { ...profile };
+      delete copy.createdAt;
+      delete copy.updatedAt;
+      delete copy.archivedAt;
+      return copy;
+    };
+    if (JSON.stringify(normalize(previousProfile)) === JSON.stringify(normalize(currentProfile))) return;
+    const service = projectLibrary();
+    if (!service) return;
+    const existing = service.readProject(state.projectId, CHARACTER_VERSIONS_KEY, []);
+    const versions = Array.isArray(existing) ? existing : [];
+    const now = new Date().toISOString();
+    versions.push({
+      id: createId("profile-version"),
+      characterId: currentProfile.id,
+      createdAt: now,
+      profile: normalize(currentProfile),
+      summary: "Profile saved"
+    });
+    const retained = versions.filter(function (version) {
+      return version && typeof version === "object";
+    }).slice(-100);
+    if (!service.writeProject(state.projectId, CHARACTER_VERSIONS_KEY, retained)) {
+      state.storageError = "The profile was saved, but profile version history could not be stored.";
+      showWorkspaceStatus(state.storageError);
+      return;
+    }
+    if (window.FictionTaleStorage && typeof window.FictionTaleStorage.flush === "function") {
+      await window.FictionTaleStorage.flush();
+    }
+    if (window.FictionTaleStorage && typeof window.FictionTaleStorage.verify === "function") {
+      const verified = await window.FictionTaleStorage.verify(
+        scopedKey(state.projectId, CHARACTER_VERSIONS_KEY),
+        retained
+      );
+      if (!verified) {
+        state.storageError = "The profile was saved, but profile version history could not be verified.";
+        showWorkspaceStatus(state.storageError);
+      }
     }
   }
 
@@ -1402,6 +1571,15 @@
       case "cancel-relationship":
         root.querySelector("#character-relationship-dialog")?.close();
         break;
+      case "open-relationship-history":
+        if (state.editingRelationshipId) {
+          const relationship = state.relationships.find(function (item) { return item.id === state.editingRelationshipId; });
+          if (relationship) {
+            root.querySelector("#character-relationship-dialog")?.close();
+            location.hash = "#project-characters/development/" + encodeURIComponent(relationship.characterA) + "/relationship-history";
+          }
+        }
+        break;
       case "back-groups":
         location.hash = "#project-characters/groups";
         renderGroupsWorkspace();
@@ -1485,6 +1663,7 @@
       return entry.id === service.getActiveProjectId();
     });
     load(project && project.id || "");
+    if (!root.querySelector("#character-management-content")) renderShell();
     const routeSection = castRouteSection();
     if (routeSection) {
       state.castSection = routeSection;
@@ -1495,11 +1674,12 @@
     } else if (isNewCharacterRoute()) {
       updateWorkspaceNav("library");
       renderEditor(null);
-    }
-    else if (currentProfileId()) {
-      const character = state.characters.find(function (record) { return record.id === currentProfileId(); });
+    } else if (currentEditorId()) {
+      const character = state.characters.find(function (record) { return record.id === currentEditorId(); });
       if (character) renderEditor(character);
-      else renderProfile(currentProfileId());
+      else renderProfile(currentEditorId());
+    } else if (currentProfileId()) {
+      renderProfile(currentProfileId());
     } else {
       updateWorkspaceNav("library");
       renderLibrary();
@@ -1518,10 +1698,12 @@
       else renderRelationshipsWorkspace();
       updateWorkspaceNav(routeSection);
     } else if (isNewCharacterRoute()) renderEditor(null);
-    else if (currentProfileId()) {
-      const character = state.characters.find(function (record) { return record.id === currentProfileId(); });
+    else if (currentEditorId()) {
+      const character = state.characters.find(function (record) { return record.id === currentEditorId(); });
       if (character) renderEditor(character);
-      else renderProfile(currentProfileId());
+      else renderProfile(currentEditorId());
+    } else if (currentProfileId()) {
+      renderProfile(currentProfileId());
     } else renderLibrary();
   }
 
@@ -1530,10 +1712,10 @@
     if (!event.detail || event.detail.key !== scopedKey(state.projectId, CHARACTERS_KEY)) return;
     state.storageError = event.detail.message || "Browser storage reported an error.";
     if (isNewCharacterRoute()) renderEditor(null);
-    else if (currentProfileId()) {
-      const character = state.characters.find(function (record) { return record.id === currentProfileId(); });
+    else if (currentEditorId()) {
+      const character = state.characters.find(function (record) { return record.id === currentEditorId(); });
       if (character) renderEditor(character);
-    }
+    } else if (currentProfileId()) renderProfile(currentProfileId());
   });
   window.addEventListener("beforeunload", function (event) {
     if (!state.dirty) return;
