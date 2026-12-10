@@ -71,19 +71,15 @@
     return resolved;
   }
 
-  function toggleTheme() {
-    const current = root.dataset.theme === "dark" ? "dark" : "light";
-    const target = current === "dark" ? "light" : "dark";
-    // Follow Modern Web Guidance two-state override: revert to system preference
-    // by clearing the override when target matches the OS scheme.
-    const nextOverride = target === systemTheme() ? null : target;
+  function setTheme(mode) {
+    const nextOverride = mode === "light" || mode === "dark" ? mode : null;
+    const target = nextOverride || systemTheme();
     const saved = saveThemeOverride(nextOverride);
 
     if (!saved) {
-      // Apply for this session even if storage cannot persist.
       root.dataset.theme = target;
       const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
-      if (colorSchemeMeta) colorSchemeMeta.setAttribute("content", target);
+      if (colorSchemeMeta) colorSchemeMeta.setAttribute("content", nextOverride || "light dark");
       const themeColorMeta = document.querySelector('meta[name="theme-color"]');
       if (themeColorMeta) themeColorMeta.setAttribute("content", THEME_COLORS[target]);
       const label = "Switch to " + (target === "dark" ? "light" : "dark") + " mode";
@@ -97,7 +93,20 @@
       applyThemeState();
     }
 
+    window.dispatchEvent(new CustomEvent("fictiontale-theme-changed", {
+      detail: { preference: nextOverride || "system", resolved: root.dataset.theme }
+    }));
+
     return saved;
+  }
+
+  function toggleTheme() {
+    const current = root.dataset.theme === "dark" ? "dark" : "light";
+    const target = current === "dark" ? "light" : "dark";
+    // Follow Modern Web Guidance two-state override: revert to system preference
+    // by clearing the override when target matches the OS scheme.
+    const nextOverride = target === systemTheme() ? "system" : target;
+    return setTheme(nextOverride);
   }
 
   // ---- Top-layer Dialog & Popover Fallbacks (Modern Web Guidance) ----
@@ -361,7 +370,9 @@
 
   window.FictionTaleTheme = {
     toggle: toggleTheme,
+    setTheme: setTheme,
     getTheme: function () { return root.dataset.theme; },
+    getPreference: function () { return readSavedTheme() || "system"; },
     isSystemDefault: function () { return !readSavedTheme(); }
   };
 

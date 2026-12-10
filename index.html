@@ -57,6 +57,7 @@
     <script src="js/story-library.js" defer></script>
     <script src="js/fictioncinema.js" defer></script>
     <script src="js/scene-studio.js" defer></script>
+    <script src="js/settings.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -661,6 +662,7 @@
           <section class="planning-workspace" id="planning-workspace" aria-labelledby="planning-title" hidden></section>
           <section class="scene-studio" id="scene-studio-workspace" aria-labelledby="scene-studio-title" hidden></section>
           <section class="fictioncinema-workspace" id="fictioncinema-workspace" aria-labelledby="fictioncinema-title" hidden></section>
+          <section class="settings-workspace" id="settings-workspace" aria-labelledby="settings-title" hidden></section>
 
           <section class="story-library" id="story-library" aria-labelledby="story-library-title" hidden>
             <header class="story-library-header">
@@ -964,6 +966,58 @@
         <div class="project-delete-dialog__actions">
           <button class="button button-secondary" id="project-delete-cancel" type="button" autofocus>Cancel</button>
           <button class="button project-delete-confirm" id="project-delete-confirm" type="button" disabled>Delete permanently</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="workspace-import-dialog app-dialog" id="settings-restore-dialog" closedby="any" aria-labelledby="settings-restore-title" aria-describedby="settings-restore-summary">
+      <form class="workspace-import-form" id="settings-restore-form">
+        <h1 class="dialog-title" id="settings-restore-title">Restore full backup</h1>
+        <p id="settings-restore-summary"></p>
+        <fieldset class="workspace-import-modes">
+          <legend>Restore mode</legend>
+          <label>
+            <input type="radio" name="settings-restore-mode" value="merge" checked>
+            <span><strong>Merge with existing library</strong> — keeps your current projects and global preferences intact and adds projects from the backup.</span>
+          </label>
+          <label>
+            <input type="radio" name="settings-restore-mode" value="replace">
+            <span><strong>Replace entire library</strong> — permanently replaces all current projects, project data, and global preferences with this backup.</span>
+          </label>
+        </fieldset>
+        <label class="settings-toggle-row" id="settings-restore-replace-ack-wrap" hidden>
+          <input type="checkbox" id="settings-restore-replace-ack">
+          <span>I understand this will replace all current projects and data on this device.</span>
+        </label>
+        <div class="workspace-import-actions">
+          <button class="button button-secondary" id="settings-restore-cancel" type="button">Cancel</button>
+          <button class="button button-primary" id="settings-restore-confirm" type="submit">Restore backup</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="project-delete-dialog app-dialog" id="settings-reset-dialog" closedby="any" aria-labelledby="settings-reset-title" aria-describedby="settings-reset-summary">
+      <form class="project-delete-dialog__content" id="settings-reset-form">
+        <h1 class="dialog-title" id="settings-reset-title">Confirm destructive action</h1>
+        <p id="settings-reset-summary"></p>
+        <div id="settings-reset-phrase-wrap" hidden>
+          <label for="settings-reset-confirm-input">Type <strong>RESET</strong> to confirm</label>
+          <input id="settings-reset-confirm-input" type="text" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="project-delete-dialog__actions">
+          <button class="button button-secondary" id="settings-reset-cancel" type="button" autofocus>Cancel</button>
+          <button class="button project-delete-confirm" id="settings-reset-confirm" type="submit">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="project-delete-dialog app-dialog" id="settings-permanent-delete-dialog" closedby="any" aria-labelledby="settings-permanent-delete-title" aria-describedby="settings-permanent-delete-summary">
+      <div class="project-delete-dialog__content">
+        <h1 class="dialog-title" id="settings-permanent-delete-title">Delete permanently?</h1>
+        <p id="settings-permanent-delete-summary"></p>
+        <div class="project-delete-dialog__actions">
+          <button class="button button-secondary" id="settings-permanent-delete-cancel" type="button" autofocus>Cancel</button>
+          <button class="button project-delete-confirm" id="settings-permanent-delete-confirm" type="button">Delete permanently</button>
         </div>
       </div>
     </dialog>

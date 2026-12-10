@@ -23,6 +23,19 @@
     sceneQuery: "",
     sceneStatus: "",
     sceneSort: "updated",
+    moodboardQuery: "",
+    moodboardCategory: "",
+    moodboardSort: "updated",
+    editingMoodboardId: "",
+    editingMoodboardItemId: "",
+    whatIfStoryId: "",
+    whatIfCategory: "Unexpected Events",
+    timelineView: "timeline",
+    timelineQuery: "",
+    timelineCategory: "",
+    timelineStoryId: "",
+    timelineSort: "chronological",
+    editingTimelineId: "",
     outlineStoryId: "",
     outlineView: "structured",
     outlineExpanded: {},
@@ -33,6 +46,23 @@
     outlineMode: "",
     editingPromptId: "",
     editingSceneId: "",
+    goalFilter: "active",
+    editingGoalId: "",
+    notesTab: "notes",
+    noteSearch: "",
+    noteCategory: "",
+    noteStatus: "active",
+    editingNoteId: "",
+    taskSearch: "",
+    taskStatus: "all",
+    taskDueFilter: "",
+    editingTaskId: "",
+    continuityTab: "facts",
+    continuitySearch: "",
+    continuityCategory: "",
+    continuityIssueStatus: "open",
+    editingFactId: "",
+    editingIssueId: "",
     dirty: false,
     listenersAttached: false
   };
@@ -71,9 +101,16 @@
 
   function parseRoute() {
     const hash = location.hash;
-    if (hash.startsWith("#project-planning/outline")) state.section = "outline";
+    if (hash.startsWith("#project-planning/moodboards")) state.section = "moodboards";
+    else if (hash.startsWith("#project-planning/what-if")) state.section = "what-if";
+    else if (hash.startsWith("#project-planning/relationships")) state.section = "relationships";
+    else if (hash.startsWith("#project-planning/timeline")) state.section = "timeline";
+    else if (hash.startsWith("#project-planning/outline")) state.section = "outline";
     else if (hash.startsWith("#project-planning/prompts")) state.section = "prompts";
     else if (hash.startsWith("#project-planning/scenes")) state.section = "scenes";
+    else if (hash.startsWith("#project-planning/goals")) state.section = "goals";
+    else if (hash.startsWith("#project-planning/notes")) state.section = "notes";
+    else if (hash.startsWith("#project-planning/continuity")) state.section = "continuity";
     else state.section = "start";
   }
 
@@ -88,6 +125,11 @@
     if (!Array.isArray(planning.prompts)) planning.prompts = [];
     if (!Array.isArray(planning.sceneCards)) planning.sceneCards = [];
     if (!Array.isArray(planning.outlines)) planning.outlines = [];
+    if (!Array.isArray(planning.goals)) planning.goals = [];
+    if (!Array.isArray(planning.notes)) planning.notes = [];
+    if (!Array.isArray(planning.tasks)) planning.tasks = [];
+    if (!Array.isArray(planning.continuityFacts)) planning.continuityFacts = [];
+    if (!Array.isArray(planning.continuityIssues)) planning.continuityIssues = [];
     return planning;
   }
 
@@ -144,8 +186,15 @@
       '<nav class="planning-nav" aria-label="Planning sections">' +
         '<button type="button" data-planning-section="start" class="' + (state.section === "start" ? "is-active" : "") + '" aria-current="' + (state.section === "start" ? "page" : "false") + '">Start Here</button>' +
         '<button type="button" data-planning-section="outline" class="' + (state.section === "outline" ? "is-active" : "") + '" aria-current="' + (state.section === "outline" ? "page" : "false") + '">Plot Outline</button>' +
+        '<button type="button" data-planning-section="timeline" class="' + (state.section === "timeline" ? "is-active" : "") + '" aria-current="' + (state.section === "timeline" ? "page" : "false") + '">Master Timeline</button>' +
         '<button type="button" data-planning-section="prompts" class="' + (state.section === "prompts" ? "is-active" : "") + '" aria-current="' + (state.section === "prompts" ? "page" : "false") + '">Prompts</button>' +
         '<button type="button" data-planning-section="scenes" class="' + (state.section === "scenes" ? "is-active" : "") + '" aria-current="' + (state.section === "scenes" ? "page" : "false") + '">Scene Cards</button>' +
+        '<button type="button" data-planning-section="moodboards" class="' + (state.section === "moodboards" ? "is-active" : "") + '" aria-current="' + (state.section === "moodboards" ? "page" : "false") + '">Moodboards</button>' +
+        '<button type="button" data-planning-section="what-if" class="' + (state.section === "what-if" ? "is-active" : "") + '" aria-current="' + (state.section === "what-if" ? "page" : "false") + '">What If?</button>' +
+        '<button type="button" data-planning-section="relationships" class="' + (state.section === "relationships" ? "is-active" : "") + '" aria-current="' + (state.section === "relationships" ? "page" : "false") + '">Relationships</button>' +
+        '<button type="button" data-planning-section="goals" class="' + (state.section === "goals" ? "is-active" : "") + '" aria-current="' + (state.section === "goals" ? "page" : "false") + '">Writing Goals</button>' +
+        '<button type="button" data-planning-section="notes" class="' + (state.section === "notes" ? "is-active" : "") + '" aria-current="' + (state.section === "notes" ? "page" : "false") + '">Notes &amp; Tasks</button>' +
+        '<button type="button" data-planning-section="continuity" class="' + (state.section === "continuity" ? "is-active" : "") + '" aria-current="' + (state.section === "continuity" ? "page" : "false") + '">Continuity</button>' +
       '</nav><div id="planning-content" class="planning-content"></div>' +
       '<dialog class="planning-dialog" id="planning-prompt-dialog"><form id="planning-prompt-form">' +
         '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Planning prompt</p><h2 id="planning-prompt-title">Create prompt</h2></div>' +
@@ -177,6 +226,13 @@
         '<p class="planning-form-error" id="planning-outline-error" role="alert" hidden></p>' +
         '<div class="planning-dialog-actions"><button class="button button-secondary" type="button" data-planning-action="close-outline">Cancel</button>' +
           '<button class="button button-primary" type="submit" id="planning-outline-save">Save</button></div>' +
+        '</form></dialog>' +
+        '<dialog class="planning-dialog" id="planning-timeline-event-dialog"><form id="planning-timeline-event-form">' +
+          '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Master Timeline</p><h2 id="planning-timeline-event-title">Create event</h2></div>' +
+          '<div class="planning-field-grid" id="planning-timeline-event-fields"></div>' +
+          '<p class="planning-form-error" id="planning-timeline-event-error" role="alert" hidden></p>' +
+          '<div class="planning-dialog-actions"><button class="button button-secondary" type="button" data-planning-action="close-timeline-event">Cancel</button>' +
+            '<button class="button button-primary" type="submit">Save event</button></div>' +
       '</form></dialog>';
 
     renderSection();
@@ -213,9 +269,16 @@
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-current", active ? "page" : "false");
     });
-    if (state.section === "outline") renderOutline(content);
+    if (state.section === "timeline") renderTimeline(content);
+    else if (state.section === "moodboards") renderMoodboards(content);
+    else if (state.section === "what-if") renderWhatIf(content);
+    else if (state.section === "relationships") renderRelationshipMap(content);
+    else if (state.section === "outline") renderOutline(content);
     else if (state.section === "prompts") renderPrompts(content);
     else if (state.section === "scenes") renderSceneCards(content);
+    else if (state.section === "goals") renderGoals(content);
+    else if (state.section === "notes") renderNotesAndTasks(content);
+    else if (state.section === "continuity") renderContinuity(content);
     else renderStart(content);
   }
 
@@ -225,11 +288,359 @@
     return story ? (story.title || story.name || "Untitled story") : "Unavailable story";
   }
 
+  function timelineEvents() {
+    return Array.isArray(state.planning.events) ? state.planning.events : [];
+  }
+
+  function chapterName(storyId, chapterId) {
+    if (!chapterId) return "";
+    const chapter = chaptersFor(storyId).find(function (item) { return item.id === chapterId; });
+    return chapter ? chapter.title : "Unavailable chapter";
+  }
+
+  function entityName(type, id) {
+    if (!id) return "";
+    if (type === "story") return storyName(id);
+    if (type === "character") {
+      const character = state.characters.find(function (item) { return item.id === id; });
+      return character ? (character.name || "Unnamed character") : "Unavailable character";
+    }
+    if (type === "place") {
+      const place = state.places.find(function (item) { return item.id === id; });
+      return place ? (place.name || "Unnamed place") : "Unavailable place";
+    }
+    if (type === "entry") {
+      const entry = state.worldEntries.find(function (item) { return item.id === id; });
+      return entry ? (entry.name || "Unnamed world entry") : "Unavailable world entry";
+    }
+    if (type === "sceneCard") {
+      const card = (state.planning.sceneCards || []).find(function (item) { return item.id === id; });
+      return card ? (card.title || "Untitled scene card") : "Unavailable scene card";
+    }
+    if (type === "beat") {
+      let found = null;
+      (state.planning.outlines || []).forEach(function (outline) {
+        (outline.acts || []).forEach(function (act) {
+          (act.sequences || []).forEach(function (sequence) {
+            (sequence.beats || []).forEach(function (beat) {
+              if (beat.id === id) found = beat;
+            });
+          });
+        });
+      });
+      return found ? (found.title || "Untitled plot beat") : "Unavailable plot beat";
+    }
+    return "Unavailable record";
+  }
+
+  function normalizeTimelineEvent(event) {
+    return {
+      id: typeof event.id === "string" ? event.id : createId("timeline-event"),
+      title: typeof event.title === "string" ? event.title : "Untitled event",
+      summary: typeof event.summary === "string" ? event.summary : "",
+      description: typeof event.description === "string" ? event.description : "",
+      category: typeof event.category === "string" ? event.category : "Other",
+      status: typeof event.status === "string" ? event.status : "Idea",
+      tags: Array.isArray(event.tags) ? event.tags : [],
+      dateText: typeof event.dateText === "string" ? event.dateText : "",
+      dateStart: typeof event.dateStart === "string" ? event.dateStart : "",
+      dateEnd: typeof event.dateEnd === "string" ? event.dateEnd : "",
+      approximate: event.approximate === true,
+      era: typeof event.era === "string" ? event.era : "",
+      manualOrder: Number.isFinite(Number(event.manualOrder)) ? Number(event.manualOrder) : 0,
+      unknownDate: event.unknownDate === true,
+      narrativeOrder: typeof event.narrativeOrder === "string" ? event.narrativeOrder : "",
+      privateNotes: typeof event.privateNotes === "string" ? event.privateNotes : "",
+      storyId: typeof event.storyId === "string" ? event.storyId : "",
+      chapterId: typeof event.chapterId === "string" ? event.chapterId : "",
+      characterIds: Array.isArray(event.characterIds) ? event.characterIds.filter(function (id) { return typeof id === "string"; }) : [],
+      placeIds: Array.isArray(event.placeIds) ? event.placeIds.filter(function (id) { return typeof id === "string"; }) : [],
+      worldEntryIds: Array.isArray(event.worldEntryIds) ? event.worldEntryIds.filter(function (id) { return typeof id === "string"; }) : [],
+      plotBeatIds: Array.isArray(event.plotBeatIds) ? event.plotBeatIds.filter(function (id) { return typeof id === "string"; }) : [],
+      sceneCardIds: Array.isArray(event.sceneCardIds) ? event.sceneCardIds.filter(function (id) { return typeof id === "string"; }) : [],
+      seriesId: typeof event.seriesId === "string" ? event.seriesId : "",
+      createdAt: typeof event.createdAt === "string" ? event.createdAt : "",
+      updatedAt: typeof event.updatedAt === "string" ? event.updatedAt : ""
+    };
+  }
+
+  function chronologicalDateKey(event) {
+    if (event.unknownDate || (!event.dateText && !event.dateStart && !event.dateEnd)) return "9999~";
+    const value = event.dateText || event.dateStart;
+    const normalized = String(value).trim();
+    if (/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(normalized)) return normalized.replace(/-/g, "");
+    return "9998~" + normalized.toLocaleLowerCase();
+  }
+
+  function eventDateLabel(event) {
+    if (event.unknownDate) return "Unspecified date";
+    if (event.era) return event.era + (event.dateText ? " · " + event.dateText : "");
+    if (event.dateStart && event.dateEnd) return event.dateStart + " — " + event.dateEnd;
+    if (event.dateText) return event.approximate ? "Approximately " + event.dateText : event.dateText;
+    if (event.dateStart) return event.dateStart;
+    return "Unspecified date";
+  }
+
+  function renderTimelineList(events) {
+    return '<div class="planning-timeline-list">' + events.map(function (event) {
+      return timelineEventCard(event);
+    }).join("") + '</div>';
+  }
+
+  function renderTimelineView(dated, undated) {
+    const groups = {};
+    dated.forEach(function (event) {
+      const label = event.era || (event.dateText ? event.dateText : event.dateStart || "Other date");
+      groups[label] = groups[label] || [];
+      groups[label].push(event);
+    });
+    return '<div class="planning-timeline-view">' +
+      Object.keys(groups).map(function (label) {
+        return '<section class="planning-timeline-period"><h3>' + escapeHtml(label) + '</h3><div>' +
+          groups[label].map(function (event) { return timelineEventCard(event); }).join("") + '</div></section>';
+      }).join("") +
+      (undated.length ? '<section class="planning-timeline-period"><h3>Unplaced / Manual order</h3><div>' +
+        undated.map(function (event) { return timelineEventCard(event); }).join("") + '</div></section>' : '') +
+      '</div>';
+  }
+
+  function timelineEventCard(event) {
+    const linkedNames = [];
+    event.characterIds.forEach(function (id) { linkedNames.push(entityName("character", id)); });
+    event.placeIds.forEach(function (id) { linkedNames.push(entityName("place", id)); });
+    event.worldEntryIds.forEach(function (id) { linkedNames.push(entityName("entry", id)); });
+    event.sceneCardIds.forEach(function (id) { linkedNames.push(entityName("sceneCard", id)); });
+    event.plotBeatIds.forEach(function (id) { linkedNames.push(entityName("beat", id)); });
+    if (event.storyId) linkedNames.push(storyName(event.storyId));
+    return '<article class="planning-timeline-event"><div><span class="planning-card-meta">' + escapeHtml(event.category) + ' · ' + escapeHtml(event.status) + '</span>' +
+      '<h3>' + escapeHtml(event.title) + '</h3><p class="planning-timeline-date">' + escapeHtml(eventDateLabel(event)) + '</p>' +
+      '<p>' + escapeHtml(event.summary || "No summary.") + '</p>' +
+      (linkedNames.length ? '<p class="planning-card-link">Linked: ' + linkedNames.map(escapeHtml).join(" · ") + '</p>' : '') +
+      '</div><div class="planning-card-actions"><button class="button button-secondary" type="button" data-planning-action="edit-timeline-event" data-event-id="' + escapeHtml(event.id) + '">Edit</button>' +
+      '<button class="button button-secondary" type="button" data-planning-action="delete-timeline-event" data-event-id="' + escapeHtml(event.id) + '">Delete</button></div></article>';
+  }
+
+  function optionIds(items, selectedIds) {
+    const selected = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+    return items.map(function (item) {
+      return '<option value="' + escapeHtml(item.id) + '"' + (selected.has(item.id) ? " selected" : "") + '>' +
+        escapeHtml(item.name || item.title || "Untitled record") + '</option>';
+    }).join("");
+  }
+
+  function openTimelineEditor(event) {
+    state.editingTimelineId = event ? event.id : "";
+    const dialog = root.querySelector("#planning-timeline-event-dialog");
+    if (!dialog) return;
+    root.querySelector("#planning-timeline-event-title").textContent = event ? "Edit timeline event" : "Create timeline event";
+    root.querySelector("#planning-timeline-event-error").hidden = true;
+    root.querySelector("#planning-timeline-event-fields").innerHTML =
+      '<label class="planning-field planning-field-wide"><span>Event title</span><input id="timeline-event-name" required maxlength="160" value="' + escapeHtml(event ? event.title : "") + '"></label>' +
+      '<label class="planning-field planning-field-wide"><span>Summary</span><textarea id="timeline-event-summary" rows="3" maxlength="4000">' + escapeHtml(event ? event.summary : "") + '</textarea></label>' +
+      '<label class="planning-field planning-field-wide"><span>Detailed description <small>Optional</small></span><textarea id="timeline-event-description" rows="5" maxlength="8000">' + escapeHtml(event ? event.description : "") + '</textarea></label>' +
+      '<label class="planning-field"><span>Category</span><select id="timeline-event-category">' +
+        ["Historical Event","World Event","Political Event","Cultural Event","Conflict or Crisis","Discovery or Invention","Character Life Event","Story Event","Relationship Event","Worldbuilding Event","Other"].map(function (category) {
+          return '<option value="' + escapeHtml(category) + '"' + ((event ? event.category : "Other") === category ? " selected" : "") + '>' + escapeHtml(category) + '</option>';
+        }).join("") + '</select></label>' +
+      '<label class="planning-field"><span>Status</span><select id="timeline-event-status"><option>Idea</option><option>Planned</option><option>Occurred</option><option>Resolved</option></select></label>' +
+      '<label class="planning-field planning-field-wide"><span>Tags <small>Comma separated</small></span><input id="timeline-event-tags" maxlength="300" value="' + escapeHtml(event ? event.tags.join(", ") : "") + '"></label>' +
+      '<label class="planning-field planning-field-wide"><span>Fictional or display date <small>Preserved as entered</small></span><input id="timeline-event-date" maxlength="160" value="' + escapeHtml(event ? event.dateText : "") + '" placeholder="Year 412, Third Age, Winter of the Red Moon"></label>' +
+      '<label class="planning-field"><span>Date start <small>Optional</small></span><input id="timeline-event-start" maxlength="160" value="' + escapeHtml(event ? event.dateStart : "") + '"></label>' +
+      '<label class="planning-field"><span>Date end <small>Optional</small></span><input id="timeline-event-end" maxlength="160" value="' + escapeHtml(event ? event.dateEnd : "") + '"></label>' +
+      '<label class="planning-field planning-field-wide"><span>Era or period <small>Optional</small></span><input id="timeline-event-era" maxlength="160" value="' + escapeHtml(event ? event.era : "") + '"></label>' +
+      '<label class="planning-field"><span>Manual chronological position</span><input id="timeline-event-manual" type="number" value="' + escapeHtml(event ? event.manualOrder : 0) + '"></label>' +
+      '<label class="planning-field"><span>Approximate date</span><select id="timeline-event-approximate"><option value="false">No</option><option value="true"' + (event && event.approximate ? " selected" : "") + '>Yes</option></select></label>' +
+      '<label class="planning-field planning-field-wide"><span>Unknown or unspecified date</span><select id="timeline-event-unknown"><option value="false">No</option><option value="true"' + (event && event.unknownDate ? " selected" : "") + '>Yes</option></select></label>' +
+      '<label class="planning-field planning-field-wide"><span>Narrative order note <small>Optional</small></span><input id="timeline-event-narrative" maxlength="300" value="' + escapeHtml(event ? event.narrativeOrder : "") + '"></label>' +
+      '<label class="planning-field planning-field-wide"><span>Private author notes <small>Optional</small></span><textarea id="timeline-event-private" rows="4" maxlength="5000">' + escapeHtml(event ? event.privateNotes : "") + '</textarea></label>' +
+      '<label class="planning-field planning-field-wide"><span>Story <small>Optional</small></span><select id="timeline-event-story">' + storyOptions(event ? event.storyId : "") + '</select></label>' +
+      '<label class="planning-field planning-field-wide"><span>Chapter <small>Optional</small></span><select id="timeline-event-chapter">' + chapterOptions(event ? event.storyId : "", event ? event.chapterId : "") + '</select></label>' +
+      '<label class="planning-field"><span>Characters <small>Optional</small></span><select id="timeline-event-characters" multiple>' + optionIds(state.characters.filter(function (item) { return !item.archivedAt; }), event ? event.characterIds : []) + '</select></label>' +
+      '<label class="planning-field"><span>Places <small>Optional</small></span><select id="timeline-event-places" multiple>' + optionIds(state.places, event ? event.placeIds : []) + '</select></label>' +
+      '<label class="planning-field"><span>World Entries <small>Optional</small></span><select id="timeline-event-world" multiple>' + optionIds(state.worldEntries, event ? event.worldEntryIds : []) + '</select></label>' +
+      '<label class="planning-field"><span>Planning Scene Cards <small>Optional</small></span><select id="timeline-event-cards" multiple>' + optionIds(state.planning.sceneCards || [], event ? event.sceneCardIds : []) + '</select></label>' +
+      '<label class="planning-field planning-field-wide"><span>Plot Beats <small>Optional</small></span><select id="timeline-event-beats" multiple>' + timelineBeatOptions(event ? event.plotBeatIds : []) + '</select></label>';
+    if (event) root.querySelector("#timeline-event-status").value = event.status || "Idea";
+    dialog.showModal();
+  }
+
+  function timelineBeatOptions(selectedIds) {
+    const selected = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+    const beats = [];
+    (state.planning.outlines || []).forEach(function (outline) {
+      (outline.acts || []).forEach(function (act) {
+        (act.sequences || []).forEach(function (sequence) {
+          (sequence.beats || []).forEach(function (beat) {
+            beats.push({ id: beat.id, title: beat.title || "Untitled plot beat" });
+          });
+        });
+      });
+    });
+    return beats.map(function (beat) {
+      return '<option value="' + escapeHtml(beat.id) + '"' + (selected.has(beat.id) ? " selected" : "") + '>' + escapeHtml(beat.title) + '</option>';
+    }).join("");
+  }
+
+  function selectedMultiOptions(id) {
+    const select = root.querySelector("#" + id);
+    return select ? Array.from(select.selectedOptions).map(function (option) { return option.value; }) : [];
+  }
+
   function recentDate(record) {
     const value = record.updatedAt || record.createdAt;
     if (!value) return "";
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
+  }
+
+  function safeImageSource(source) {
+    if (typeof source !== "string" || !source.trim()) return "";
+    try {
+      const url = new URL(source.trim(), location.href);
+      return url.protocol === "http:" || url.protocol === "https:" ? source.trim() : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function renderMoodboards(content) {
+    const boards = Array.isArray(state.planning.moodboards) ? state.planning.moodboards : [];
+    const query = state.moodboardQuery.trim().toLocaleLowerCase();
+    const filtered = boards.filter(function (board) {
+      const haystack = [board.title, board.description, board.theme, board.category, (board.tags || []).join(" ")].join(" ").toLocaleLowerCase();
+      if (query && !haystack.includes(query)) return false;
+      if (state.moodboardCategory && (board.category || "Other") !== state.moodboardCategory) return false;
+      return true;
+    }).slice().sort(function (a, b) {
+      if (state.moodboardSort === "title") return String(a.title || "").localeCompare(String(b.title || ""));
+      return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""));
+    });
+    const categories = Array.from(new Set(boards.map(function (board) { return board.category || "Other"; }))).sort();
+    content.innerHTML =
+      '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Creative planning</p><h2>Moodboards</h2>' +
+        '<p>Collect visual direction, atmosphere, and creative references.</p></div>' +
+        '<button class="button button-primary" type="button" data-planning-action="create-moodboard">Create board</button></div>' +
+      '<div class="planning-controls">' +
+        '<label><span class="visually-hidden">Search moodboards</span><input id="planning-moodboard-search" type="search" placeholder="Search moodboards..." value="' + escapeHtml(state.moodboardQuery) + '"></label>' +
+        '<label><span class="visually-hidden">Filter moodboard category</span><select id="planning-moodboard-category"><option value="">All categories</option>' +
+          categories.map(function (category) { return '<option value="' + escapeHtml(category) + '"' + (state.moodboardCategory === category ? " selected" : "") + '>' + escapeHtml(category) + '</option>'; }).join("") +
+        '</select></label><label><span class="visually-hidden">Sort moodboards</span><select id="planning-moodboard-sort"><option value="updated"' + (state.moodboardSort === "updated" ? " selected" : "") + '>Recently updated</option><option value="title"' + (state.moodboardSort === "title" ? " selected" : "") + '>Title A to Z</option></select></label>' +
+      '</div>' +
+      (filtered.length ? '<div class="planning-moodboard-grid">' + filtered.map(function (board) {
+        const items = Array.isArray(board.items) ? board.items : [];
+        const cover = items.map(function (item) { return safeImageSource(item.image || item.source); }).find(Boolean);
+        return '<article class="planning-moodboard-card"><div class="planning-moodboard-cover">' +
+          (cover ? '<img src="' + escapeHtml(cover) + '" alt="" data-planning-image>' : '<span aria-hidden="true">Mood</span>') +
+          '</div><div><span class="planning-card-meta">' + escapeHtml(board.category || "Moodboard") + '</span>' +
+          '<h3>' + escapeHtml(board.title || "Untitled board") + '</h3><p>' + escapeHtml(board.description || "No description.") + '</p>' +
+          '<small>' + items.length + (items.length === 1 ? " reference" : " references") + '</small></div>' +
+          '<div class="planning-card-actions"><button class="button button-secondary" type="button" data-planning-action="edit-moodboard" data-moodboard-id="' + escapeHtml(board.id) + '">Edit board</button>' +
+          '<button class="button button-secondary" type="button" data-planning-action="delete-moodboard" data-moodboard-id="' + escapeHtml(board.id) + '">Delete</button></div></article>';
+      }).join("") + '</div>' :
+      '<section class="planning-empty"><h3>No moodboards found</h3><p>Create a board or change the current filters.</p><button class="button button-primary" type="button" data-planning-action="create-moodboard">Create board</button></section>');
+  }
+
+  function renderWhatIf(content) {
+    const categories = ["Unexpected Events", "Character Choices", "Setting and Atmosphere", "World Rules", "Relationships", "Plot Consequences"];
+    content.innerHTML =
+      '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Creative prompts</p><h2>What If?</h2>' +
+        '<p>Explore local writing possibilities using existing project records.</p></div></div>' +
+      '<div class="planning-what-if-controls"><label>Story<select id="what-if-story"><option value="">Choose a story</option>' +
+        state.stories.map(function (story) { return '<option value="' + escapeHtml(story.id) + '"' + (state.whatIfStoryId === story.id ? " selected" : "") + '>' + escapeHtml(story.title || "Untitled story") + '</option>'; }).join("") +
+      '</select></label><label>Prompt category<select id="what-if-category">' +
+        categories.map(function (category) { return '<option value="' + escapeHtml(category) + '"' + (state.whatIfCategory === category ? " selected" : "") + '>' + escapeHtml(category) + '</option>'; }).join("") +
+      '</select></label><button class="button button-primary" type="button" data-planning-action="generate-what-if">Generate prompt</button></div>' +
+      '<div id="what-if-result" class="planning-what-if-result"><p>Select a Story and generate a local writing prompt.</p></div>';
+  }
+
+  function generateWhatIf() {
+    const story = state.stories.find(function (item) { return item.id === state.whatIfStoryId; });
+    if (!story) {
+      const target = root.querySelector("#what-if-result");
+      if (target) target.innerHTML = '<p>Choose an existing Story first.</p>';
+      return;
+    }
+    const character = state.characters[Math.floor(Math.random() * state.characters.length)];
+    const place = state.places[Math.floor(Math.random() * state.places.length)];
+    const entry = state.worldEntries[Math.floor(Math.random() * state.worldEntries.length)];
+    const title = story.title || "this story";
+    const prompts = {
+      "Unexpected Events": "What if " + (character ? character.name : "a key character") + " discovered something unexpected in " + (place ? place.name : "a familiar place") + " during " + title + "?",
+      "Character Choices": "What if " + (character ? character.name : "a main character") + " chose to protect " + (entry ? entry.name : "a world secret") + " instead of following the expected plan?",
+      "Setting and Atmosphere": "What if " + (place ? place.name : "a familiar setting") + " suddenly felt unsafe for " + (character ? character.name : "the characters") + "?",
+      "World Rules": "What if a rule governing " + (entry ? entry.name : "the world") + " stopped working in the middle of " + title + "?",
+      "Relationships": "What if " + (character ? character.name : "two characters") + " learned that a trusted relationship had been based on a hidden choice?",
+      "Plot Consequences": "What if the next decision in " + title + " created a consequence that no character could undo?"
+    };
+    const prompt = prompts[state.whatIfCategory] || prompts["Unexpected Events"];
+    const target = root.querySelector("#what-if-result");
+    if (target) target.innerHTML = '<article class="planning-what-if-card"><span class="planning-card-meta">' + escapeHtml(state.whatIfCategory) + '</span><h3>' + escapeHtml(prompt) + '</h3>' +
+      '<button class="button button-primary" type="button" data-planning-action="save-what-if" data-prompt="' + escapeHtml(prompt) + '">Save as prompt</button></article>';
+  }
+
+  function relationshipRecords() {
+    const relationships = read("FictionTales.character-relationships.v1", []);
+    return Array.isArray(relationships) ? relationships.filter(function (relationship) {
+      return relationship && typeof relationship.characterA === "string" && typeof relationship.characterB === "string";
+    }) : [];
+  }
+
+  function renderRelationshipMap(content) {
+    const characters = Array.isArray(state.characters)
+      ? state.characters.filter(function (character) { return !character.archivedAt; })
+      : [];
+    const relationships = relationshipRecords();
+    content.innerHTML =
+      '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Character planning</p><h2>Character Relationships</h2>' +
+        '<p>View existing Character Management relationships without creating duplicate records.</p></div></div>' +
+      '<div class="planning-view-controls"><button type="button" data-planning-relationship-view="map" class="is-active">Map</button>' +
+        '<button type="button" data-planning-relationship-view="matrix">Matrix</button></div>' +
+      '<div id="planning-relationship-view">' +
+        (relationships.length
+          ? renderRelationshipMapGrid(characters, relationships)
+          : renderRelationshipMapGrid(characters, [])) +
+      '</div>' +
+      (relationships.length ? '' : '<section class="planning-empty"><h3>No character relationships yet</h3><p>Create relationships in Character Management; they will appear here automatically.</p>' +
+        '<a class="button button-secondary" href="#project-characters/cast">Open Cast</a></section>');
+  }
+
+  function renderRelationshipMapGrid(characters, relationships) {
+    characters = Array.isArray(characters) ? characters : [];
+    relationships = Array.isArray(relationships) ? relationships : [];
+    return '<div class="planning-relationship-map"><div class="planning-relationship-nodes">' +
+      characters.map(function (character) {
+        return '<article class="planning-relationship-node"><h3>' + escapeHtml(character.name || "Unnamed character") + '</h3>' +
+          '<p>' + escapeHtml(character.role || "Role not set") + '</p></article>';
+      }).join("") + '</div><div class="planning-relationship-edges">' +
+      relationships.map(function (relationship) {
+        const first = characters.find(function (character) { return character.id === relationship.characterA; });
+        const second = characters.find(function (character) { return character.id === relationship.characterB; });
+        if (!first || !second) return "";
+        return '<article><strong>' + escapeHtml(relationship.type || "Relationship") + '</strong><p>' +
+          escapeHtml(first.name || "Unnamed character") + ' ↔ ' + escapeHtml(second.name || "Unnamed character") +
+          (relationship.status ? " · " + escapeHtml(relationship.status) : "") + '</p></article>';
+      }).join("") + '</div></div>';
+  }
+
+  function renderRelationshipMatrix() {
+    const characters = Array.isArray(state.characters)
+      ? state.characters.filter(function (character) { return !character.archivedAt; })
+      : [];
+    const relationships = relationshipRecords();
+    if (!characters.length) return '<section class="planning-empty"><h3>No characters to compare</h3></section>';
+    return '<div class="planning-relationship-matrix" role="region" aria-label="Character relationship matrix">' +
+      '<table><thead><tr><th>Character</th>' + characters.map(function (character) {
+        return '<th>' + escapeHtml(character.name || "Unnamed") + '</th>';
+      }).join("") + '</tr></thead><tbody>' + characters.map(function (row) {
+        return '<tr><th>' + escapeHtml(row.name || "Unnamed") + '</th>' + characters.map(function (column) {
+          if (row.id === column.id) return '<td>—</td>';
+          const relationship = relationships.find(function (item) {
+            return (item.characterA === row.id && item.characterB === column.id) ||
+              (item.characterB === row.id && item.characterA === column.id);
+          });
+          return '<td>' + (relationship ? escapeHtml(relationship.type || relationship.status || "Related") : "None") + '</td>';
+        }).join("") + '</tr>';
+      }).join("") + '</tbody></table></div>';
   }
 
   function renderStart(content) {
@@ -239,6 +650,12 @@
     const recent = prompts.concat(cards).filter(function (record) { return record && (record.updatedAt || record.createdAt); })
       .sort(function (a, b) { return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")); })
       .slice(0, 5);
+    const goals = Array.isArray(planning.goals) ? planning.goals : [];
+    const tasks = Array.isArray(planning.tasks) ? planning.tasks : [];
+    const issues = Array.isArray(planning.continuityIssues) ? planning.continuityIssues : [];
+    const activeGoalsCount = goals.filter(function (g) { return g && g.status === "active"; }).length;
+    const openTasksCount = tasks.filter(function (t) { return t && (t.status === "todo" || t.status === "in_progress"); }).length;
+    const openIssuesCount = issues.filter(function (i) { return i && (i.status === "open" || i.status === "reviewing"); }).length;
     content.innerHTML =
       '<div class="planning-start-heading"><div><p class="story-library-eyebrow">Start Here</p><h2>Planning workspace</h2>' +
         '<p>Capture decisions, explore scene ideas, and prepare the next step without adding it to the manuscript.</p></div></div>' +
@@ -246,11 +663,18 @@
         '<article><strong>' + prompts.length + '</strong><span>Planning prompts</span></article>' +
         '<article><strong>' + cards.length + '</strong><span>Scene cards</span></article>' +
         '<article><strong>' + (Array.isArray(planning.outline) ? planning.outline.length : 0) + '</strong><span>Outline beats</span></article>' +
-        '<article><strong>' + (Array.isArray(planning.events) ? planning.events.length : 0) + '</strong><span>Planning events</span></article>' +
+        '<article><strong>' + (Array.isArray(planning.events) ? planning.events.length : 0) + '</strong><span>Timeline events</span></article>' +
+        '<article><strong>' + activeGoalsCount + '</strong><span>Active goals</span></article>' +
+        '<article><strong>' + openTasksCount + '</strong><span>Open tasks</span></article>' +
+        '<article><strong>' + openIssuesCount + '</strong><span>Continuity issues</span></article>' +
       '</div>' +
       '<section class="planning-start-actions"><h2>Quick actions</h2><div>' +
         '<button class="button button-primary" type="button" data-planning-action="create-prompt">Create a planning prompt</button>' +
         '<button class="button button-secondary" type="button" data-planning-action="create-scene">Add a scene card</button>' +
+        '<button class="button button-secondary" type="button" data-planning-action="open-timeline">Open Master Timeline</button>' +
+        '<a class="button button-secondary" href="#project-planning/goals">Writing Goals</a>' +
+        '<a class="button button-secondary" href="#project-planning/notes">Notes &amp; Tasks</a>' +
+        '<a class="button button-secondary" href="#project-planning/continuity">Continuity</a>' +
         '<a class="button button-secondary" href="#project-stories">Open an existing Story</a>' +
         '<button class="button button-secondary" type="button" data-planning-action="view-prompts">View planning records</button>' +
       '</div></section>' +
@@ -276,6 +700,89 @@
     if (!storyId) return null;
     const outlines = outlinesForStory(storyId);
     return outlines.find(function (outline) { return outline.id === state.editingOutlineId; }) || outlines[0] || null;
+  }
+
+  function timelineEventDate(event) {
+    if (event.dateText) return event.dateText;
+    if (event.era || event.period) return [event.era, event.period].filter(Boolean).join(" · ");
+    if (event.startDate || event.endDate) return event.startDate === event.endDate
+      ? (event.startDate || "Unknown date")
+      : [event.startDate, event.endDate].filter(Boolean).join(" — ");
+    if (event.manualPosition != null) return "Manual position " + event.manualPosition;
+    return "Undated";
+  }
+
+  function renderTimeline(content) {
+    const all = Array.isArray(state.planning.events) ? state.planning.events : [];
+    const query = state.timelineQuery.trim().toLocaleLowerCase();
+    let events = all.filter(function (event) {
+      const haystack = [event.title, event.summary, event.description, event.category, event.era, event.period, event.dateText, event.privateNotes]
+        .join(" ").toLocaleLowerCase();
+      if (query && !haystack.includes(query)) return false;
+      if (state.timelineCategory && (event.category || "Other") !== state.timelineCategory) return false;
+      if (state.timelineStoryId && event.storyId !== state.timelineStoryId) return false;
+      return true;
+    });
+    events = events.slice().sort(function (a, b) {
+      if (state.timelineSort === "title") return String(a.title || "").localeCompare(String(b.title || ""));
+      if (state.timelineSort === "updated") return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""));
+      const aManual = Number(a.manualPosition);
+      const bManual = Number(b.manualPosition);
+      if (Number.isFinite(aManual) && Number.isFinite(bManual) && aManual !== bManual) return aManual - bManual;
+      if (a.dateText && b.dateText) return String(a.dateText).localeCompare(String(b.dateText));
+      if (a.dateText) return -1;
+      if (b.dateText) return 1;
+      return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""));
+    });
+    const categories = Array.from(new Set(all.map(function (event) { return event.category || "Other"; }))).sort();
+    content.innerHTML =
+      '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Planning</p><h2>Master Timeline</h2>' +
+        '<p>Organize in-world events while keeping their story presentation separate.</p></div>' +
+        '<button class="button button-primary" type="button" data-planning-action="create-timeline-event">Create event</button></div>' +
+      '<div class="planning-controls planning-timeline-controls">' +
+        '<label><span class="visually-hidden">Search timeline events</span><input id="planning-timeline-search" type="search" placeholder="Search events..." value="' + escapeHtml(state.timelineQuery) + '"></label>' +
+        '<label><span class="visually-hidden">Filter event category</span><select id="planning-timeline-category"><option value="">All categories</option>' +
+          categories.map(function (category) { return '<option value="' + escapeHtml(category) + '"' + (state.timelineCategory === category ? " selected" : "") + '>' + escapeHtml(category) + '</option>'; }).join("") +
+        '</select></label>' +
+        '<label><span class="visually-hidden">Filter event story</span><select id="planning-timeline-story"><option value="">All stories</option>' +
+          state.stories.map(function (story) { return '<option value="' + escapeHtml(story.id) + '"' + (state.timelineStoryId === story.id ? " selected" : "") + '>' + escapeHtml(story.title || story.name || "Untitled story") + '</option>'; }).join("") +
+        '</select></label>' +
+        '<label><span class="visually-hidden">Sort timeline</span><select id="planning-timeline-sort"><option value="chronological"' + (state.timelineSort === "chronological" ? " selected" : "") + '>Chronological</option><option value="title"' + (state.timelineSort === "title" ? " selected" : "") + '>Title A to Z</option><option value="updated"' + (state.timelineSort === "updated" ? " selected" : "") + '>Recently updated</option></select></label>' +
+      '</div>' +
+      '<div class="planning-view-controls planning-timeline-view" role="group" aria-label="Timeline presentation">' +
+        '<button type="button" data-planning-timeline-view="timeline" class="' + (state.timelineView === "timeline" ? "is-active" : "") + '>Timeline</button>' +
+        '<button type="button" data-planning-timeline-view="list" class="' + (state.timelineView === "list" ? "is-active" : "") + '>List</button></div>' +
+      (events.length
+        ? (state.timelineView === "timeline" ? renderTimelineVisual(events) : renderTimelineList(events))
+        : (all.length
+          ? '<section class="planning-empty"><h3>No events match these filters</h3><p>Clear or change the timeline filters to see more events.</p><button class="button button-secondary" type="button" data-planning-action="clear-timeline">Clear filters</button></section>'
+          : '<section class="planning-empty"><h3>No timeline events yet</h3><p>Create the first event and give it an in-world date or a manual position.</p><button class="button button-primary" type="button" data-planning-action="create-timeline-event">Create event</button></section>'));
+  }
+
+  function renderTimelineVisual(events) {
+    const dated = events.filter(function (event) { return timelineEventDate(event) !== "Undated"; });
+    const undated = events.filter(function (event) { return timelineEventDate(event) === "Undated"; });
+    return '<div class="planning-timeline-layout">' +
+      '<ol class="planning-timeline-list">' + dated.map(function (event) {
+        return timelineEventCard(event, true);
+      }).join("") + '</ol>' +
+      (undated.length ? '<section class="planning-timeline-undated"><h3>Undated or manually positioned</h3>' +
+        '<ol>' + undated.map(function (event) { return timelineEventCard(event, false); }).join("") + '</ol></section>' : '') +
+      '</div>';
+  }
+
+  function renderTimelineList(events) {
+    return '<div class="planning-timeline-list-view">' + events.map(function (event) {
+      return timelineEventCard(event, false);
+    }).join("") + '</div>';
+  }
+
+  function timelineEventCard(event, visual) {
+    const dateLabel = timelineEventDate(event);
+    return '<li class="planning-timeline-event"><article><span class="planning-card-meta">' + escapeHtml(dateLabel) + ' · ' + escapeHtml(event.category || "Other") + '</span>' +
+      '<h3>' + escapeHtml(event.title || "Untitled event") + '</h3><p>' + escapeHtml(event.summary || "No summary.") + '</p>' +
+      '<div class="planning-card-actions"><button class="button button-secondary" type="button" data-planning-action="edit-timeline-event" data-event-id="' + escapeHtml(event.id) + '">View and edit</button>' +
+      '<button class="button button-secondary" type="button" data-planning-action="delete-timeline-event" data-event-id="' + escapeHtml(event.id) + '">Delete</button></div></article></li>';
   }
 
   function renderOutline(content) {
@@ -747,6 +1254,25 @@
   }
 
   function handleClick(event) {
+    if (handlePhase95Click(event)) return;
+    const relationshipView = event.target.closest("[data-planning-relationship-view]");
+    if (relationshipView) {
+      const target = root.querySelector("#planning-relationship-view");
+      if (target) target.innerHTML = relationshipView.dataset.planningRelationshipView === "matrix"
+        ? renderRelationshipMatrix()
+        : renderRelationshipMapGrid(state.characters.filter(function (character) { return !character.archivedAt; }), relationshipRecords());
+      root.querySelectorAll("[data-planning-relationship-view]").forEach(function (button) {
+        const active = button.dataset.planningRelationshipView === relationshipView.dataset.planningRelationshipView;
+        button.classList.toggle("is-active", active);
+      });
+      return;
+    }
+    const timelineView = event.target.closest("[data-planning-timeline-view]");
+    if (timelineView) {
+      state.timelineView = timelineView.dataset.planningTimelineView;
+      renderSection();
+      return;
+    }
     const outlineView = event.target.closest("[data-planning-outline-view]");
     if (outlineView) {
       state.outlineView = outlineView.dataset.planningOutlineView;
@@ -758,7 +1284,13 @@
       state.section = nav.dataset.planningSection;
       location.hash = state.section === "start"
         ? "#project-planning"
-        : "#project-planning/" + (state.section === "prompts" ? "prompts" : state.section === "scenes" ? "scenes" : "outline");
+        : "#project-planning/" + (state.section === "timeline" ? "timeline"
+          : state.section === "prompts" ? "prompts"
+          : state.section === "scenes" ? "scenes"
+          : state.section === "moodboards" ? "moodboards"
+          : state.section === "what-if" ? "what-if"
+          : state.section === "relationships" ? "relationships"
+          : "outline");
       renderSection();
       return;
     }
@@ -790,6 +1322,42 @@
     if (name === "move-beat-up") moveBeat(action.dataset.actId, action.dataset.sequenceId, action.dataset.beatId, -1);
     if (name === "move-beat-down") moveBeat(action.dataset.actId, action.dataset.sequenceId, action.dataset.beatId, 1);
     if (name === "close-outline") root.querySelector("#planning-outline-dialog")?.close();
+    if (name === "create-timeline-event") openTimelineEditor(null);
+    if (name === "create-moodboard") openMoodboardEditor(null);
+    if (name === "close-moodboard") root.querySelector("#planning-moodboard-dialog")?.close();
+    if (name === "add-moodboard-item") {
+      const items = root.querySelector("#moodboard-items");
+      if (items) {
+        const index = items.querySelectorAll("[data-moodboard-item-id]").length + 1;
+        items.insertAdjacentHTML("beforeend",
+          '<fieldset class="planning-moodboard-item" data-moodboard-item-id="' + createId("moodboard-item") + '">' +
+          '<legend>Reference ' + index + '</legend>' +
+          '<label>Image or reference URL <input data-moodboard-item-image maxlength="2048" placeholder="https://..."></label>' +
+          '<label>Label <input data-moodboard-item-title maxlength="160"></label>' +
+          '<label>Caption <textarea data-moodboard-item-caption rows="2" maxlength="2000"></textarea></label>' +
+          '<label>Private notes <textarea data-moodboard-item-private rows="2" maxlength="2000"></textarea></label>' +
+          '<button class="button button-secondary" type="button" data-planning-action="remove-moodboard-item">Remove item</button></fieldset>');
+      }
+    }
+    if (name === "remove-moodboard-item") action.closest("[data-moodboard-item-id]")?.remove();
+    if (name === "edit-moodboard") openMoodboardEditor((state.planning.moodboards || []).find(function (board) { return board.id === action.dataset.moodboardId; }));
+    if (name === "delete-moodboard") deleteMoodboard(action.dataset.moodboardId);
+    if (name === "generate-what-if") generateWhatIf();
+    if (name === "save-what-if") saveWhatIfPrompt(action.dataset.prompt);
+    if (name === "edit-timeline-event") openTimelineEditor((state.planning.events || []).find(function (event) { return event.id === action.dataset.eventId; }));
+    if (name === "delete-timeline-event") deleteTimelineEvent(action.dataset.eventId);
+    if (name === "close-timeline-event") root.querySelector("#planning-timeline-event-dialog")?.close();
+    if (name === "open-timeline") {
+      state.section = "timeline";
+      location.hash = "#project-planning/timeline";
+      renderSection();
+    }
+    if (name === "clear-timeline") {
+      state.timelineQuery = "";
+      state.timelineCategory = "";
+      state.timelineStoryId = "";
+      renderSection();
+    }
     if (name === "retry") refresh(state.projectId);
     if (name === "create-prompt" || name === "view-prompts") {
       if (name === "create-prompt") openPromptEditor(null);
@@ -812,7 +1380,11 @@
   }
 
   function handleInput(event) {
-    if (event.target.id === "planning-prompt-search") {
+    if (handlePhase95Input(event)) return;
+    if (event.target.id === "planning-timeline-search") {
+      state.timelineQuery = event.target.value;
+      renderTimeline(root.querySelector("#planning-content"));
+    } else if (event.target.id === "planning-prompt-search") {
       state.promptQuery = event.target.value;
       renderPrompts(root.querySelector("#planning-content"));
     } else if (event.target.id === "planning-scene-search") {
@@ -824,6 +1396,30 @@
   }
 
   function handleChange(event) {
+    if (handlePhase95Change(event)) return;
+    if (event.target.id === "what-if-story") {
+      state.whatIfStoryId = event.target.value;
+      return;
+    }
+    if (event.target.id === "what-if-category") {
+      state.whatIfCategory = event.target.value;
+      return;
+    }
+    if (event.target.id === "planning-timeline-category") {
+      state.timelineCategory = event.target.value;
+      renderSection();
+      return;
+    }
+    if (event.target.id === "planning-timeline-story") {
+      state.timelineStoryId = event.target.value;
+      renderSection();
+      return;
+    }
+    if (event.target.id === "planning-timeline-sort") {
+      state.timelineSort = event.target.value;
+      renderSection();
+      return;
+    }
     if (event.target.id === "planning-outline-story") {
       state.outlineStoryId = event.target.value;
       state.editingOutlineId = "";
@@ -854,6 +1450,8 @@
       renderSceneCards(root.querySelector("#planning-content"));
     } else if (event.target.id === "planning-scene-story") {
       root.querySelector("#planning-scene-chapter").innerHTML = chapterOptions(event.target.value, "");
+    } else if (event.target.id === "timeline-event-story") {
+      root.querySelector("#timeline-event-chapter").innerHTML = chapterOptions(event.target.value, "");
     } else if (event.target.closest("#planning-prompt-form") || event.target.closest("#planning-scene-form")) {
       state.dirty = true;
     }
@@ -861,6 +1459,15 @@
 
   function handleSubmit(event) {
     event.preventDefault();
+    if (handlePhase95Submit(event)) return;
+    if (event.target.id === "planning-moodboard-form") {
+      saveMoodboard(event);
+      return;
+    }
+    if (event.target.id === "planning-timeline-event-form") {
+      saveTimelineEvent(event);
+      return;
+    }
     if (event.target.id === "planning-outline-form") {
       saveOutlineItem(event);
       return;
@@ -999,6 +1606,205 @@
     showStatus("Planning scene card deleted.");
   }
 
+  function openMoodboardEditor(board) {
+    const existing = root.querySelector("#planning-moodboard-dialog");
+    if (existing) existing.remove();
+    const items = board && Array.isArray(board.items) ? board.items : [];
+    state.editingMoodboardId = board ? board.id : "";
+    root.insertAdjacentHTML("beforeend",
+      '<dialog class="planning-dialog" id="planning-moodboard-dialog"><form id="planning-moodboard-form">' +
+      '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Aesthetic board</p><h2>' + (board ? "Edit moodboard" : "Create moodboard") + '</h2></div>' +
+      '<div class="planning-field-grid">' +
+        '<label class="planning-field planning-field-wide"><span>Board title</span><input id="moodboard-title" required maxlength="160" value="' + escapeHtml(board ? board.title : "") + '"></label>' +
+        '<label class="planning-field planning-field-wide"><span>Description</span><textarea id="moodboard-description" rows="3" maxlength="3000">' + escapeHtml(board ? board.description : "") + '</textarea></label>' +
+        '<label class="planning-field"><span>Creative direction</span><input id="moodboard-theme" maxlength="300" value="' + escapeHtml(board ? board.theme : "") + '"></label>' +
+        '<label class="planning-field"><span>Category</span><input id="moodboard-category" maxlength="100" value="' + escapeHtml(board ? board.category : "Atmosphere") + '"></label>' +
+        '<label class="planning-field planning-field-wide"><span>Tags <small>Comma separated</small></span><input id="moodboard-tags" maxlength="300" value="' + escapeHtml(board && board.tags ? board.tags.join(", ") : "") + '"></label>' +
+        '<div class="planning-field planning-field-wide"><span>Reference items</span><div id="moodboard-items" class="planning-moodboard-items">' +
+          items.map(function (item, index) {
+            return '<fieldset class="planning-moodboard-item" data-moodboard-item-id="' + escapeHtml(item.id || createId("moodboard-item")) + '">' +
+              '<legend>Reference ' + (index + 1) + '</legend>' +
+              '<label>Image or reference URL <input data-moodboard-item-image maxlength="2048" value="' + escapeHtml(item.image || item.source || "") + '" placeholder="https://..."></label>' +
+              '<label>Label <input data-moodboard-item-title maxlength="160" value="' + escapeHtml(item.title || "") + '"></label>' +
+              '<label>Caption <textarea data-moodboard-item-caption rows="2" maxlength="2000">' + escapeHtml(item.caption || item.description || "") + '</textarea></label>' +
+              '<label>Private notes <textarea data-moodboard-item-private rows="2" maxlength="2000">' + escapeHtml(item.privateNotes || "") + '</textarea></label>' +
+              '<button class="button button-secondary" type="button" data-planning-action="remove-moodboard-item">Remove item</button>' +
+            '</fieldset>';
+          }).join("") +
+        '</div><button class="button button-secondary" type="button" data-planning-action="add-moodboard-item">Add reference item</button></div>' +
+      '</div><p class="planning-form-error" id="planning-moodboard-error" role="alert" hidden></p>' +
+      '<div class="planning-dialog-actions"><button class="button button-secondary" type="button" data-planning-action="close-moodboard">Cancel</button>' +
+      '<button class="button button-primary" type="submit">Save board</button></div>' +
+      '</form></dialog>');
+    root.querySelector("#planning-moodboard-dialog").showModal();
+  }
+
+  function saveMoodboard(event) {
+    event.preventDefault();
+    const title = root.querySelector("#moodboard-title").value.trim();
+    if (!title) {
+      showPlanningError("planning-moodboard-error", "Enter a board title.");
+      return;
+    }
+    const now = new Date().toISOString();
+    const items = Array.from(root.querySelectorAll("#moodboard-items [data-moodboard-item-id]")).map(function (fieldset, index) {
+      const source = fieldset.querySelector("[data-moodboard-item-image]").value.trim();
+      if (source) {
+        try {
+          const url = new URL(source, location.href);
+          if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Invalid");
+        } catch (error) {
+          showPlanningError("planning-moodboard-error", "Use an http or https URL for reference images.");
+          return null;
+        }
+      }
+      return {
+        id: fieldset.dataset.moodboardItemId,
+        image: source,
+        title: fieldset.querySelector("[data-moodboard-item-title]").value.trim(),
+        caption: fieldset.querySelector("[data-moodboard-item-caption]").value.trim(),
+        privateNotes: fieldset.querySelector("[data-moodboard-item-private]").value.trim(),
+        order: index + 1
+      };
+    }).filter(Boolean);
+    const existing = (state.planning.moodboards || []).find(function (board) { return board.id === state.editingMoodboardId; });
+    const board = {
+      ...(existing || {}),
+      id: state.editingMoodboardId || createId("moodboard"),
+      title: title,
+      description: root.querySelector("#moodboard-description").value.trim(),
+      theme: root.querySelector("#moodboard-theme").value.trim(),
+      category: root.querySelector("#moodboard-category").value.trim() || "Other",
+      tags: root.querySelector("#moodboard-tags").value.split(",").map(function (tag) { return tag.trim(); }).filter(function (tag, index, tags) { return tag && tags.indexOf(tag) === index; }),
+      items: items,
+      createdAt: existing && existing.createdAt ? existing.createdAt : now,
+      updatedAt: now
+    };
+    const moodboards = state.editingMoodboardId
+      ? (state.planning.moodboards || []).map(function (item) { return item.id === state.editingMoodboardId ? board : item; })
+      : (state.planning.moodboards || []).concat(board);
+    const next = { ...state.planning, moodboards: moodboards };
+    if (!persistPlanning(next)) {
+      showPlanningError("planning-moodboard-error", state.storageError);
+      return;
+    }
+    state.planning = next;
+    state.editingMoodboardId = "";
+    root.querySelector("#planning-moodboard-dialog").close();
+    renderSection();
+    showStatus("Moodboard saved.");
+  }
+
+  function deleteMoodboard(boardId) {
+    const board = (state.planning.moodboards || []).find(function (item) { return item.id === boardId; });
+    if (!board || !window.confirm('Delete "' + (board.title || "this moodboard") + '"? Reference items will be removed only from this board.')) return;
+    const next = { ...state.planning, moodboards: (state.planning.moodboards || []).filter(function (item) { return item.id !== boardId; }) };
+    if (!persistPlanning(next)) { showStatus(state.storageError); return; }
+    state.planning = next;
+    renderSection();
+    showStatus("Moodboard deleted.");
+  }
+
+  function generateWhatIf() {
+    const story = state.stories.find(function (item) { return item.id === state.whatIfStoryId; });
+    const target = root.querySelector("#what-if-result");
+    if (!story) {
+      if (target) target.innerHTML = '<p>Choose an existing Story first.</p>';
+      return;
+    }
+    const character = state.characters[Math.floor(Math.random() * state.characters.length)];
+    const place = state.places[Math.floor(Math.random() * state.places.length)];
+    const entry = state.worldEntries[Math.floor(Math.random() * state.worldEntries.length)];
+    const title = story.title || story.name || "this story";
+    const templates = {
+      "Unexpected Events": "What if " + (character ? character.name : "a key character") + " discovered something unexpected in " + (place ? place.name : "a familiar place") + " during " + title + "?",
+      "Character Choices": "What if " + (character ? character.name : "the main character") + " chose to protect " + (entry ? entry.name : "a world secret") + " instead of following the expected plan?",
+      "Setting and Atmosphere": "What if " + (place ? place.name : "a familiar setting") + " suddenly felt unsafe for " + (character ? character.name : "the characters") + "?",
+      "World Rules": "What if a rule governing " + (entry ? entry.name : "the world") + " stopped working in the middle of " + title + "?",
+      "Relationships": "What if " + (character ? character.name : "two characters") + " learned that a trusted relationship rested on a hidden choice?",
+      "Plot Consequences": "What if the next decision in " + title + " created a consequence no character could undo?"
+    };
+    const prompt = templates[state.whatIfCategory] || templates["Unexpected Events"];
+    if (target) target.innerHTML = '<article class="planning-what-if-card"><span class="planning-card-meta">' + escapeHtml(state.whatIfCategory) + '</span><h3>' + escapeHtml(prompt) + '</h3>' +
+      '<button class="button button-primary" type="button" data-planning-action="save-what-if" data-prompt="' + escapeHtml(prompt) + '">Save as prompt</button></article>';
+  }
+
+  function saveWhatIfPrompt(promptText) {
+    const now = new Date().toISOString();
+    const prompt = { id: createId("planning-prompt"), title: "What if?", content: promptText, category: state.whatIfCategory || "Other", status: "Open", storyId: state.whatIfStoryId, createdAt: now, updatedAt: now };
+    const next = { ...state.planning, prompts: (state.planning.prompts || []).concat(prompt) };
+    if (!persistPlanning(next)) { showStatus(state.storageError); return; }
+    state.planning = next;
+    showStatus("What If prompt saved.");
+  }
+
+  function saveTimelineEvent(event) {
+    event.preventDefault();
+    const title = root.querySelector("#timeline-event-name").value.trim();
+    if (!title) {
+      showPlanningError("planning-timeline-event-error", "Enter an event title.");
+      return;
+    }
+    const existing = state.editingTimelineId
+      ? (state.planning.events || []).find(function (item) { return item.id === state.editingTimelineId; })
+      : null;
+    const now = new Date().toISOString();
+    const tags = root.querySelector("#timeline-event-tags").value
+      .split(",").map(function (tag) { return tag.trim(); }).filter(function (tag, index, tags) { return tag && tags.indexOf(tag) === index; });
+    const record = {
+      ...(existing || {}),
+      id: state.editingTimelineId || createId("timeline-event"),
+      title: title,
+      summary: root.querySelector("#timeline-event-summary").value.trim(),
+      description: root.querySelector("#timeline-event-description").value.trim(),
+      category: root.querySelector("#timeline-event-category").value,
+      status: root.querySelector("#timeline-event-status").value,
+      tags: tags,
+      dateText: root.querySelector("#timeline-event-date").value.trim(),
+      dateStart: root.querySelector("#timeline-event-start").value.trim(),
+      dateEnd: root.querySelector("#timeline-event-end").value.trim(),
+      era: root.querySelector("#timeline-event-era").value.trim(),
+      manualOrder: Number(root.querySelector("#timeline-event-manual").value) || 0,
+      approximate: root.querySelector("#timeline-event-approximate").value === "true",
+      unknownDate: root.querySelector("#timeline-event-unknown").value === "true",
+      narrativeOrder: root.querySelector("#timeline-event-narrative").value.trim(),
+      privateNotes: root.querySelector("#timeline-event-private").value.trim(),
+      storyId: root.querySelector("#timeline-event-story").value,
+      chapterId: root.querySelector("#timeline-event-chapter").value,
+      characterIds: selectedMultiOptions("timeline-event-characters"),
+      placeIds: selectedMultiOptions("timeline-event-places"),
+      worldEntryIds: selectedMultiOptions("timeline-event-world"),
+      sceneCardIds: selectedMultiOptions("timeline-event-cards"),
+      plotBeatIds: selectedMultiOptions("timeline-event-beats"),
+      createdAt: existing && existing.createdAt ? existing.createdAt : now,
+      updatedAt: now
+    };
+    const events = state.editingTimelineId
+      ? (state.planning.events || []).map(function (item) { return item.id === state.editingTimelineId ? record : item; })
+      : (state.planning.events || []).concat(record);
+    const next = { ...state.planning, events: events };
+    if (!persistPlanning(next)) {
+      showPlanningError("planning-timeline-event-error", state.storageError);
+      return;
+    }
+    state.planning = next;
+    state.dirty = false;
+    root.querySelector("#planning-timeline-event-dialog").close();
+    state.editingTimelineId = "";
+    renderSection();
+    showStatus("Timeline event saved.");
+  }
+
+  function deleteTimelineEvent(eventId) {
+    const event = (state.planning.events || []).find(function (item) { return item.id === eventId; });
+    if (!event || !window.confirm('Delete "' + (event.title || "this timeline event") + '"? Linked records will not be deleted.')) return;
+    const next = { ...state.planning, events: (state.planning.events || []).filter(function (item) { return item.id !== eventId; }) };
+    if (!persistPlanning(next)) { showStatus(state.storageError); return; }
+    state.planning = next;
+    renderSection();
+    showStatus("Timeline event deleted.");
+  }
+
   function moveSceneCard(cardId, offset) {
     const cards = [...state.planning.sceneCards];
     const index = cards.findIndex(function (card) { return card.id === cardId; });
@@ -1018,6 +1824,1118 @@
     if (!error) return;
     error.textContent = message;
     error.hidden = false;
+  }
+
+  // =========================================================================
+  // Phase 09.5: Writing Goals, Notes & Tasks, and Continuity Management
+  // =========================================================================
+
+  function localDateKey(date) {
+    const d = date instanceof Date ? date : new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function countWordsFromText(text) {
+    const trimmed = String(text || "").replace(/<[^>]+>/g, " ").trim();
+    if (!trimmed) return 0;
+    return trimmed.split(/\s+/).filter(Boolean).length;
+  }
+
+  function storySavedWordCount(story) {
+    if (!story) return 0;
+    const chapters = Array.isArray(story.chapters) ? story.chapters : [];
+    if (!chapters.length) return countWordsFromText(story.text || "");
+    return chapters.reduce(function (sum, ch) {
+      return sum + countWordsFromText(ch.text || ch.content || "");
+    }, 0);
+  }
+
+  function chapterSavedWordCount(storyId, chapterId) {
+    const story = (state.stories || []).find(function (s) { return s.id === storyId; });
+    if (!story || !Array.isArray(story.chapters)) return 0;
+    const ch = story.chapters.find(function (c) { return c.id === chapterId; });
+    return ch ? countWordsFromText(ch.text || ch.content || "") : 0;
+  }
+
+  function projectSavedWordCount() {
+    return (state.stories || []).reduce(function (sum, story) {
+      return sum + storySavedWordCount(story);
+    }, 0);
+  }
+
+  function resolveScopeWordCount(scope, storyId, chapterId) {
+    if (scope === "chapter" && storyId && chapterId) {
+      return chapterSavedWordCount(storyId, chapterId);
+    }
+    if (scope === "story" && storyId) {
+      const story = (state.stories || []).find(function (s) { return s.id === storyId; });
+      return storySavedWordCount(story);
+    }
+    return projectSavedWordCount();
+  }
+
+  function resolveEntityLabel(type, id) {
+    if (!id) return "";
+    if (type === "story") {
+      const s = (state.stories || []).find(function (item) { return item.id === id; });
+      return s ? (s.title || "Untitled Story") : "Missing Story (" + id + ")";
+    }
+    if (type === "chapter") {
+      for (let i = 0; i < (state.stories || []).length; i++) {
+        const ch = (state.stories[i].chapters || []).find(function (c) { return c.id === id; });
+        if (ch) return ch.title || "Untitled Chapter";
+      }
+      return "Missing Chapter (" + id + ")";
+    }
+    if (type === "character") {
+      const c = (state.characters || []).find(function (item) { return item.id === id; });
+      return c ? (c.name || "Unnamed Character") : "Missing Character (" + id + ")";
+    }
+    if (type === "place") {
+      const p = (state.places || []).find(function (item) { return item.id === id; });
+      return p ? (p.name || "Unnamed Place") : "Missing Place (" + id + ")";
+    }
+    if (type === "world") {
+      const w = (state.worldEntries || []).find(function (item) { return item.id === id; });
+      return w ? (w.title || w.name || "Unnamed World Entry") : "Missing World Entry (" + id + ")";
+    }
+    if (type === "event") {
+      const ev = (state.planning.events || []).find(function (item) { return item.id === id; });
+      return ev ? (ev.title || "Untitled Event") : "Missing Event (" + id + ")";
+    }
+    if (type === "sceneCard") {
+      const sc = (state.planning.sceneCards || []).find(function (item) { return item.id === id; });
+      return sc ? (sc.title || "Untitled Scene Card") : "Missing Scene Card (" + id + ")";
+    }
+    return id;
+  }
+
+  function buildEntityOptions(list, selectedId, emptyLabel, labelKey) {
+    let html = '<option value="">' + escapeHtml(emptyLabel) + '</option>';
+    (list || []).forEach(function (item) {
+      const label = item[labelKey] || item.title || item.name || "Untitled";
+      html += '<option value="' + escapeHtml(item.id) + '"' + (item.id === selectedId ? " selected" : "") + '>' + escapeHtml(label) + '</option>';
+    });
+    return html;
+  }
+
+  function filterProjectRecords(list) {
+    return (Array.isArray(list) ? list : []).filter(function (item) {
+      return item && (!item.projectId || item.projectId === state.projectId);
+    });
+  }
+
+  function resolveEntityLinkHtml(type, id) {
+    if (!id) return "";
+    let found = null;
+    let label = "";
+    let href = "";
+    if (type === "story") {
+      found = (state.stories || []).find(function (item) { return item.id === id; });
+      label = found ? (found.title || "Untitled Story") : "";
+      href = "#project-stories";
+    } else if (type === "character") {
+      found = (state.characters || []).find(function (item) { return item.id === id; });
+      label = found ? (found.name || "Unnamed Character") : "";
+      href = "#project-characters";
+    } else if (type === "place") {
+      found = (state.places || []).find(function (item) { return item.id === id; });
+      label = found ? (found.name || "Unnamed Place") : "";
+      href = "#project-worldbuilding";
+    } else if (type === "world") {
+      found = (state.worldEntries || []).find(function (item) { return item.id === id; });
+      label = found ? (found.title || found.name || "Unnamed World Entry") : "";
+      href = "#project-worldbuilding";
+    } else if (type === "event") {
+      found = (state.planning.events || []).find(function (item) { return item.id === id; });
+      label = found ? (found.title || "Untitled Event") : "";
+      href = "#project-planning/timeline";
+    }
+    if (!found) {
+      return '<span class="planning-badge planning-badge-missing">Missing ' + escapeHtml(type) + ' (' + escapeHtml(id) + ')</span>';
+    }
+    return '<a class="planning-entity-link" href="' + href + '">' + escapeHtml(type) + ': ' + escapeHtml(label) + '</a>';
+  }
+
+  // --- WRITING GOALS ---
+
+  function computeGoalProgress(goal) {
+    const manual = Number(goal.manualProgress || 0);
+    if (goal.type === "writing_session") {
+      return { current: manual, sourceLabel: "Manual session log", isManual: true };
+    }
+    const savedNow = resolveScopeWordCount(goal.scope || "project", goal.storyId, goal.chapterId);
+    const baseline = Number(goal.baselineWords || 0);
+    const savedGrowth = Math.max(0, savedNow - baseline);
+    const total = savedGrowth + manual;
+    const sourceLabel = manual > 0 && savedGrowth > 0
+      ? "Saved manuscript growth + manual"
+      : (manual > 0 ? "Manual progress" : "Saved manuscript growth");
+    return { current: total, savedNow: savedNow, savedGrowth: savedGrowth, manual: manual, sourceLabel: sourceLabel, isManual: manual > 0 && savedGrowth === 0 };
+  }
+
+  function renderGoals(content) {
+    if (!content) return;
+    const goals = filterProjectRecords(state.planning.goals);
+    const activeGoals = goals.filter(function (g) { return g.status === "active" || g.status === "paused"; });
+    const completedGoals = goals.filter(function (g) { return g.status === "completed"; });
+    const filtered = goals.filter(function (g) {
+      if (state.goalFilter === "all") return true;
+      if (state.goalFilter === "active") return g.status === "active" || g.status === "paused";
+      return g.status === state.goalFilter;
+    });
+
+    const totalWords = projectSavedWordCount();
+
+    let html = '<section class="planning-section-header">' +
+      '<div><h2>Writing Goals</h2><p class="planning-muted">Track word-count targets and writing sessions using saved manuscript counts or manual logs.</p></div>' +
+      '<div class="planning-header-actions">' +
+        '<button type="button" class="button button-primary" data-p95-action="open-goal-dialog">Create Goal</button>' +
+      '</div>' +
+    '</section>';
+
+    html += '<div class="planning-summary-strip">' +
+      '<div class="planning-summary-card"><span class="planning-summary-label">Saved Manuscript Words</span><strong class="planning-summary-value">' + totalWords.toLocaleString() + '</strong></div>' +
+      '<div class="planning-summary-card"><span class="planning-summary-label">Active Goals</span><strong class="planning-summary-value">' + activeGoals.length + '</strong></div>' +
+      '<div class="planning-summary-card"><span class="planning-summary-label">Completed Goals</span><strong class="planning-summary-value">' + completedGoals.length + '</strong></div>' +
+    '</div>';
+
+    html += '<div class="planning-filter-bar">' +
+      '<label><span>Status</span><select id="p95-goal-filter">' +
+        '<option value="active"' + (state.goalFilter === "active" ? " selected" : "") + '>Active &amp; Paused</option>' +
+        '<option value="completed"' + (state.goalFilter === "completed" ? " selected" : "") + '>Completed</option>' +
+        '<option value="archived"' + (state.goalFilter === "archived" ? " selected" : "") + '>Archived</option>' +
+        '<option value="all"' + (state.goalFilter === "all" ? " selected" : "") + '>All</option>' +
+      '</select></label>' +
+    '</div>';
+
+    if (!filtered.length) {
+      html += '<div class="planning-empty-card"><p>' +
+        (goals.length ? "No goals match this filter." : "No writing goals yet. Create a word-count or writing-session goal to get started.") +
+      '</p></div>';
+    } else {
+      html += '<div class="planning-goals-grid">';
+      filtered.forEach(function (goal) {
+        const prog = computeGoalProgress(goal);
+        const target = Math.max(1, Number(goal.targetAmount || 1));
+        const pct = Math.min(100, Math.max(0, Math.round((prog.current / target) * 100)));
+        const remaining = Math.max(0, target - prog.current);
+        const scopeLabel = goal.scope === "chapter"
+          ? "Chapter: " + resolveEntityLabel("chapter", goal.chapterId)
+          : (goal.scope === "story" ? "Story: " + resolveEntityLabel("story", goal.storyId) : "Project-wide");
+        const unit = goal.type === "writing_session" ? "sessions" : "words";
+
+        html += '<article class="planning-goal-card" data-goal-id="' + escapeHtml(goal.id) + '">' +
+          '<div class="planning-card-top">' +
+            '<div>' +
+              '<span class="planning-badge planning-badge-' + escapeHtml(goal.status) + '">' + escapeHtml(goal.status) + '</span> ' +
+              '<span class="planning-badge">' + escapeHtml(goal.period || "daily") + '</span>' +
+              '<h3>' + escapeHtml(goal.title) + '</h3>' +
+            '</div>' +
+            '<div class="planning-card-actions">' +
+              '<button type="button" class="button button-secondary button-sm" data-p95-action="log-goal-progress" data-id="' + escapeHtml(goal.id) + '">+ Log</button>' +
+              '<button type="button" class="button button-secondary button-sm" data-p95-action="edit-goal" data-id="' + escapeHtml(goal.id) + '">Edit</button>' +
+            '</div>' +
+          '</div>' +
+          '<p class="planning-muted">' + escapeHtml(scopeLabel) + ' · ' + escapeHtml(prog.sourceLabel) + '</p>' +
+          '<div class="planning-progress-wrap" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + escapeHtml(goal.title) + ' progress">' +
+            '<div class="planning-progress-bar" style="width:' + pct + '%"></div>' +
+          '</div>' +
+          '<div class="planning-goal-stats">' +
+            '<span><strong>' + prog.current.toLocaleString() + '</strong> / ' + target.toLocaleString() + ' ' + unit + ' (' + pct + '%)</span>' +
+            '<span>' + remaining.toLocaleString() + ' remaining</span>' +
+          '</div>' +
+          (goal.description ? '<p class="planning-card-note">' + escapeHtml(goal.description) + '</p>' : '') +
+          '<div class="planning-card-footer">' +
+            (goal.status === "active"
+              ? '<button type="button" class="button button-secondary button-sm" data-p95-action="goal-status" data-status="paused" data-id="' + escapeHtml(goal.id) + '">Pause</button>'
+              : (goal.status === "paused" ? '<button type="button" class="button button-secondary button-sm" data-p95-action="goal-status" data-status="active" data-id="' + escapeHtml(goal.id) + '">Resume</button>' : '')) +
+            (goal.status !== "completed" ? '<button type="button" class="button button-secondary button-sm" data-p95-action="goal-status" data-status="completed" data-id="' + escapeHtml(goal.id) + '">Complete</button>' : '') +
+            (goal.status !== "archived" ? '<button type="button" class="button button-secondary button-sm" data-p95-action="goal-status" data-status="archived" data-id="' + escapeHtml(goal.id) + '">Archive</button>' : '') +
+            '<button type="button" class="button button-danger button-sm" data-p95-action="delete-goal" data-id="' + escapeHtml(goal.id) + '">Delete</button>' +
+          '</div>' +
+        '</article>';
+      });
+      html += '</div>';
+    }
+
+    html += renderGoalDialogHtml();
+    content.innerHTML = html;
+  }
+
+  function buildChapterOptions(storyId, selectedChapterId) {
+    const story = (state.stories || []).find(function (s) { return s.id === storyId; });
+    const chapters = story && Array.isArray(story.chapters) ? story.chapters : [];
+    return buildEntityOptions(chapters, selectedChapterId, "None", "title");
+  }
+
+  function renderGoalDialogHtml() {
+    const goal = state.editingGoalId
+      ? (state.planning.goals || []).find(function (g) { return g.id === state.editingGoalId; })
+      : null;
+    const selectedStoryId = goal ? goal.storyId : "";
+    return '<dialog class="planning-dialog" id="p95-goal-dialog" aria-labelledby="p95-goal-dialog-title">' +
+      '<form id="p95-goal-form">' +
+        '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Writing Goal</p><h2 id="p95-goal-dialog-title">' + (goal ? "Edit Goal" : "Create Goal") + '</h2></div>' +
+        '<div class="planning-field-grid">' +
+          '<label class="planning-field planning-field-wide"><span>Title</span><input id="p95-goal-title" required maxlength="140" value="' + escapeHtml(goal ? goal.title : "") + '"></label>' +
+          '<label class="planning-field"><span>Type</span><select id="p95-goal-type">' +
+            '<option value="word_count"' + (!goal || goal.type === "word_count" ? " selected" : "") + '>Word Count</option>' +
+            '<option value="writing_session"' + (goal && goal.type === "writing_session" ? " selected" : "") + '>Writing Sessions</option>' +
+          '</select></label>' +
+          '<label class="planning-field"><span>Target Amount</span><input id="p95-goal-target" type="number" min="1" required value="' + escapeHtml(goal ? goal.targetAmount : 500) + '"></label>' +
+          '<label class="planning-field"><span>Period</span><select id="p95-goal-period">' +
+            '<option value="daily"' + (!goal || goal.period === "daily" ? " selected" : "") + '>Daily</option>' +
+            '<option value="weekly"' + (goal && goal.period === "weekly" ? " selected" : "") + '>Weekly</option>' +
+            '<option value="total"' + (goal && goal.period === "total" ? " selected" : "") + '>Overall / Custom</option>' +
+          '</select></label>' +
+          '<label class="planning-field"><span>Scope</span><select id="p95-goal-scope">' +
+            '<option value="project"' + (!goal || goal.scope === "project" ? " selected" : "") + '>Project-wide</option>' +
+            '<option value="story"' + (goal && goal.scope === "story" ? " selected" : "") + '>Specific Story</option>' +
+            '<option value="chapter"' + (goal && goal.scope === "chapter" ? " selected" : "") + '>Specific Chapter</option>' +
+          '</select></label>' +
+          '<label class="planning-field"><span>Story (optional)</span><select id="p95-goal-story">' + buildEntityOptions(state.stories, selectedStoryId, "None", "title") + '</select></label>' +
+          '<label class="planning-field"><span>Chapter (optional)</span><select id="p95-goal-chapter">' + buildChapterOptions(selectedStoryId, goal ? goal.chapterId : "") + '</select></label>' +
+          '<label class="planning-field planning-field-wide"><span>Description / Private Note</span><textarea id="p95-goal-desc" rows="2" maxlength="1000">' + escapeHtml(goal ? goal.description || "" : "") + '</textarea></label>' +
+        '</div>' +
+        '<p class="planning-form-error" id="p95-goal-error" role="alert" hidden></p>' +
+        '<div class="planning-dialog-actions">' +
+          '<button type="button" class="button button-secondary" data-p95-action="close-dialog" data-dialog="p95-goal-dialog">Cancel</button>' +
+          '<button type="submit" class="button button-primary">Save Goal</button>' +
+        '</div>' +
+      '</form>' +
+    '</dialog>';
+  }
+
+  // --- NOTES AND TASKS ---
+
+  const NOTE_CATEGORIES = [
+    "General Note", "Story Idea", "Revision Note", "Research",
+    "Character Note", "Worldbuilding Note", "Scene Note",
+    "Continuity Note", "Reminder", "Other"
+  ];
+
+  function renderNotesAndTasks(content) {
+    if (!content) return;
+    const isTasks = state.notesTab === "tasks";
+    let html = '<section class="planning-section-header">' +
+      '<div><h2>Notes &amp; Tasks</h2><p class="planning-muted">Author-only project notes, reminders, and actionable tasks linked to your story records.</p></div>' +
+      '<div class="planning-header-actions">' +
+        '<button type="button" class="button ' + (!isTasks ? "button-primary" : "button-secondary") + '" data-p95-action="notes-tab" data-tab="notes">Notes</button>' +
+        '<button type="button" class="button ' + (isTasks ? "button-primary" : "button-secondary") + '" data-p95-action="notes-tab" data-tab="tasks">Tasks</button>' +
+        (isTasks
+          ? '<button type="button" class="button button-primary" data-p95-action="open-task-dialog">New Task</button>'
+          : '<button type="button" class="button button-primary" data-p95-action="open-note-dialog">New Note</button>') +
+      '</div>' +
+    '</section>';
+
+    if (isTasks) {
+      html += renderTasksView();
+    } else {
+      html += renderNotesView();
+    }
+    html += renderNoteDialogHtml() + renderTaskDialogHtml();
+    content.innerHTML = html;
+  }
+
+  function renderNotesView() {
+    const notes = filterProjectRecords(state.planning.notes);
+    const q = (state.noteSearch || "").toLowerCase();
+    const filtered = notes.filter(function (n) {
+      if (state.noteStatus && n.status !== state.noteStatus) return false;
+      if (state.noteCategory && n.category !== state.noteCategory) return false;
+      if (q && !(n.title || "").toLowerCase().includes(q) && !(n.content || "").toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    let html = '<div class="planning-filter-bar">' +
+      '<label><span>Search</span><input type="search" id="p95-note-search" placeholder="Search notes..." value="' + escapeHtml(state.noteSearch) + '"></label>' +
+      '<label><span>Category</span><select id="p95-note-category"><option value="">All Categories</option>' +
+        NOTE_CATEGORIES.map(function (c) {
+          return '<option value="' + escapeHtml(c) + '"' + (state.noteCategory === c ? " selected" : "") + '>' + escapeHtml(c) + '</option>';
+        }).join("") +
+      '</select></label>' +
+      '<label><span>Status</span><select id="p95-note-status">' +
+        '<option value="active"' + (state.noteStatus === "active" ? " selected" : "") + '>Active</option>' +
+        '<option value="archived"' + (state.noteStatus === "archived" ? " selected" : "") + '>Archived</option>' +
+      '</select></label>' +
+    '</div>';
+
+    if (!filtered.length) {
+      return html + '<div class="planning-empty-card"><p>' + (notes.length ? "No notes match your filters." : "No notes yet. Capture an idea, revision note, or research reminder.") + '</p></div>';
+    }
+
+    html += '<div class="planning-notes-grid">';
+    filtered.forEach(function (note) {
+      const links = [];
+      if (note.storyId) links.push(resolveEntityLinkHtml("story", note.storyId));
+      if (note.characterId) links.push(resolveEntityLinkHtml("character", note.characterId));
+      if (note.placeId) links.push(resolveEntityLinkHtml("place", note.placeId));
+      if (note.worldEntryId) links.push(resolveEntityLinkHtml("world", note.worldEntryId));
+
+      html += '<article class="planning-note-card">' +
+        '<div class="planning-card-top">' +
+          '<div><span class="planning-badge">' + escapeHtml(note.category || "General Note") + '</span><h3>' + escapeHtml(note.title) + '</h3></div>' +
+          '<div class="planning-card-actions">' +
+            '<button type="button" class="button button-secondary button-sm" data-p95-action="edit-note" data-id="' + escapeHtml(note.id) + '">Edit</button>' +
+          '</div>' +
+        '</div>' +
+        '<p class="planning-card-body">' + escapeHtml(note.content || "") + '</p>' +
+        (note.excerpt ? '<p class="planning-muted"><em>Ref: ' + escapeHtml(note.excerpt) + '</em></p>' : '') +
+        (links.length ? '<div class="planning-entity-links">' + links.join(" ") + '</div>' : '') +
+        '<div class="planning-card-footer">' +
+          '<button type="button" class="button button-secondary button-sm" data-p95-action="toggle-note-archive" data-id="' + escapeHtml(note.id) + '">' + (note.status === "archived" ? "Restore" : "Archive") + '</button>' +
+          '<button type="button" class="button button-danger button-sm" data-p95-action="delete-note" data-id="' + escapeHtml(note.id) + '">Delete</button>' +
+        '</div>' +
+      '</article>';
+    });
+    return html + '</div>';
+  }
+
+  function renderTasksView() {
+    const tasks = filterProjectRecords(state.planning.tasks);
+    const q = (state.taskSearch || "").toLowerCase();
+    const filtered = tasks.filter(function (t) {
+      if (state.taskStatus !== "all" && t.status !== state.taskStatus) return false;
+      if (q && !(t.title || "").toLowerCase().includes(q) && !(t.description || "").toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    let html = '<div class="planning-filter-bar">' +
+      '<label><span>Search</span><input type="search" id="p95-task-search" placeholder="Search tasks..." value="' + escapeHtml(state.taskSearch) + '"></label>' +
+      '<label><span>Status</span><select id="p95-task-status">' +
+        '<option value="all"' + (state.taskStatus === "all" ? " selected" : "") + '>All</option>' +
+        '<option value="todo"' + (state.taskStatus === "todo" ? " selected" : "") + '>To Do</option>' +
+        '<option value="in_progress"' + (state.taskStatus === "in_progress" ? " selected" : "") + '>In Progress</option>' +
+        '<option value="completed"' + (state.taskStatus === "completed" ? " selected" : "") + '>Completed</option>' +
+        '<option value="archived"' + (state.taskStatus === "archived" ? " selected" : "") + '>Archived</option>' +
+      '</select></label>' +
+    '</div>';
+
+    if (!filtered.length) {
+      return html + '<div class="planning-empty-card"><p>' + (tasks.length ? "No tasks match your filters." : "No tasks yet. Create a task to track revisions or planning work.") + '</p></div>';
+    }
+
+    html += '<div class="planning-tasks-list">';
+    filtered.forEach(function (task) {
+      const isDone = task.status === "completed";
+      html += '<article class="planning-task-row' + (isDone ? " is-completed" : "") + '">' +
+        '<div class="planning-task-main">' +
+          '<button type="button" class="button button-secondary button-sm" data-p95-action="toggle-task-complete" data-id="' + escapeHtml(task.id) + '" aria-pressed="' + (isDone ? "true" : "false") + '">' + (isDone ? "Reopen" : "Complete") + '</button>' +
+          '<div>' +
+            '<strong>' + escapeHtml(task.title) + '</strong> ' +
+            '<span class="planning-badge planning-badge-' + escapeHtml(task.status) + '">' + escapeHtml(task.status.replace("_", " ")) + '</span> ' +
+            (task.priority ? '<span class="planning-badge">' + escapeHtml(task.priority) + '</span> ' : '') +
+            (task.dueDate ? '<span class="planning-muted">Due: ' + escapeHtml(task.dueDate) + '</span>' : '') +
+            (task.description ? '<p class="planning-muted">' + escapeHtml(task.description) + '</p>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="planning-card-actions">' +
+          '<button type="button" class="button button-secondary button-sm" data-p95-action="edit-task" data-id="' + escapeHtml(task.id) + '">Edit</button>' +
+          '<button type="button" class="button button-danger button-sm" data-p95-action="delete-task" data-id="' + escapeHtml(task.id) + '">Delete</button>' +
+        '</div>' +
+      '</article>';
+    });
+    return html + '</div>';
+  }
+
+  function renderNoteDialogHtml() {
+    const note = state.editingNoteId
+      ? (state.planning.notes || []).find(function (n) { return n.id === state.editingNoteId; })
+      : null;
+    return '<dialog class="planning-dialog" id="p95-note-dialog" aria-labelledby="p95-note-dialog-title">' +
+      '<form id="p95-note-form">' +
+        '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Author Note</p><h2 id="p95-note-dialog-title">' + (note ? "Edit Note" : "New Note") + '</h2></div>' +
+        '<div class="planning-field-grid">' +
+          '<label class="planning-field planning-field-wide"><span>Title</span><input id="p95-note-title" required maxlength="160" value="' + escapeHtml(note ? note.title : "") + '"></label>' +
+          '<label class="planning-field"><span>Category</span><select id="p95-note-category-input">' +
+            NOTE_CATEGORIES.map(function (c) {
+              return '<option value="' + escapeHtml(c) + '"' + (note && note.category === c ? " selected" : "") + '>' + escapeHtml(c) + '</option>';
+            }).join("") +
+          '</select></label>' +
+          '<label class="planning-field"><span>Linked Story</span><select id="p95-note-story">' + buildEntityOptions(state.stories, note ? note.storyId : "", "None", "title") + '</select></label>' +
+          '<label class="planning-field"><span>Linked Character</span><select id="p95-note-character">' + buildEntityOptions(state.characters, note ? note.characterId : "", "None", "name") + '</select></label>' +
+          '<label class="planning-field"><span>Linked Place</span><select id="p95-note-place">' + buildEntityOptions(state.places, note ? note.placeId : "", "None", "name") + '</select></label>' +
+          '<label class="planning-field planning-field-wide"><span>Content</span><textarea id="p95-note-content" rows="4" maxlength="6000">' + escapeHtml(note ? note.content || "" : "") + '</textarea></label>' +
+          '<label class="planning-field planning-field-wide"><span>Descriptive Location / Excerpt (optional)</span><input id="p95-note-excerpt" maxlength="240" value="' + escapeHtml(note ? note.excerpt || "" : "") + '"></label>' +
+        '</div>' +
+        '<p class="planning-form-error" id="p95-note-error" role="alert" hidden></p>' +
+        '<div class="planning-dialog-actions">' +
+          '<button type="button" class="button button-secondary" data-p95-action="close-dialog" data-dialog="p95-note-dialog">Cancel</button>' +
+          '<button type="submit" class="button button-primary">Save Note</button>' +
+        '</div>' +
+      '</form>' +
+    '</dialog>';
+  }
+
+  function renderTaskDialogHtml() {
+    const task = state.editingTaskId
+      ? (state.planning.tasks || []).find(function (t) { return t.id === state.editingTaskId; })
+      : null;
+    return '<dialog class="planning-dialog" id="p95-task-dialog" aria-labelledby="p95-task-dialog-title">' +
+      '<form id="p95-task-form">' +
+        '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Project Task</p><h2 id="p95-task-dialog-title">' + (task ? "Edit Task" : "New Task") + '</h2></div>' +
+        '<div class="planning-field-grid">' +
+          '<label class="planning-field planning-field-wide"><span>Title</span><input id="p95-task-title" required maxlength="160" value="' + escapeHtml(task ? task.title : "") + '"></label>' +
+          '<label class="planning-field"><span>Status</span><select id="p95-task-status-input">' +
+            '<option value="todo"' + (!task || task.status === "todo" ? " selected" : "") + '>To Do</option>' +
+            '<option value="in_progress"' + (task && task.status === "in_progress" ? " selected" : "") + '>In Progress</option>' +
+            '<option value="completed"' + (task && task.status === "completed" ? " selected" : "") + '>Completed</option>' +
+            '<option value="archived"' + (task && task.status === "archived" ? " selected" : "") + '>Archived</option>' +
+          '</select></label>' +
+          '<label class="planning-field"><span>Priority</span><select id="p95-task-priority">' +
+            '<option value=""' + (!task || !task.priority ? " selected" : "") + '>None</option>' +
+            '<option value="low"' + (task && task.priority === "low" ? " selected" : "") + '>Low</option>' +
+            '<option value="medium"' + (task && task.priority === "medium" ? " selected" : "") + '>Medium</option>' +
+            '<option value="high"' + (task && task.priority === "high" ? " selected" : "") + '>High</option>' +
+          '</select></label>' +
+          '<label class="planning-field"><span>Due Date (optional)</span><input id="p95-task-due" type="date" value="' + escapeHtml(task ? task.dueDate || "" : "") + '"></label>' +
+          '<label class="planning-field"><span>Linked Story</span><select id="p95-task-story">' + buildEntityOptions(state.stories, task ? task.storyId : "", "None", "title") + '</select></label>' +
+          '<label class="planning-field planning-field-wide"><span>Description</span><textarea id="p95-task-desc" rows="3" maxlength="2000">' + escapeHtml(task ? task.description || "" : "") + '</textarea></label>' +
+        '</div>' +
+        '<p class="planning-form-error" id="p95-task-error" role="alert" hidden></p>' +
+        '<div class="planning-dialog-actions">' +
+          '<button type="button" class="button button-secondary" data-p95-action="close-dialog" data-dialog="p95-task-dialog">Cancel</button>' +
+          '<button type="submit" class="button button-primary">Save Task</button>' +
+        '</div>' +
+      '</form>' +
+    '</dialog>';
+  }
+
+  // --- CONTINUITY MANAGEMENT ---
+
+  const CONTINUITY_CATEGORIES = [
+    "Character Details", "Character Relationships", "Places and Geography",
+    "World Rules and Systems", "History and Chronology", "Objects and Artifacts",
+    "Cultural Details", "Story Events", "Terminology and Naming", "Other"
+  ];
+
+  function detectPotentialConflicts(facts) {
+    const groups = {};
+    (facts || []).forEach(function (f) {
+      if (!f.propertyName || !f.propertyValue) return;
+      const key = [
+        (f.scope || "project").toLowerCase(),
+        (f.characterId || f.placeId || f.worldEntryId || f.storyId || f.eventId || "global"),
+        f.propertyName.trim().toLowerCase()
+      ].join("::");
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(f);
+    });
+    const conflicts = [];
+    Object.keys(groups).forEach(function (key) {
+      const list = groups[key];
+      const values = new Set(list.map(function (item) { return item.propertyValue.trim().toLowerCase(); }));
+      if (values.size > 1) {
+        conflicts.push({ key: key, propertyName: list[0].propertyName, facts: list });
+      }
+    });
+    return conflicts;
+  }
+
+  function renderContinuity(content) {
+    if (!content) return;
+    const facts = filterProjectRecords(state.planning.continuityFacts);
+    const issues = filterProjectRecords(state.planning.continuityIssues);
+    const conflicts = detectPotentialConflicts(facts);
+    const tab = state.continuityTab || "facts";
+
+    let html = '<section class="planning-section-header">' +
+      '<div><h2>Continuity</h2><p class="planning-muted">Record established story facts, track potential inconsistencies, and review structured conflicts.</p></div>' +
+      '<div class="planning-header-actions">' +
+        '<button type="button" class="button ' + (tab === "facts" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="facts">Facts (' + facts.length + ')</button>' +
+        '<button type="button" class="button ' + (tab === "issues" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="issues">Issues (' + issues.length + ')</button>' +
+        '<button type="button" class="button ' + (tab === "review" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="review">Needs Review (' + conflicts.length + ')</button>' +
+        '<button type="button" class="button button-primary" data-p95-action="open-fact-dialog">Add Fact</button>' +
+        '<button type="button" class="button button-secondary" data-p95-action="open-issue-dialog">Report Issue</button>' +
+      '</div>' +
+    '</section>';
+
+    if (tab === "issues") {
+      html += renderContinuityIssuesView(issues);
+    } else if (tab === "review") {
+      html += renderContinuityReviewView(conflicts);
+    } else {
+      html += renderContinuityFactsView(facts);
+    }
+
+    html += renderFactDialogHtml() + renderIssueDialogHtml();
+    content.innerHTML = html;
+  }
+
+  function renderContinuityFactsView(facts) {
+    const q = (state.continuitySearch || "").toLowerCase();
+    const filtered = facts.filter(function (f) {
+      if (state.continuityCategory && f.category !== state.continuityCategory) return false;
+      if (q && !(f.title || "").toLowerCase().includes(q) && !(f.detail || "").toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    let html = '<div class="planning-filter-bar">' +
+      '<label><span>Search</span><input type="search" id="p95-continuity-search" placeholder="Search facts..." value="' + escapeHtml(state.continuitySearch) + '"></label>' +
+      '<label><span>Category</span><select id="p95-continuity-category"><option value="">All Categories</option>' +
+        CONTINUITY_CATEGORIES.map(function (c) {
+          return '<option value="' + escapeHtml(c) + '"' + (state.continuityCategory === c ? " selected" : "") + '>' + escapeHtml(c) + '</option>';
+        }).join("") +
+      '</select></label>' +
+    '</div>';
+
+    if (!filtered.length) {
+      return html + '<div class="planning-empty-card"><p>' + (facts.length ? "No continuity facts match your filters." : "No established facts recorded yet.") + '</p></div>';
+    }
+
+    html += '<div class="planning-continuity-grid">';
+    filtered.forEach(function (fact) {
+      const links = [];
+      if (fact.storyId) links.push(resolveEntityLinkHtml("story", fact.storyId));
+      if (fact.characterId) links.push(resolveEntityLinkHtml("character", fact.characterId));
+      if (fact.worldEntryId) links.push(resolveEntityLinkHtml("world", fact.worldEntryId));
+      if (fact.eventId) links.push(resolveEntityLinkHtml("event", fact.eventId));
+      html += '<article class="planning-note-card">' +
+        '<div class="planning-card-top">' +
+          '<div>' +
+            '<span class="planning-badge">' + escapeHtml(fact.category || "Other") + '</span> ' +
+            '<span class="planning-badge">' + escapeHtml((fact.certainty || "established").replace("_", " ")) + '</span>' +
+            '<h3>' + escapeHtml(fact.title) + '</h3>' +
+          '</div>' +
+          '<button type="button" class="button button-secondary button-sm" data-p95-action="edit-fact" data-id="' + escapeHtml(fact.id) + '">Edit</button>' +
+        '</div>' +
+        '<p class="planning-card-body">' + escapeHtml(fact.detail || "") + '</p>' +
+        (fact.propertyName ? '<p class="planning-muted"><strong>' + escapeHtml(fact.propertyName) + ':</strong> ' + escapeHtml(fact.propertyValue || "") + '</p>' : '') +
+        (links.length ? '<div class="planning-entity-links">' + links.join(" ") + '</div>' : '') +
+        '<div class="planning-card-footer">' +
+          '<button type="button" class="button button-danger button-sm" data-p95-action="delete-fact" data-id="' + escapeHtml(fact.id) + '">Delete</button>' +
+        '</div>' +
+      '</article>';
+    });
+    return html + '</div>';
+  }
+
+  function renderContinuityIssuesView(issues) {
+    const filtered = issues.filter(function (i) {
+      if (state.continuityIssueStatus !== "all" && i.status !== state.continuityIssueStatus) return false;
+      return true;
+    });
+
+    let html = '<div class="planning-filter-bar">' +
+      '<label><span>Status</span><select id="p95-issue-status-filter">' +
+        '<option value="open"' + (state.continuityIssueStatus === "open" ? " selected" : "") + '>Open</option>' +
+        '<option value="reviewing"' + (state.continuityIssueStatus === "reviewing" ? " selected" : "") + '>Reviewing</option>' +
+        '<option value="resolved"' + (state.continuityIssueStatus === "resolved" ? " selected" : "") + '>Resolved</option>' +
+        '<option value="dismissed"' + (state.continuityIssueStatus === "dismissed" ? " selected" : "") + '>Dismissed</option>' +
+        '<option value="all"' + (state.continuityIssueStatus === "all" ? " selected" : "") + '>All</option>' +
+      '</select></label>' +
+    '</div>';
+
+    if (!filtered.length) {
+      return html + '<div class="planning-empty-card"><p>' + (issues.length ? "No continuity issues match this status." : "No continuity issues reported.") + '</p></div>';
+    }
+
+    html += '<div class="planning-continuity-grid">';
+    filtered.forEach(function (issue) {
+      const links = [];
+      if (issue.storyId) links.push(resolveEntityLinkHtml("story", issue.storyId));
+      if (issue.eventId) links.push(resolveEntityLinkHtml("event", issue.eventId));
+      html += '<article class="planning-note-card">' +
+        '<div class="planning-card-top">' +
+          '<div>' +
+            '<span class="planning-badge planning-badge-' + escapeHtml(issue.status) + '">' + escapeHtml(issue.status) + '</span> ' +
+            (issue.severity ? '<span class="planning-badge">' + escapeHtml(issue.severity) + '</span>' : '') +
+            '<h3>' + escapeHtml(issue.title) + '</h3>' +
+          '</div>' +
+          '<button type="button" class="button button-secondary button-sm" data-p95-action="edit-issue" data-id="' + escapeHtml(issue.id) + '">Edit</button>' +
+        '</div>' +
+        '<p class="planning-card-body">' + escapeHtml(issue.description || "") + '</p>' +
+        (links.length ? '<div class="planning-entity-links">' + links.join(" ") + '</div>' : '') +
+        (issue.resolutionNote ? '<p class="planning-muted"><strong>Resolution:</strong> ' + escapeHtml(issue.resolutionNote) + '</p>' : '') +
+        '<div class="planning-card-footer">' +
+          '<button type="button" class="button button-danger button-sm" data-p95-action="delete-issue" data-id="' + escapeHtml(issue.id) + '">Delete</button>' +
+        '</div>' +
+      '</article>';
+    });
+    return html + '</div>';
+  }
+
+  function renderContinuityReviewView(conflicts) {
+    if (!conflicts.length) {
+      return '<div class="planning-empty-card"><p>No structured property conflicts detected. Add structured property names and values to facts to enable deterministic review.</p></div>';
+    }
+    let html = '<div class="planning-continuity-grid">';
+    conflicts.forEach(function (conflict) {
+      html += '<article class="planning-note-card">' +
+        '<div class="planning-card-top"><div><span class="planning-badge planning-badge-reviewing">Needs Review</span><h3>Conflicting "' + escapeHtml(conflict.propertyName) + '"</h3></div></div>' +
+        '<ul class="planning-conflict-list">' +
+          conflict.facts.map(function (f) {
+            return '<li><strong>' + escapeHtml(f.title) + ':</strong> ' + escapeHtml(f.propertyValue) + ' (' + escapeHtml(f.scope || "project") + ')</li>';
+          }).join("") +
+        '</ul>' +
+      '</article>';
+    });
+    return html + '</div>';
+  }
+
+  function renderFactDialogHtml() {
+    const fact = state.editingFactId
+      ? (state.planning.continuityFacts || []).find(function (f) { return f.id === state.editingFactId; })
+      : null;
+    return '<dialog class="planning-dialog" id="p95-fact-dialog" aria-labelledby="p95-fact-dialog-title">' +
+      '<form id="p95-fact-form">' +
+        '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Continuity Fact</p><h2 id="p95-fact-dialog-title">' + (fact ? "Edit Fact" : "Add Fact") + '</h2></div>' +
+        '<div class="planning-field-grid">' +
+          '<label class="planning-field planning-field-wide"><span>Title</span><input id="p95-fact-title" required maxlength="160" value="' + escapeHtml(fact ? fact.title : "") + '"></label>' +
+          '<label class="planning-field"><span>Category</span><select id="p95-fact-category">' +
+            CONTINUITY_CATEGORIES.map(function (c) {
+              return '<option value="' + escapeHtml(c) + '"' + (fact && fact.category === c ? " selected" : "") + '>' + escapeHtml(c) + '</option>';
+            }).join("") +
+          '</select></label>' +
+          '<label class="planning-field"><span>Certainty</span><select id="p95-fact-certainty">' +
+            '<option value="established"' + (!fact || fact.certainty === "established" ? " selected" : "") + '>Established Canon</option>' +
+            '<option value="assumption"' + (fact && fact.certainty === "assumption" ? " selected" : "") + '>Working Assumption</option>' +
+            '<option value="needs_verification"' + (fact && fact.certainty === "needs_verification" ? " selected" : "") + '>Needs Verification</option>' +
+          '</select></label>' +
+          '<label class="planning-field"><span>Structured Property (optional)</span><input id="p95-fact-prop" maxlength="80" placeholder="e.g. Eye Color" value="' + escapeHtml(fact ? fact.propertyName || "" : "") + '"></label>' +
+          '<label class="planning-field"><span>Property Value (optional)</span><input id="p95-fact-val" maxlength="160" placeholder="e.g. Green" value="' + escapeHtml(fact ? fact.propertyValue || "" : "") + '"></label>' +
+          '<label class="planning-field"><span>Linked Character</span><select id="p95-fact-character">' + buildEntityOptions(state.characters, fact ? fact.characterId : "", "None", "name") + '</select></label>' +
+          '<label class="planning-field"><span>Linked Story</span><select id="p95-fact-story">' + buildEntityOptions(state.stories, fact ? fact.storyId : "", "None", "title") + '</select></label>' +
+          '<label class="planning-field"><span>Linked World Entry</span><select id="p95-fact-world">' + buildEntityOptions(state.worldEntries, fact ? fact.worldEntryId : "", "None", "title") + '</select></label>' +
+          '<label class="planning-field"><span>Linked Timeline Event</span><select id="p95-fact-event">' + buildEntityOptions(state.planning.events, fact ? fact.eventId : "", "None", "title") + '</select></label>' +
+          '<label class="planning-field planning-field-wide"><span>Established Detail</span><textarea id="p95-fact-detail" rows="3" maxlength="3000">' + escapeHtml(fact ? fact.detail || "" : "") + '</textarea></label>' +
+        '</div>' +
+        '<p class="planning-form-error" id="p95-fact-error" role="alert" hidden></p>' +
+        '<div class="planning-dialog-actions">' +
+          '<button type="button" class="button button-secondary" data-p95-action="close-dialog" data-dialog="p95-fact-dialog">Cancel</button>' +
+          '<button type="submit" class="button button-primary">Save Fact</button>' +
+        '</div>' +
+      '</form>' +
+    '</dialog>';
+  }
+
+  function renderIssueDialogHtml() {
+    const issue = state.editingIssueId
+      ? (state.planning.continuityIssues || []).find(function (i) { return i.id === state.editingIssueId; })
+      : null;
+    return '<dialog class="planning-dialog" id="p95-issue-dialog" aria-labelledby="p95-issue-dialog-title">' +
+      '<form id="p95-issue-form">' +
+        '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Continuity Issue</p><h2 id="p95-issue-dialog-title">' + (issue ? "Edit Issue" : "Report Issue") + '</h2></div>' +
+        '<div class="planning-field-grid">' +
+          '<label class="planning-field planning-field-wide"><span>Title</span><input id="p95-issue-title" required maxlength="160" value="' + escapeHtml(issue ? issue.title : "") + '"></label>' +
+          '<label class="planning-field"><span>Status</span><select id="p95-issue-status">' +
+            '<option value="open"' + (!issue || issue.status === "open" ? " selected" : "") + '>Open</option>' +
+            '<option value="reviewing"' + (issue && issue.status === "reviewing" ? " selected" : "") + '>Reviewing</option>' +
+            '<option value="resolved"' + (issue && issue.status === "resolved" ? " selected" : "") + '>Resolved</option>' +
+            '<option value="dismissed"' + (issue && issue.status === "dismissed" ? " selected" : "") + '>Dismissed</option>' +
+          '</select></label>' +
+          '<label class="planning-field"><span>Severity</span><select id="p95-issue-severity">' +
+            '<option value="low"' + (!issue || issue.severity === "low" ? " selected" : "") + '>Low</option>' +
+            '<option value="medium"' + (issue && issue.severity === "medium" ? " selected" : "") + '>Medium</option>' +
+            '<option value="high"' + (issue && issue.severity === "high" ? " selected" : "") + '>High</option>' +
+          '</select></label>' +
+          '<label class="planning-field"><span>Linked Story</span><select id="p95-issue-story">' + buildEntityOptions(state.stories, issue ? issue.storyId : "", "None", "title") + '</select></label>' +
+          '<label class="planning-field"><span>Linked Timeline Event</span><select id="p95-issue-event">' + buildEntityOptions(state.planning.events, issue ? issue.eventId : "", "None", "title") + '</select></label>' +
+          '<label class="planning-field planning-field-wide"><span>Description</span><textarea id="p95-issue-desc" rows="3" maxlength="3000">' + escapeHtml(issue ? issue.description || "" : "") + '</textarea></label>' +
+          '<label class="planning-field planning-field-wide"><span>Resolution Note (optional)</span><textarea id="p95-issue-resolution" rows="2" maxlength="1500">' + escapeHtml(issue ? issue.resolutionNote || "" : "") + '</textarea></label>' +
+        '</div>' +
+        '<p class="planning-form-error" id="p95-issue-error" role="alert" hidden></p>' +
+        '<div class="planning-dialog-actions">' +
+          '<button type="button" class="button button-secondary" data-p95-action="close-dialog" data-dialog="p95-issue-dialog">Cancel</button>' +
+          '<button type="submit" class="button button-primary">Save Issue</button>' +
+        '</div>' +
+      '</form>' +
+    '</dialog>';
+  }
+
+  // --- PHASE 09.5 EVENT HANDLERS ---
+
+  function openP95Dialog(id) {
+    const dlg = root.querySelector("#" + id);
+    if (dlg && typeof dlg.showModal === "function") dlg.showModal();
+  }
+
+  function closeP95Dialog(id) {
+    const dlg = root.querySelector("#" + id);
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  function handlePhase95Click(event) {
+    const btn = event.target.closest("[data-p95-action]");
+    if (!btn) return false;
+    const action = btn.dataset.p95Action;
+    const id = btn.dataset.id || "";
+
+    if (action === "close-dialog") {
+      closeP95Dialog(btn.dataset.dialog);
+      return true;
+    }
+    if (action === "open-goal-dialog") {
+      state.editingGoalId = "";
+      renderSection();
+      openP95Dialog("p95-goal-dialog");
+      return true;
+    }
+    if (action === "edit-goal") {
+      state.editingGoalId = id;
+      renderSection();
+      openP95Dialog("p95-goal-dialog");
+      return true;
+    }
+    if (action === "log-goal-progress") {
+      const val = window.prompt("Enter manual progress to add (words or sessions):", "100");
+      const num = Number(val);
+      if (!val || !Number.isFinite(num) || num <= 0) return true;
+      const goals = (state.planning.goals || []).map(function (g) {
+        if (g.id !== id) return g;
+        return { ...g, manualProgress: Number(g.manualProgress || 0) + num, updatedAt: new Date().toISOString() };
+      });
+      const next = { ...state.planning, goals: goals };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      showStatus("Progress logged.");
+      renderSection();
+      return true;
+    }
+    if (action === "goal-status") {
+      const status = btn.dataset.status;
+      const goals = (state.planning.goals || []).map(function (g) {
+        return g.id === id ? { ...g, status: status, updatedAt: new Date().toISOString() } : g;
+      });
+      const next = { ...state.planning, goals: goals };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      renderSection();
+      return true;
+    }
+    if (action === "delete-goal") {
+      if (!window.confirm("Delete this writing goal?")) return true;
+      const next = { ...state.planning, goals: (state.planning.goals || []).filter(function (g) { return g.id !== id; }) };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      renderSection();
+      return true;
+    }
+    if (action === "notes-tab") {
+      state.notesTab = btn.dataset.tab || "notes";
+      renderSection();
+      return true;
+    }
+    if (action === "open-note-dialog") {
+      state.editingNoteId = "";
+      renderSection();
+      openP95Dialog("p95-note-dialog");
+      return true;
+    }
+    if (action === "edit-note") {
+      state.editingNoteId = id;
+      renderSection();
+      openP95Dialog("p95-note-dialog");
+      return true;
+    }
+    if (action === "toggle-note-archive") {
+      const notes = (state.planning.notes || []).map(function (n) {
+        if (n.id !== id) return n;
+        return { ...n, status: n.status === "archived" ? "active" : "archived", updatedAt: new Date().toISOString() };
+      });
+      const next = { ...state.planning, notes: notes };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      renderSection();
+      return true;
+    }
+    if (action === "delete-note") {
+      if (!window.confirm("Delete this note?")) return true;
+      const next = { ...state.planning, notes: (state.planning.notes || []).filter(function (n) { return n.id !== id; }) };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      renderSection();
+      return true;
+    }
+    if (action === "open-task-dialog") {
+      state.editingTaskId = "";
+      renderSection();
+      openP95Dialog("p95-task-dialog");
+      return true;
+    }
+    if (action === "edit-task") {
+      state.editingTaskId = id;
+      renderSection();
+      openP95Dialog("p95-task-dialog");
+      return true;
+    }
+    if (action === "toggle-task-complete") {
+      const tasks = (state.planning.tasks || []).map(function (t) {
+        if (t.id !== id) return t;
+        return { ...t, status: t.status === "completed" ? "todo" : "completed", updatedAt: new Date().toISOString() };
+      });
+      const next = { ...state.planning, tasks: tasks };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      renderSection();
+      return true;
+    }
+    if (action === "delete-task") {
+      if (!window.confirm("Delete this task?")) return true;
+      const next = { ...state.planning, tasks: (state.planning.tasks || []).filter(function (t) { return t.id !== id; }) };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      renderSection();
+      return true;
+    }
+    if (action === "continuity-tab") {
+      state.continuityTab = btn.dataset.tab || "facts";
+      renderSection();
+      return true;
+    }
+    if (action === "open-fact-dialog") {
+      state.editingFactId = "";
+      renderSection();
+      openP95Dialog("p95-fact-dialog");
+      return true;
+    }
+    if (action === "edit-fact") {
+      state.editingFactId = id;
+      renderSection();
+      openP95Dialog("p95-fact-dialog");
+      return true;
+    }
+    if (action === "delete-fact") {
+      if (!window.confirm("Delete this continuity fact?")) return true;
+      const next = { ...state.planning, continuityFacts: (state.planning.continuityFacts || []).filter(function (f) { return f.id !== id; }) };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      renderSection();
+      return true;
+    }
+    if (action === "open-issue-dialog") {
+      state.editingIssueId = "";
+      renderSection();
+      openP95Dialog("p95-issue-dialog");
+      return true;
+    }
+    if (action === "edit-issue") {
+      state.editingIssueId = id;
+      renderSection();
+      openP95Dialog("p95-issue-dialog");
+      return true;
+    }
+    if (action === "delete-issue") {
+      if (!window.confirm("Delete this continuity issue?")) return true;
+      const next = { ...state.planning, continuityIssues: (state.planning.continuityIssues || []).filter(function (i) { return i.id !== id; }) };
+      if (!persistPlanning(next)) { showStatus(state.storageError); return true; }
+      state.planning = next;
+      renderSection();
+      return true;
+    }
+    return false;
+  }
+
+  function handlePhase95Input(event) {
+    const id = event.target.id;
+    if (id === "p95-note-search") { state.noteSearch = event.target.value; renderSection(); return true; }
+    if (id === "p95-task-search") { state.taskSearch = event.target.value; renderSection(); return true; }
+    if (id === "p95-continuity-search") { state.continuitySearch = event.target.value; renderSection(); return true; }
+    return false;
+  }
+
+  function handlePhase95Change(event) {
+    const id = event.target.id;
+    if (id === "p95-goal-filter") { state.goalFilter = event.target.value; renderSection(); return true; }
+    if (id === "p95-note-category") { state.noteCategory = event.target.value; renderSection(); return true; }
+    if (id === "p95-note-status") { state.noteStatus = event.target.value; renderSection(); return true; }
+    if (id === "p95-task-status") { state.taskStatus = event.target.value; renderSection(); return true; }
+    if (id === "p95-continuity-category") { state.continuityCategory = event.target.value; renderSection(); return true; }
+    if (id === "p95-issue-status-filter") { state.continuityIssueStatus = event.target.value; renderSection(); return true; }
+    if (id === "p95-goal-story") {
+      const chSelect = root.querySelector("#p95-goal-chapter");
+      if (chSelect) chSelect.innerHTML = buildChapterOptions(event.target.value, "");
+      return true;
+    }
+    return false;
+  }
+
+  function handlePhase95Submit(event) {
+    const id = event.target.id;
+    const now = new Date().toISOString();
+
+    if (id === "p95-goal-form") {
+      const title = root.querySelector("#p95-goal-title").value.trim();
+      const targetAmount = Number(root.querySelector("#p95-goal-target").value);
+      if (!title || !Number.isFinite(targetAmount) || targetAmount < 1) {
+        showPlanningError("p95-goal-error", "Please enter a valid title and positive target.");
+        return true;
+      }
+      const scope = root.querySelector("#p95-goal-scope").value;
+      const storyId = root.querySelector("#p95-goal-story").value;
+      const chapterEl = root.querySelector("#p95-goal-chapter");
+      const chapterId = chapterEl ? chapterEl.value : "";
+      const existing = state.editingGoalId
+        ? (state.planning.goals || []).find(function (g) { return g.id === state.editingGoalId; })
+        : null;
+      const record = {
+        ...(existing || {}),
+        id: existing ? existing.id : createId("goal"),
+        projectId: state.projectId,
+        title: title,
+        type: root.querySelector("#p95-goal-type").value,
+        targetAmount: targetAmount,
+        period: root.querySelector("#p95-goal-period").value,
+        scope: scope,
+        storyId: storyId,
+        chapterId: chapterId,
+        description: root.querySelector("#p95-goal-desc").value.trim(),
+        status: existing ? existing.status : "active",
+        startDate: existing ? existing.startDate : localDateKey(new Date()),
+        baselineWords: existing ? existing.baselineWords : resolveScopeWordCount(scope, storyId, chapterId),
+        manualProgress: existing ? Number(existing.manualProgress || 0) : 0,
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now
+      };
+      const goals = existing
+        ? (state.planning.goals || []).map(function (g) { return g.id === record.id ? record : g; })
+        : [record].concat(state.planning.goals || []);
+      const next = { ...state.planning, goals: goals };
+      if (!persistPlanning(next)) { showPlanningError("p95-goal-error", state.storageError); return true; }
+      state.planning = next;
+      closeP95Dialog("p95-goal-dialog");
+      renderSection();
+      showStatus("Goal saved.");
+      return true;
+    }
+
+    if (id === "p95-note-form") {
+      const title = root.querySelector("#p95-note-title").value.trim();
+      if (!title) { showPlanningError("p95-note-error", "Please enter a note title."); return true; }
+      const existing = state.editingNoteId
+        ? (state.planning.notes || []).find(function (n) { return n.id === state.editingNoteId; })
+        : null;
+      const record = {
+        ...(existing || {}),
+        id: existing ? existing.id : createId("note"),
+        projectId: state.projectId,
+        title: title,
+        category: root.querySelector("#p95-note-category-input").value,
+        storyId: root.querySelector("#p95-note-story").value,
+        characterId: root.querySelector("#p95-note-character").value,
+        placeId: root.querySelector("#p95-note-place").value,
+        content: root.querySelector("#p95-note-content").value.trim(),
+        excerpt: root.querySelector("#p95-note-excerpt").value.trim(),
+        status: existing ? existing.status : "active",
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now
+      };
+      const notes = existing
+        ? (state.planning.notes || []).map(function (n) { return n.id === record.id ? record : n; })
+        : [record].concat(state.planning.notes || []);
+      const next = { ...state.planning, notes: notes };
+      if (!persistPlanning(next)) { showPlanningError("p95-note-error", state.storageError); return true; }
+      state.planning = next;
+      closeP95Dialog("p95-note-dialog");
+      renderSection();
+      showStatus("Note saved.");
+      return true;
+    }
+
+    if (id === "p95-task-form") {
+      const title = root.querySelector("#p95-task-title").value.trim();
+      if (!title) { showPlanningError("p95-task-error", "Please enter a task title."); return true; }
+      const existing = state.editingTaskId
+        ? (state.planning.tasks || []).find(function (t) { return t.id === state.editingTaskId; })
+        : null;
+      const record = {
+        ...(existing || {}),
+        id: existing ? existing.id : createId("task"),
+        projectId: state.projectId,
+        title: title,
+        status: root.querySelector("#p95-task-status-input").value,
+        priority: root.querySelector("#p95-task-priority").value,
+        dueDate: root.querySelector("#p95-task-due").value,
+        storyId: root.querySelector("#p95-task-story").value,
+        description: root.querySelector("#p95-task-desc").value.trim(),
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now
+      };
+      const tasks = existing
+        ? (state.planning.tasks || []).map(function (t) { return t.id === record.id ? record : t; })
+        : [record].concat(state.planning.tasks || []);
+      const next = { ...state.planning, tasks: tasks };
+      if (!persistPlanning(next)) { showPlanningError("p95-task-error", state.storageError); return true; }
+      state.planning = next;
+      closeP95Dialog("p95-task-dialog");
+      renderSection();
+      showStatus("Task saved.");
+      return true;
+    }
+
+    if (id === "p95-fact-form") {
+      const title = root.querySelector("#p95-fact-title").value.trim();
+      if (!title) { showPlanningError("p95-fact-error", "Please enter a fact title."); return true; }
+      const existing = state.editingFactId
+        ? (state.planning.continuityFacts || []).find(function (f) { return f.id === state.editingFactId; })
+        : null;
+      const record = {
+        ...(existing || {}),
+        id: existing ? existing.id : createId("fact"),
+        projectId: state.projectId,
+        title: title,
+        category: root.querySelector("#p95-fact-category").value,
+        certainty: root.querySelector("#p95-fact-certainty").value,
+        propertyName: root.querySelector("#p95-fact-prop").value.trim(),
+        propertyValue: root.querySelector("#p95-fact-val").value.trim(),
+        characterId: root.querySelector("#p95-fact-character").value,
+        storyId: root.querySelector("#p95-fact-story").value,
+        worldEntryId: root.querySelector("#p95-fact-world").value,
+        eventId: root.querySelector("#p95-fact-event").value,
+        detail: root.querySelector("#p95-fact-detail").value.trim(),
+        scope: root.querySelector("#p95-fact-story").value ? "story" : "project",
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now
+      };
+      const facts = existing
+        ? (state.planning.continuityFacts || []).map(function (f) { return f.id === record.id ? record : f; })
+        : [record].concat(state.planning.continuityFacts || []);
+      const next = { ...state.planning, continuityFacts: facts };
+      if (!persistPlanning(next)) { showPlanningError("p95-fact-error", state.storageError); return true; }
+      state.planning = next;
+      closeP95Dialog("p95-fact-dialog");
+      renderSection();
+      showStatus("Continuity fact saved.");
+      return true;
+    }
+
+    if (id === "p95-issue-form") {
+      const title = root.querySelector("#p95-issue-title").value.trim();
+      if (!title) { showPlanningError("p95-issue-error", "Please enter an issue title."); return true; }
+      const existing = state.editingIssueId
+        ? (state.planning.continuityIssues || []).find(function (i) { return i.id === state.editingIssueId; })
+        : null;
+      const record = {
+        ...(existing || {}),
+        id: existing ? existing.id : createId("issue"),
+        projectId: state.projectId,
+        title: title,
+        status: root.querySelector("#p95-issue-status").value,
+        severity: root.querySelector("#p95-issue-severity").value,
+        storyId: root.querySelector("#p95-issue-story").value,
+        eventId: root.querySelector("#p95-issue-event").value,
+        description: root.querySelector("#p95-issue-desc").value.trim(),
+        resolutionNote: root.querySelector("#p95-issue-resolution").value.trim(),
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now
+      };
+      const issues = existing
+        ? (state.planning.continuityIssues || []).map(function (i) { return i.id === record.id ? record : i; })
+        : [record].concat(state.planning.continuityIssues || []);
+      const next = { ...state.planning, continuityIssues: issues };
+      if (!persistPlanning(next)) { showPlanningError("p95-issue-error", state.storageError); return true; }
+      state.planning = next;
+      closeP95Dialog("p95-issue-dialog");
+      renderSection();
+      showStatus("Continuity issue saved.");
+      return true;
+    }
+
+    return false;
   }
 
   function refresh(projectId) {

@@ -3571,7 +3571,11 @@
     const dialog = document.querySelector("#story-create-dialog");
     if (!dialog) return;
     dialog.querySelector("form").reset();
-    dialog.querySelector("#story-create-status").value = "drafting";
+    const appSettings = window.FictionTaleSettings?.getAppSettings?.();
+    const defaultStatus = appSettings && (appSettings.defaultStoryStatus === "outline" || appSettings.defaultStoryStatus === "drafting")
+      ? appSettings.defaultStoryStatus
+      : "drafting";
+    dialog.querySelector("#story-create-status").value = defaultStatus;
     dialog.showModal();
     window.setTimeout(function () {
       dialog.querySelector("#story-create-name").focus();
@@ -3596,6 +3600,10 @@
     }
     titleInput.setCustomValidity("");
 
+    const appSettings = window.FictionTaleSettings?.getAppSettings?.();
+    const defaultGoal = appSettings && Number.isFinite(Number(appSettings.defaultStoryWordGoal)) && Number(appSettings.defaultStoryWordGoal) > 0
+      ? Math.round(Number(appSettings.defaultStoryWordGoal))
+      : 0;
     const now = new Date().toISOString();
     const story = {
       id: createId(),
@@ -3607,7 +3615,7 @@
       status: statusInput.value,
       chapterMeta: [],
       tags: [],
-      wordGoal: 0,
+      wordGoal: defaultGoal,
       characterIds: [],
       placeIds: [],
       cover: "",

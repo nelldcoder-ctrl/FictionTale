@@ -547,9 +547,177 @@
     return false;
   }
 
+  function readGlobalPreferencesForBackup() {
+    let savedTheme = null;
+    try {
+      const rawTheme = window.localStorage.getItem("fictiontale-next-theme");
+      if (rawTheme === "light" || rawTheme === "dark") savedTheme = rawTheme;
+    } catch {
+      savedTheme = null;
+    }
+    return {
+      appSettings: read("FictionTales.app-settings.v1", undefined),
+      cinemaSettings: read("FictionTales.cinema-settings.v1", undefined),
+      theme: savedTheme,
+      activeProjectId: activeProjectId || ""
+    };
+  }
+
+  function applyGlobalPreferencesFromBackup(preferences) {
+    if (!preferences || typeof preferences !== "object") return true;
+    let ok = true;
+    if (preferences.appSettings && typeof preferences.appSettings === "object") {
+      if (!write("FictionTales.app-settings.v1", preferences.appSettings)) ok = false;
+    }
+    if (preferences.cinemaSettings && typeof preferences.cinemaSettings === "object") {
+      if (!write("FictionTales.cinema-settings.v1", preferences.cinemaSettings)) ok = false;
+    }
+    if (preferences.theme === "light" || preferences.theme === "dark" || preferences.theme === null) {
+      if (window.FictionTaleTheme?.setTheme) {
+        window.FictionTaleTheme.setTheme(preferences.theme || "system");
+      }
+    }
+    return ok;
+  }
+
+  async function refreshFromStorage() {
+    await storage().ready;
+    const saved = read(PROJECTS_KEY, []);
+    projects = normalizeProjects(Array.isArray(saved) ? saved : []);
+    const storedActive = read(ACTIVE_PROJECT_KEY, "");
+    const activeMatch = projects.find(function (project) {
+      return project.id === storedActive && !project.archivedAt;
+    });
+    activeProjectId = activeMatch ? activeMatch.id : "";
+    renderLibrary();
+    document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
+    return projects;
+  }
+
+  async function restoreLibraryBackup(parsed, mode) {
+    if (!parsed || parsed.format !== "FictionTales-library-backup" || parsed.version !== 1 || !Array.isArray(parsed.projects)) {
+      return { ok: false, message: "This file is not a valid FictionTale full backup." };
+    }
+    const restoreMode = mode === "replace" ? "replace" : "merge";
+    if (restoreMode === "merge" && projects.length + parsed.projects.length > 500) {
+      return { ok: false, message: "The library is too full to merge every project in this backup." };
+    }
+    if (restoreMode === "replace" && parsed.projects.length > 500) {
+      return { ok: false, message: "This backup exceeds the maximum library limit of 500 projects." };
+    }
+
+    if (restoreMode === "merge") {
+      const ok = importLibraryBackup(parsed);
+      await storage().flush();
+      return {
+        ok: ok,
+        mode: "merge",
+        projectCount: parsed.projects.length,
+        message: ok
+          ? "Backup merged into your existing library."
+          : "The library backup could not be merged. Existing data was preserved."
+      };
+    }
+
+    const previousProjects = projects.slice();
+    const previousActiveId = activeProjectId;
+    const previousData = new Map();
+    previousProjects.forEach(function (existing) {
+      PROJECT_DATA_KEYS.forEach(function (key) {
+        const scoped = scopedKey(existing.id, key);
+        const val = read(scoped, undefined);
+        if (val !== undefined) previousData.set(scoped, val);
+      });
+    });
+
+    const nextProjects = [];
+    const nextWrites = [];
+    const usedIds = new Set();
+    parsed.projects.slice(0, 500).forEach(function (entry) {
+      if (!entry || !entry.project || !entry.data || typeof entry.data !== "object") return;
+      const source = normalizeProjects([entry.project])[0];
+      if (!source) return;
+      const now = new Date().toISOString();
+      let targetId = source.id;
+      if (!targetId || usedIds.has(targetId)) targetId = createId("project");
+      usedIds.add(targetId);
+      const project = {
+        ...source,
+        id: targetId,
+        createdAt: source.createdAt || now,
+        updatedAt: source.updatedAt || now
+      };
+      nextProjects.push(project);
+      const preservedExtensions = {};
+      Object.entries(entry.data).forEach(function (dataEntry) {
+        const suffix = dataEntry[0];
+        const key = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
+        if (PROJECT_DATA_KEYS.includes(key) && dataEntry[1] !== null && dataEntry[1] !== undefined) {
+          nextWrites.push([scopedKey(project.id, key), dataEntry[1]]);
+        } else if (dataEntry[1] !== null && dataEntry[1] !== undefined) {
+          preservedExtensions[suffix] = dataEntry[1];
+        }
+      });
+      if (Object.keys(preservedExtensions).length) {
+        nextWrites.push([
+          scopedKey(project.id, "FictionTales.project-extensions.v1"),
+          preservedExtensions
+        ]);
+      }
+    });
+
+    previousData.forEach(function (_val, key) {
+      remove(key);
+    });
+
+    let valid = true;
+    nextWrites.forEach(function (entry) {
+      if (!write(entry[0], entry[1])) valid = false;
+    });
+
+    if (!valid || !saveProjects(nextProjects)) {
+      nextWrites.forEach(function (entry) { remove(entry[0]); });
+      previousData.forEach(function (val, key) { write(key, val); });
+      saveProjects(previousProjects);
+      activeProjectId = previousActiveId;
+      if (activeProjectId) write(ACTIVE_PROJECT_KEY, activeProjectId);
+      else remove(ACTIVE_PROJECT_KEY);
+      return {
+        ok: false,
+        mode: "replace",
+        projectCount: 0,
+        message: "The backup could not replace the library. Your previous library was restored."
+      };
+    }
+
+    if (parsed.preferences) {
+      applyGlobalPreferencesFromBackup(parsed.preferences);
+    }
+
+    const desiredActive = parsed.preferences?.activeProjectId;
+    const activeCandidate = nextProjects.find(function (p) { return p.id === desiredActive && !p.archivedAt; })
+      || nextProjects.find(function (p) { return !p.archivedAt; });
+    activeProjectId = activeCandidate ? activeCandidate.id : "";
+    if (activeProjectId) write(ACTIVE_PROJECT_KEY, activeProjectId);
+    else remove(ACTIVE_PROJECT_KEY);
+
+    await storage().flush();
+    renderLibrary();
+    document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
+    return {
+      ok: true,
+      mode: "replace",
+      projectCount: nextProjects.length,
+      message: "Full backup restored (" + nextProjects.length + " project" + (nextProjects.length === 1 ? "" : "s") + ")."
+    };
+  }
+
   window.FictionTaleProjectLibrary = {
     getProjects: function () {
       return normalizeProjects(projects).filter(function (project) { return !project.archivedAt; });
+    },
+    getAllProjects: function () {
+      return normalizeProjects(projects);
     },
     getActiveProjectId: function () {
       return activeProjectId;
@@ -559,7 +727,16 @@
       document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
     },
     touchProjectUpdated: touchProjectUpdated,
+    archiveProject: function (projectId, archived) {
+      archiveProject(projectId, archived);
+    },
     exportProject: exportProject,
+    exportLibraryBackup: exportLibraryBackup,
+    restoreLibraryBackup: restoreLibraryBackup,
+    refreshFromStorage: refreshFromStorage,
+    getProjectDataKeys: function () {
+      return PROJECT_DATA_KEYS.slice();
+    },
     readProject: function (projectId, key, fallback) {
       return projectRead(projectId, key, fallback);
     },
@@ -664,21 +841,32 @@
 
   function exportProject(projectId) {
     const project = projects.find(function (entry) { return entry.id === projectId; });
-    if (!project) return;
+    if (!project) return { ok: false, filename: "", projectCount: 0 };
     const data = {};
     PROJECT_DATA_KEYS.forEach(function (key) {
       const value = projectRead(projectId, key, undefined);
       if (value !== undefined) data[key.slice(STORAGE_PREFIX.length)] = value;
     });
+    const filename = "FictionTales-" + safeFilename(project.name) + ".project.json";
     const bundle = {
       format: "FictionTales-project",
       version: 1,
+      appVersion: self.FICTION_TALE_VERSION || "2.1",
       exportedAt: new Date().toISOString(),
       project: project,
       data: data
     };
-    downloadJson("FictionTales-" + safeFilename(project.name) + ".project.json", bundle);
-    showStatus("“" + project.name + "” was exported.");
+    downloadJson(filename, bundle);
+    if (window.FictionTaleSettings?.recordBackupHistory) {
+      window.FictionTaleSettings.recordBackupHistory({
+        type: "project-export",
+        scope: project.name,
+        filename: filename,
+        status: "downloaded"
+      });
+    }
+    showStatus("Project file downloaded for “" + project.name + "”. Keep the downloaded file in a safe place.");
+    return { ok: true, filename: filename, projectCount: 1 };
   }
 
   function safeFilename(value) {
@@ -706,13 +894,25 @@
       });
       return { project: project, data: data };
     });
-    downloadJson("FictionTales-library-backup.json", {
+    const filename = "FictionTales-library-backup.json";
+    downloadJson(filename, {
       format: "FictionTales-library-backup",
       version: 1,
+      appVersion: self.FICTION_TALE_VERSION || "2.1",
       exportedAt: new Date().toISOString(),
-      projects: projectsToExport
+      projects: projectsToExport,
+      preferences: readGlobalPreferencesForBackup()
     });
-    showStatus("Full library backup exported.");
+    if (window.FictionTaleSettings?.recordBackupHistory) {
+      window.FictionTaleSettings.recordBackupHistory({
+        type: "full-backup",
+        scope: projectsToExport.length + " project" + (projectsToExport.length === 1 ? "" : "s") + " + global preferences",
+        filename: filename,
+        status: "downloaded"
+      });
+    }
+    showStatus("Full backup file downloaded. Verify that the file was saved safely.");
+    return { ok: true, filename: filename, projectCount: projectsToExport.length };
   }
 
   async function importProjectFile(event) {
@@ -780,7 +980,7 @@
   function importLibraryBackup(parsed) {
     if (projects.length + parsed.projects.length > 500) {
       showStatus("The library is too full to import every project in this backup.");
-      return;
+      return false;
     }
     const next = [...projects];
     const dataWrites = [];
@@ -828,9 +1028,10 @@
         else write(key, value);
       });
       showStatus("The library backup could not be imported.");
-      return;
+      return false;
     }
     showStatus("Library backup imported.");
+    return true;
   }
 
   function createSample(sampleId) {
