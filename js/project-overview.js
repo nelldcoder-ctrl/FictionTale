@@ -31,7 +31,7 @@
     settings: "#project-settings"
   };
 
-  const SECONDARY_MODULES = new Set(["planning", "scene-studio", "settings"]);
+  const SECONDARY_MODULES = new Set(["planning", "scene-studio"]);
 
   const MODULE_DETAILS = {
     stories: {
@@ -325,7 +325,11 @@
         { label: "Timeline Events", value: countRecords(planning?.events) },
         { label: "Prompts", value: countRecords(planning?.prompts) },
         { label: "Scene Cards", value: countRecords(planning?.sceneCards) },
-        { label: "Series", value: countRecords(series) }
+        { label: "Series", value: countRecords(series) },
+        { label: "Active Goals", value: (Array.isArray(planning?.goals) ? planning.goals.filter(function (g) { return g.status === "active"; }).length : 0) },
+        { label: "Notes", value: countRecords(planning?.notes) },
+        { label: "Open Tasks", value: (Array.isArray(planning?.tasks) ? planning.tasks.filter(function (t) { return t.status === "todo" || t.status === "in_progress"; }).length : 0) },
+        { label: "Continuity Issues", value: (Array.isArray(planning?.continuityIssues) ? planning.continuityIssues.filter(function (i) { return i.status === "open" || i.status === "reviewing"; }).length : 0) }
       ];
     }
     if (moduleName === "scene-studio") {
@@ -356,6 +360,7 @@
     const planning = document.querySelector("#planning-workspace");
     const sceneStudio = document.querySelector("#scene-studio-workspace");
     const fictionCinema = document.querySelector("#fictioncinema-workspace");
+    const settingsWorkspace = document.querySelector("#settings-workspace");
     const workspace = document.querySelector("#project-workspace");
     if (!preview || !overview) return;
 
@@ -363,6 +368,7 @@
     if (page !== "characters" && development) development.hidden = true;
     if (page !== "worldbuilding" && worldbuilding) worldbuilding.hidden = true;
     if (page !== "planning" && planning) planning.hidden = true;
+    if (page !== "settings" && settingsWorkspace) settingsWorkspace.hidden = true;
 
     if (workspace) {
       workspace.classList.toggle("cinema-dedicated", page === "fictioncinema");
@@ -450,6 +456,24 @@
       return;
     }
 
+    if (page === "settings") {
+      pendingModuleNotice = "";
+      overview.hidden = true;
+      preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = true;
+      if (characterManagement) characterManagement.hidden = true;
+      if (worldbuilding) worldbuilding.hidden = true;
+      if (development) development.hidden = true;
+      if (planning) planning.hidden = true;
+      if (sceneStudio) sceneStudio.hidden = true;
+      if (fictionCinema) fictionCinema.hidden = true;
+      if (settingsWorkspace) settingsWorkspace.hidden = false;
+      document.dispatchEvent(new CustomEvent("fictiontale-settings-render", {
+        detail: { projectId: project ? project.id : "" }
+      }));
+      return;
+    }
+
     if (page === "planning") {
       pendingModuleNotice = "";
       overview.hidden = true;
@@ -477,6 +501,24 @@
     document.querySelector("#workspace-module-summary").textContent = project
       ? details.summary + ' Currently inspecting "' + project.name + '".'
       : details.summary + " Open or create a project in the Project Library to populate records.";
+
+    if (page === "settings") {
+      pendingModuleNotice = "";
+      overview.hidden = true;
+      preview.hidden = true;
+      if (storyLibrary) storyLibrary.hidden = true;
+      if (characterManagement) characterManagement.hidden = true;
+      if (worldbuilding) worldbuilding.hidden = true;
+      if (development) development.hidden = true;
+      if (planning) planning.hidden = true;
+      if (sceneStudio) sceneStudio.hidden = true;
+      if (fictionCinema) fictionCinema.hidden = true;
+      if (settingsWorkspace) settingsWorkspace.hidden = false;
+      document.dispatchEvent(new CustomEvent("fictiontale-settings-render", {
+        detail: { projectId: project ? project.id : "" }
+      }));
+      return;
+    }
 
     if (page === "planning") {
       const actions = document.querySelector("#workspace-module-preview .workspace-module-actions");
@@ -679,7 +721,8 @@
         }
         const source = parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
         const included = [];
-        SUPPORTED_CONTENT_KEYS.forEach(function (key) {
+        const supportedKeys = window.FictionTaleProjectLibrary?.getProjectDataKeys?.() || SUPPORTED_CONTENT_KEYS;
+        supportedKeys.forEach(function (key) {
           const shortKey = key.slice("FictionTales.".length);
           if (!Object.prototype.hasOwnProperty.call(source, key) && !Object.prototype.hasOwnProperty.call(source, shortKey)) return;
           const value = Object.prototype.hasOwnProperty.call(source, key) ? source[key] : source[shortKey];
