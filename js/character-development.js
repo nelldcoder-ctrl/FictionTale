@@ -7,7 +7,6 @@
   const KEYS = {
     characters: "FictionTales.characters.v1",
     stories: "FictionTales.stories.v1",
-    scenes: "FictionTales.cinema-scenes.v1",
     relationships: "FictionTales.character-relationships.v1",
     timeline: "FictionTales.character-timeline.v1",
     snapshots: "FictionTales.character-snapshots.v1",
@@ -23,7 +22,6 @@
     section: "timeline",
     characters: [],
     stories: [],
-    sceneData: {},
     relationships: [],
     timeline: [],
     snapshots: [],
@@ -89,7 +87,6 @@
     try {
       state.characters = Array.isArray(read(KEYS.characters, [])) ? read(KEYS.characters, []) : [];
       state.stories = Array.isArray(read(KEYS.stories, [])) ? read(KEYS.stories, []) : [];
-      state.sceneData = read(KEYS.scenes, {}) || {};
       state.relationships = Array.isArray(read(KEYS.relationships, [])) ? read(KEYS.relationships, []) : [];
       state.timeline = Array.isArray(read(KEYS.timeline, [])) ? read(KEYS.timeline, []) : [];
       state.snapshots = Array.isArray(read(KEYS.snapshots, [])) ? read(KEYS.snapshots, []) : [];
@@ -213,27 +210,10 @@
     }).join("");
   }
 
-  function scenesFor(storyId, chapterId) {
-    const organization = state.sceneData && state.sceneData[storyId];
-    if (!organization || !Array.isArray(organization.chapters)) return [];
-    const chapter = organization.chapters.find(function (item) { return item && item.id === chapterId; });
-    return chapter && Array.isArray(chapter.scenes)
-      ? chapter.scenes.filter(function (scene) { return scene && typeof scene.id === "string"; })
-      : [];
-  }
-
-  function sceneOptions(storyId, chapterId, selected) {
-    return '<option value="">No scene</option>' + scenesFor(storyId, chapterId).map(function (scene) {
-      return '<option value="' + escapeHtml(scene.id) + '"' + (selected === scene.id ? " selected" : "") + '>' +
-        escapeHtml(scene.title || "Untitled scene") + '</option>';
-    }).join("");
-  }
-
   function turningPointMarkup(point) {
     point = point || {};
     const storyId = point.storyId || "";
     const chapterId = point.chapterId || "";
-    const sceneId = point.sceneId || "";
     return '<fieldset class="development-turning-point-row" data-turning-point-row data-point-id="' + escapeHtml(point.id || "") + '">' +
       '<legend>Turning point</legend>' +
       '<div class="character-field-grid">' +
@@ -241,7 +221,6 @@
         '<label class="character-field">Description<textarea data-turning-description rows="3" maxlength="2000">' + escapeHtml(point.description || "") + '</textarea></label>' +
         '<label class="character-field">Story<select data-turning-story>' + storyOptions(storyId) + '</select></label>' +
         '<label class="character-field">Chapter<select data-turning-chapter>' + chapterOptions(storyId, chapterId) + '</select></label>' +
-        '<label class="character-field">Scene<select data-turning-scene>' + sceneOptions(storyId, chapterId, sceneId) + '</select></label>' +
       '</div>' +
       '<button class="button button-secondary" type="button" data-development-action="remove-turning-point-row">Remove turning point</button>' +
       '</fieldset>';
@@ -255,10 +234,6 @@
     let label = story.title || "Untitled story";
     if (record.chapterId) {
       label += chapter ? " · " + chapter.title : " · Unavailable chapter";
-    }
-    if (record.sceneId) {
-      const scene = scenesFor(record.storyId, record.chapterId).find(function (item) { return item.id === record.sceneId; });
-      label += scene ? " · " + (scene.title || "Untitled scene") : " · Unavailable scene";
     }
     return label;
   }
@@ -396,7 +371,7 @@
     const records = state.custom.filter(function (item) { return item.characterId === state.characterId; });
     content.innerHTML =
       '<div class="development-section-heading"><div><p class="story-library-eyebrow">Advanced</p><h2>Custom Profile Sections</h2>' +
-        '<p>Add flexible author-only fields without changing FictionCinema or public exports.</p></div>' +
+        '<p>Add flexible author-only fields without changing standard profile fields or public exports.</p></div>' +
         '<button class="button button-primary" type="button" data-development-action="add-custom">Add section</button></div>' +
       (records.length ? records.sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).map(function (record) {
         return '<article class="development-card"><h3>' + escapeHtml(record.title) + '</h3><p>' + escapeHtml(record.description || "") + '</p>' +
@@ -474,7 +449,6 @@
     const chapterId = record.chapterId || "";
     const linkedFields = '<div class="character-field-grid"><label class="character-field">Story<select id="development-story">' + storyOptions(storyId) + '</select></label>' +
       '<label class="character-field">Chapter<select id="development-chapter">' + chapterOptions(storyId, chapterId) + '</select></label>' +
-      '<label class="character-field">Scene<select id="development-scene">' + sceneOptions(storyId, chapterId, record.sceneId || "") + '</select></label>' +
       '<label class="character-field">In-world date<input id="development-in-world-date" value="' + escapeHtml(record.inWorldDate || "") + '" maxlength="120"></label></div>';
 
     if (kind === "timeline") {
@@ -630,23 +604,10 @@
     if (event.target.matches("[data-turning-story]")) {
       const row = event.target.closest("[data-turning-point-row]");
       const chapter = row && row.querySelector("[data-turning-chapter]");
-      const scene = row && row.querySelector("[data-turning-scene]");
       if (chapter) chapter.innerHTML = chapterOptions(event.target.value, "");
-      if (scene) scene.innerHTML = '<option value="">No scene</option>';
-    } else if (event.target.matches("[data-turning-chapter]")) {
-      const row = event.target.closest("[data-turning-point-row]");
-      const story = row && row.querySelector("[data-turning-story]");
-      const scene = row && row.querySelector("[data-turning-scene]");
-      if (scene) scene.innerHTML = sceneOptions(story ? story.value : "", event.target.value, "");
     } else if (event.target.id === "development-story") {
       const chapter = root.querySelector("#development-chapter");
-      const scene = root.querySelector("#development-scene");
       if (chapter) chapter.innerHTML = chapterOptions(event.target.value, "");
-      if (scene) scene.innerHTML = '<option value="">No scene</option>';
-    } else if (event.target.id === "development-chapter") {
-      const story = root.querySelector("#development-story");
-      const scene = root.querySelector("#development-scene");
-      if (scene) scene.innerHTML = sceneOptions(story ? story.value : "", event.target.value, "");
     } else if (event.target.id === "relationship-history-select") {
       renderRelationshipHistoryList();
     }
@@ -694,13 +655,13 @@
       const record = { id: recordId || createId("timeline"), characterId: state.characterId, title: get("development-title"),
         description: get("development-description"), category: get("development-category"), sequence: Number(get("development-sequence")) || 0,
         inWorldDate: get("development-in-world-date"), storyId: get("development-story"), chapterId: get("development-chapter"),
-        sceneId: get("development-scene"), location: get("development-location"), updatedAt: now };
+        location: get("development-location"), updatedAt: now };
       next = recordId ? state.timeline.map(function (item) { return item.id === recordId ? { ...item, ...record } : item; }) : state.timeline.concat(record);
       if (persistCollection(KEYS.timeline, next)) state.timeline = next;
     } else if (kind === "snapshot") {
       const record = { id: recordId || createId("snapshot"), characterId: state.characterId, title: get("development-title"),
         description: get("development-description"), inWorldDate: get("development-in-world-date"), storyId: get("development-story"),
-        chapterId: get("development-chapter"), sceneId: get("development-scene"), createdAt: recordId ? (state.snapshots.find(function (item) { return item.id === recordId; })?.createdAt || now) : now,
+        chapterId: get("development-chapter"), createdAt: recordId ? (state.snapshots.find(function (item) { return item.id === recordId; })?.createdAt || now) : now,
         updatedAt: now, state: { age: get("snapshot-age"), location: get("snapshot-location"), appearance: get("snapshot-appearance"),
           knowledge: get("snapshot-knowledge"), possessions: get("snapshot-possessions"), abilities: get("snapshot-abilities"),
           goals: get("snapshot-goals"), circumstances: get("snapshot-circumstances"), status: get("snapshot-status"), notes: get("snapshot-notes") } };
@@ -712,7 +673,6 @@
         const description = row.querySelector("[data-turning-description]");
         const story = row.querySelector("[data-turning-story]");
         const chapter = row.querySelector("[data-turning-chapter]");
-        const scene = row.querySelector("[data-turning-scene]");
         return title && title.value.trim()
           ? {
               id: row.dataset.pointId || createId("turning-point"),
@@ -720,7 +680,6 @@
               description: description ? description.value.trim() : "",
               storyId: story ? story.value : "",
               chapterId: chapter ? chapter.value : "",
-              sceneId: scene ? scene.value : ""
             }
           : null;
       }).filter(Boolean);
@@ -735,7 +694,7 @@
       const record = { id: recordId || createId("relationship-history"), relationshipId: get("relationship-history-id"),
         characterId: state.characterId, status: get("development-category"), type: get("development-type"),
         description: get("development-description"), inWorldDate: get("development-in-world-date"), storyId: get("development-story"),
-        chapterId: get("development-chapter"), sceneId: get("development-scene"), updatedAt: now };
+        chapterId: get("development-chapter"), updatedAt: now };
       next = recordId ? state.relationshipHistory.map(function (item) { return item.id === recordId ? { ...item, ...record } : item; }) : state.relationshipHistory.concat(record);
       if (persistCollection(KEYS.relationshipHistory, next)) state.relationshipHistory = next;
     } else if (kind === "custom") {

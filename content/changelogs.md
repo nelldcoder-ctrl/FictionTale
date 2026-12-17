@@ -4,7 +4,6 @@
 Release date: 2026/12/02
 
 ### Changes made
-- Expanded offline availability for Creative Studio planning and FictionCinema reading and export.
 - Added versioned application-shell caching so updates are installed consistently.
 - Added optional offline copies of tutorials, changelogs, manifest artwork, and screenshots.
 

@@ -182,7 +182,7 @@
     root.innerHTML =
       '<header class="planning-header"><div><p class="story-library-eyebrow">Creative Studio</p>' +
         '<h1 id="planning-title" tabindex="-1">Planning</h1>' +
-        '<p>Turn story ideas into clear next steps before they reach the manuscript or Scene Studio.</p></div></header>' +
+        '<p>Turn story ideas into clear next steps before they reach the manuscript.</p></div></header>' +
       '<nav class="planning-nav" aria-label="Planning sections">' +
         '<button type="button" data-planning-section="start" class="' + (state.section === "start" ? "is-active" : "") + '" aria-current="' + (state.section === "start" ? "page" : "false") + '">Start Here</button>' +
         '<button type="button" data-planning-section="outline" class="' + (state.section === "outline" ? "is-active" : "") + '" aria-current="' + (state.section === "outline" ? "page" : "false") + '">Plot Outline</button>' +
@@ -805,7 +805,7 @@
     }, 0);
     content.innerHTML =
       '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Plot Structure</p><h2>Plot Outline</h2>' +
-        '<p>Shape a story without changing its manuscript or Scene Studio scenes.</p></div>' +
+        '<p>Shape a story outline without changing the manuscript.</p></div>' +
         '<button class="button button-primary" type="button" data-planning-action="create-outline">Create outline</button></div>' +
       '<div class="planning-outline-toolbar"><label><span>Story</span><select id="planning-outline-story">' +
         storyOptions(storyId, false) + '</select></label>' +
@@ -937,7 +937,7 @@
       return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""));
     });
     content.innerHTML =
-      '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Planning tools</p><h2>Scene Cards</h2><p>Lightweight ideas for scenes that have not yet been written in Scene Studio.</p></div>' +
+      '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Planning tools</p><h2>Scene Cards</h2><p>Lightweight planning cards for scene ideas, kept separate from the manuscript.</p></div>' +
         '<button class="button button-primary" type="button" data-planning-action="create-scene">Create scene card</button></div>' +
       '<div class="planning-controls"><label><span class="visually-hidden">Search scene cards</span><input id="planning-scene-search" type="search" placeholder="Search scene cards..." value="' + escapeHtml(state.sceneQuery) + '"></label>' +
         '<label><span class="visually-hidden">Filter scene status</span><select id="planning-scene-status"><option value="">All statuses</option><option value="Idea"' + (state.sceneStatus === "Idea" ? " selected" : "") + '>Idea</option><option value="Planned"' + (state.sceneStatus === "Planned" ? " selected" : "") + '>Planned</option><option value="Ready"' + (state.sceneStatus === "Ready" ? " selected" : "") + '>Ready</option></select></label>' +
@@ -956,7 +956,7 @@
             '<button class="button button-secondary" type="button" data-planning-action="edit-scene" data-card-id="' + escapeHtml(card.id) + '">Edit</button>' +
             '<button class="button button-secondary" type="button" data-planning-action="delete-scene" data-card-id="' + escapeHtml(card.id) + '">Delete</button></div></li>';
       }).join("") + '</ol>' :
-      '<section class="planning-empty"><h3>No scene cards found</h3><p>Create a lightweight scene idea without creating a Scene Studio scene.</p><button class="button button-primary" type="button" data-planning-action="create-scene">Create scene card</button></section>');
+      '<section class="planning-empty"><h3>No scene cards found</h3><p>Create a lightweight scene idea for your planning notes.</p><button class="button button-primary" type="button" data-planning-action="create-scene">Create scene card</button></section>');
   }
 
   function openPromptEditor(prompt) {
@@ -1598,7 +1598,7 @@
 
   function deleteSceneCard(cardId) {
     const card = state.planning.sceneCards.find(function (item) { return item.id === cardId; });
-    if (!card || !window.confirm('Delete "' + (card.title || "this scene card") + '"? It does not affect Scene Studio.')) return;
+    if (!card || !window.confirm('Delete "' + (card.title || "this scene card") + '"? This planning card will be removed.')) return;
     const next = { ...state.planning, sceneCards: state.planning.sceneCards.filter(function (item) { return item.id !== cardId; }) };
     if (!persistPlanning(next)) { showStatus(state.storageError); return; }
     state.planning = next;

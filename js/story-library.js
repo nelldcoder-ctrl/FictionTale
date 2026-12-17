@@ -2,8 +2,6 @@
   "use strict";
 
   const STORIES_KEY = "FictionTales.stories.v1";
-  const CINEMA_LIBRARY_KEY = "FictionTales.cinema-library.v1";
-  const CINEMA_SCENES_KEY = "FictionTales.cinema-scenes.v1";
   const DELETED_KEY = "FictionTales.recently-deleted.v1";
   const WRITING_RECOVERY_KEY = "FictionTales.writing-recovery.v1";
   const WRITING_GOALS_KEY = "FictionTales.writing-goals.v1";
@@ -94,117 +92,6 @@
       window.FictionTaleProjectLibrary.touchProjectUpdated(project.id);
     }
     return saved;
-  }
-
-  function readCinemaLibrarySettings(project) {
-    const library = window.FictionTaleProjectLibrary;
-    const value = project && library
-      ? library.readProject(project.id, CINEMA_LIBRARY_KEY, {})
-      : {};
-    if (!value || typeof value !== "object" || Array.isArray(value) ||
-        (value.publishedStoryIds !== undefined && !Array.isArray(value.publishedStoryIds))) {
-      return { settings: null, error: "FictionCinema publishing settings are unavailable or invalid. Existing data was left unchanged." };
-    }
-    return {
-      settings: {
-        ...value,
-        publishedStoryIds: [...new Set((value.publishedStoryIds || [])
-          .filter(function (id) { return typeof id === "string" && id.trim(); })
-          .map(function (id) { return id.trim(); }))],
-        publishingUpdatedAt: value.publishingUpdatedAt &&
-          typeof value.publishingUpdatedAt === "object" && !Array.isArray(value.publishingUpdatedAt)
-          ? value.publishingUpdatedAt
-          : {}
-      },
-      error: ""
-    };
-  }
-
-  function storyHasReaderScenes(project, story) {
-    const library = window.FictionTaleProjectLibrary;
-    if (!project || !story || !library) return false;
-    const chapterIds = new Set((Array.isArray(story.chapterMeta) ? story.chapterMeta : [])
-      .map(function (chapter) { return chapter && chapter.chapterId; })
-      .filter(function (chapterId) { return typeof chapterId === "string" && chapterId.trim(); }));
-    if (!chapterIds.size) return false;
-    const collection = library.readProject(project.id, CINEMA_SCENES_KEY, {});
-    const organization = collection && collection[story.id];
-    if (!organization || organization.version !== 3 || !Array.isArray(organization.chapters)) return false;
-    return organization.chapters.some(function (chapter) {
-      return chapter && chapterIds.has(chapter.id) && Array.isArray(chapter.scenes) &&
-        chapter.scenes.some(function (scene) {
-          return scene && typeof scene.id === "string" && scene.id.trim();
-        });
-    });
-  }
-
-  function isCinemaDraft(project, storyId) {
-    const library = window.FictionTaleProjectLibrary;
-    const stories = project && library
-      ? library.readProject(project.id, STORIES_KEY, [])
-      : [];
-    const source = Array.isArray(stories)
-      ? stories.find(function (entry) { return entry && entry.id === storyId; })
-      : null;
-    return Boolean(source && (source.isDraft === true ||
-      source.status === "draft" || source.progress === "draft"));
-  }
-
-  function isStoryReaderReady(project, story, settings) {
-    return Boolean(story && settings &&
-      settings.publishedStoryIds.includes(story.id) &&
-      !isCinemaDraft(project, story.id) &&
-      typeof story.title === "string" && story.title.trim() &&
-      storyHasReaderScenes(project, story));
-  }
-
-  async function setCinemaPublication(project, storyId, publish) {
-    const library = window.FictionTaleProjectLibrary;
-    const story = readStories(project).find(function (entry) { return entry.id === storyId; });
-    if (!project || !story || !library) {
-      showStatus("The story could not be found. FictionCinema publishing was not changed.");
-      return;
-    }
-    const current = readCinemaLibrarySettings(project);
-    if (!current.settings) {
-      showStatus(current.error);
-      return;
-    }
-    if (publish && (isCinemaDraft(project, story.id) ||
-        !story.title.trim() || !storyHasReaderScenes(project, story))) {
-      showStatus("Add a stable chapter and Scene Studio scene, and resolve any draft-only status before marking this story Reader-Ready.");
-      return;
-    }
-    const ids = current.settings.publishedStoryIds.filter(function (id) { return id !== storyId; });
-    if (publish) ids.push(storyId);
-    const now = new Date().toISOString();
-    const updated = {
-      ...current.settings,
-      publishedStoryIds: ids,
-      publishingUpdatedAt: { ...current.settings.publishingUpdatedAt, [storyId]: now }
-    };
-    if (!library.writeProject(project.id, CINEMA_LIBRARY_KEY, updated)) {
-      showStatus("FictionCinema publishing could not be saved. Check browser storage and try again.");
-      return;
-    }
-    const storage = window.FictionTaleStorage;
-    const storageKey = "FictionTales.projects." + project.id + ".cinema-library.v1";
-    try {
-      if (!storage || typeof storage.flush !== "function" || typeof storage.verify !== "function") {
-        throw new Error("Project storage verification is unavailable.");
-      }
-      await storage.flush();
-      if (!await storage.verify(storageKey, updated)) {
-        throw new Error("The publishing change could not be verified.");
-      }
-    } catch (error) {
-      console.error("Could not verify FictionCinema publishing settings.", error);
-      showStatus("The Reader-Ready change could not be verified. Check browser storage before continuing.");
-      render();
-      return;
-    }
-    render();
-    showStatus(publish ? "Story marked Reader-Ready in FictionCinema." : "Story removed from FictionCinema.");
   }
 
   function readDeleted(project) {
@@ -3650,26 +3537,7 @@
     const story = stories.find(function (entry) { return entry.id === pendingDeleteId; });
     if (!story) return;
     const remaining = stories.filter(function (entry) { return entry.id !== pendingDeleteId; });
-    const cinema = readCinemaLibrarySettings(project);
-    let cinemaUpdate = null;
-    if (cinema.settings && cinema.settings.publishedStoryIds.includes(pendingDeleteId)) {
-      cinemaUpdate = {
-        ...cinema.settings,
-        publishedStoryIds: cinema.settings.publishedStoryIds.filter(function (id) {
-          return id !== pendingDeleteId;
-        }),
-        publishingUpdatedAt: { ...cinema.settings.publishingUpdatedAt }
-      };
-      delete cinemaUpdate.publishingUpdatedAt[pendingDeleteId];
-      if (!window.FictionTaleProjectLibrary.writeProject(project.id, CINEMA_LIBRARY_KEY, cinemaUpdate)) {
-        showStatus("FictionCinema publishing could not be updated. The story was not moved.");
-        return;
-      }
-    }
     if (!writeStories(project, remaining)) {
-      if (cinemaUpdate) {
-        window.FictionTaleProjectLibrary.writeProject(project.id, CINEMA_LIBRARY_KEY, cinema.settings);
-      }
       showStatus("The story could not be moved. Check browser storage.");
       return;
     }
@@ -3867,18 +3735,6 @@
     const chapterViews = getChapterViews(story);
     const chapters = chapterViews.length;
     const words = countWords(story.text);
-    const cinemaLibrary = readCinemaLibrarySettings(project);
-    const hasCinemaScenes = storyHasReaderScenes(project, story);
-    const isCinemaReaderReady = isStoryReaderReady(project, story, cinemaLibrary.settings);
-    const cinemaPublishingStatus = cinemaLibrary.error
-      ? '<p class="story-cinema-publishing-status" role="alert">' + escapeHtml(cinemaLibrary.error) + '</p>'
-      : '<p class="story-cinema-publishing-status" role="status">' +
-        (isCinemaReaderReady
-          ? 'Reader-Ready · This story is listed in FictionCinema.'
-          : hasCinemaScenes
-            ? 'Private draft · This story stays out of FictionCinema until you mark it Reader-Ready.'
-            : 'Private draft · Add a stable chapter and Scene Studio scene before publishing.') +
-        '</p>';
     const chapterRows = chapterViews.length
       ? chapterViews.slice(0, 6).map(function (chapter, index) {
           const meta = chapter.meta || {};
@@ -3914,23 +3770,8 @@
       '<div class="story-chapter-heading"><h2 id="story-chapter-title">Chapters</h2><span>' + chapters + ' total</span></div>' +
       '<ol class="story-chapter-list">' + chapterRows + '</ol>' +
       '</section>' +
-      '<section class="story-cinema-publishing" aria-labelledby="story-cinema-publishing-title">' +
-      '<div><p class="story-featured-label">FICTIONCINEMA</p>' +
-      '<h2 id="story-cinema-publishing-title">Reader availability</h2>' +
-      cinemaPublishingStatus + '</div>' +
-      '<button class="button ' + (isCinemaReaderReady ? 'button-secondary' : 'button-primary') +
-      '" type="button" data-toggle-cinema-publication="' + escapeHtml(story.id) + '"' +
-      (cinemaLibrary.error || (!isCinemaReaderReady && (!hasCinemaScenes || isCinemaDraft(project, story.id)))
-        ? ' disabled'
-        : '') +
-      ' aria-pressed="' + String(isCinemaReaderReady) + '">' +
-      (isCinemaReaderReady ? 'Remove from FictionCinema' : 'Mark Reader-Ready') + '</button>' +
-      '</section>' +
       '<div class="story-details-actions">' +
       '<a class="button button-primary" href="#project-stories/' + encodeURIComponent(story.id) + '/chapters">Manage Chapters</a>' +
-      (isCinemaReaderReady
-        ? '<a class="button button-secondary" href="#fictioncinema/story/' + encodeURIComponent(story.id) + '">Read in FictionCinema</a>'
-        : '<span class="story-cinema-private-note">FictionCinema access is off until this story is marked Reader-Ready.</span>') +
       '<a class="button button-secondary" href="' + storyPreviewRoute(story.id, "story") + '">Preview full story</a>' +
       '<button class="button button-secondary" type="button" data-delete-story="' + escapeHtml(story.id) + '">Move Story to Recently Deleted</button>' +
       '</div>';
@@ -4348,14 +4189,6 @@
       if (deleteButton) openDeleteDialog(deleteButton.dataset.deleteStory);
       const restoreButton = event.target.closest("[data-restore-story]");
       if (restoreButton) restoreStory(Number(restoreButton.dataset.restoreStory));
-      const cinemaToggle = event.target.closest("[data-toggle-cinema-publication]");
-      if (cinemaToggle) {
-        setCinemaPublication(
-          getProject(),
-          cinemaToggle.dataset.toggleCinemaPublication,
-          cinemaToggle.getAttribute("aria-pressed") !== "true"
-        );
-      }
     });
   }
 

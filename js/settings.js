@@ -3,7 +3,6 @@
 
   const APP_SETTINGS_KEY = "FictionTales.app-settings.v1";
   const BACKUP_HISTORY_KEY = "FictionTales.backup-history.v1";
-  const CINEMA_SETTINGS_KEY = "FictionTales.cinema-settings.v1";
   const STORIES_KEY = "FictionTales.stories.v1";
   const CHARACTERS_KEY = "FictionTales.characters.v1";
   const DELETED_KEY = "FictionTales.recently-deleted.v1";
@@ -22,14 +21,6 @@
     defaultStoryWordGoal: 0
   };
 
-  const DEFAULT_CINEMA_SETTINGS = {
-    font: "default",
-    lineSpacing: "1.7",
-    narrationSize: "medium",
-    dialogueSize: "medium",
-    dialogueOpacity: "100",
-    contentWidth: "medium"
-  };
 
   const SECTIONS = [
     { id: "appearance", label: "Appearance" },
@@ -139,30 +130,6 @@
     root.dataset.editorWidth = current.editorWidth;
     root.dataset.editorWordCount = current.showWordCount ? "shown" : "hidden";
     return current;
-  }
-
-  function normalizeCinemaSettings(raw) {
-    const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    return {
-      font: ["default", "serif", "sans"].includes(source.font) ? source.font : DEFAULT_CINEMA_SETTINGS.font,
-      lineSpacing: ["1.4", "1.6", "1.7", "1.75", "2"].includes(String(source.lineSpacing)) ? String(source.lineSpacing) : DEFAULT_CINEMA_SETTINGS.lineSpacing,
-      narrationSize: ["small", "medium", "large"].includes(source.narrationSize) ? source.narrationSize : DEFAULT_CINEMA_SETTINGS.narrationSize,
-      dialogueSize: ["small", "medium", "large"].includes(source.dialogueSize) ? source.dialogueSize : DEFAULT_CINEMA_SETTINGS.dialogueSize,
-      dialogueOpacity: ["85", "100"].includes(String(source.dialogueOpacity)) ? String(source.dialogueOpacity) : DEFAULT_CINEMA_SETTINGS.dialogueOpacity,
-      contentWidth: ["narrow", "medium", "wide"].includes(source.contentWidth) ? source.contentWidth : DEFAULT_CINEMA_SETTINGS.contentWidth
-    };
-  }
-
-  function readCinemaSettings() {
-    const store = storage();
-    if (!store) return normalizeCinemaSettings(null);
-    return normalizeCinemaSettings(store.read(CINEMA_SETTINGS_KEY, DEFAULT_CINEMA_SETTINGS));
-  }
-
-  function writeCinemaSettings(next) {
-    const store = storage();
-    if (!store) return false;
-    return store.write(CINEMA_SETTINGS_KEY, normalizeCinemaSettings(next));
   }
 
   function getBackupHistory() {
@@ -278,7 +245,7 @@
     return '' +
       '<div class="settings-section-header">' +
         '<h2>Appearance</h2>' +
-        '<p>Customize the global interface theme, text scale, and visual effects across FictionTale. Existing story and FictionCinema reader settings stay separate.</p>' +
+        '<p>Customize the global interface theme, text scale, and visual effects across FictionTale. Story content and editor preferences are managed in their own sections.</p>' +
       '</div>' +
       '<div class="settings-grid">' +
         '<article class="settings-card">' +
@@ -315,7 +282,6 @@
   }
 
   function renderEditorSection(settings, project) {
-    const cinema = readCinemaSettings();
     return '' +
       '<div class="settings-section-header">' +
         '<h2>Editor &amp; Writing</h2>' +
@@ -372,41 +338,6 @@
             '</label>' +
             '<label class="settings-field"><span>Default story word goal (0 = none)</span>' +
               '<input type="number" min="0" max="1000000" step="100" value="' + escapeHtml(settings.defaultStoryWordGoal) + '" data-app-setting-number="defaultStoryWordGoal">' +
-            '</label>' +
-          '</div>' +
-        '</article>' +
-        '<article class="settings-card">' +
-          '<div class="settings-card-head"><h3>FictionCinema Reader</h3><span class="settings-scope-badge">Reader-wide</span></div>' +
-          '<p class="settings-hint">Preferences for the FictionCinema reading experience.</p>' +
-          '<div class="settings-form-grid">' +
-            '<label class="settings-field"><span>Reader font</span>' +
-              '<select data-cinema-pref="font">' +
-                '<option value="default"' + (cinema.font === 'default' ? ' selected' : '') + '>Default</option>' +
-                '<option value="serif"' + (cinema.font === 'serif' ? ' selected' : '') + '>Serif</option>' +
-                '<option value="sans"' + (cinema.font === 'sans' ? ' selected' : '') + '>Sans-serif</option>' +
-              '</select>' +
-            '</label>' +
-            '<label class="settings-field"><span>Reader line spacing</span>' +
-              '<select data-cinema-pref="lineSpacing">' +
-                '<option value="1.4"' + (cinema.lineSpacing === '1.4' ? ' selected' : '') + '>1.4</option>' +
-                '<option value="1.6"' + (cinema.lineSpacing === '1.6' ? ' selected' : '') + '>1.6</option>' +
-                '<option value="1.7"' + (cinema.lineSpacing === '1.7' ? ' selected' : '') + '>1.7 (Default)</option>' +
-                '<option value="1.75"' + (cinema.lineSpacing === '1.75' ? ' selected' : '') + '>1.75</option>' +
-                '<option value="2"' + (cinema.lineSpacing === '2' ? ' selected' : '') + '>2.0</option>' +
-              '</select>' +
-            '</label>' +
-            '<label class="settings-field"><span>Reader width</span>' +
-              '<select data-cinema-pref="contentWidth">' +
-                '<option value="narrow"' + (cinema.contentWidth === 'narrow' ? ' selected' : '') + '>Narrow</option>' +
-                '<option value="medium"' + (cinema.contentWidth === 'medium' ? ' selected' : '') + '>Medium</option>' +
-                '<option value="wide"' + (cinema.contentWidth === 'wide' ? ' selected' : '') + '>Wide</option>' +
-              '</select>' +
-            '</label>' +
-            '<label class="settings-field"><span>Dialogue opacity</span>' +
-              '<select data-cinema-pref="dialogueOpacity">' +
-                '<option value="100"' + (cinema.dialogueOpacity === '100' ? ' selected' : '') + '>100%</option>' +
-                '<option value="85"' + (cinema.dialogueOpacity === '85' ? ' selected' : '') + '>85%</option>' +
-              '</select>' +
             '</label>' +
           '</div>' +
         '</article>' +
@@ -663,7 +594,6 @@
           '<div class="settings-changelog">' +
             '<h4>Version 2.1 <small>2026/12/02</small></h4>' +
             '<ul>' +
-              '<li>Expanded offline availability for Creative Studio planning and FictionCinema reading and export.</li>' +
               '<li>Added versioned application-shell caching so updates are installed consistently.</li>' +
               '<li>Added optional offline copies of tutorials, changelogs, manifest artwork, and screenshots.</li>' +
             '</ul>' +
@@ -1051,13 +981,6 @@
         return;
       }
 
-      const cinemaKey = event.target.dataset.cinemaPref;
-      if (cinemaKey) {
-        const next = readCinemaSettings();
-        next[cinemaKey] = event.target.value;
-        const ok = writeCinemaSettings(next);
-        setStatus(ok ? "FictionCinema reader preference saved." : "Could not save FictionCinema reader preference.", ok ? "success" : "error");
-      }
     });
 
     // Dialog bindings
