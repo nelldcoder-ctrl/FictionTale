@@ -13,7 +13,6 @@
     "FictionTales.story-drafts.v1",
     "FictionTales.writing-recovery.v1",
     "FictionTales.book-series.v1",
-    "FictionTales.dialogue-drafts.v1",
     "FictionTales.recently-deleted.v1",
     "FictionTales.writing-goals.v1",
     "FictionTales.story-versions.v1",
@@ -25,15 +24,12 @@
     "FictionTales.character-arcs.v1",
     "FictionTales.relationship-history.v1",
     "FictionTales.character-custom-sections.v1",
-    "FictionTales.cinema-scenes.v1",
-    "FictionTales.cinema-progress.v1",
     "FictionTales.places.v1",
     "FictionTales.place-draft.v1",
     "FictionTales.world-entries.v1",
     "FictionTales.world-connections.v1",
     "FictionTales.planning.v1",
     "FictionTales.lore.v1",
-    "FictionTales.cinema-library.v1",
     PROJECT_COVER_KEY,
     "FictionTales.project-extensions.v1"
   ];
@@ -557,7 +553,6 @@
     }
     return {
       appSettings: read("FictionTales.app-settings.v1", undefined),
-      cinemaSettings: read("FictionTales.cinema-settings.v1", undefined),
       theme: savedTheme,
       activeProjectId: activeProjectId || ""
     };
@@ -568,9 +563,6 @@
     let ok = true;
     if (preferences.appSettings && typeof preferences.appSettings === "object") {
       if (!write("FictionTales.app-settings.v1", preferences.appSettings)) ok = false;
-    }
-    if (preferences.cinemaSettings && typeof preferences.cinemaSettings === "object") {
-      if (!write("FictionTales.cinema-settings.v1", preferences.cinemaSettings)) ok = false;
     }
     if (preferences.theme === "light" || preferences.theme === "dark" || preferences.theme === null) {
       if (window.FictionTaleTheme?.setTheme) {
@@ -1363,8 +1355,6 @@
     if (hash.startsWith("#project-characters")) return "Characters — FictionTale";
     if (hash.startsWith("#project-worldbuilding")) return "World Building — FictionTale";
     if (hash.startsWith("#project-planning")) return "Planning — FictionTale";
-    if (hash.startsWith("#project-scene-studio")) return "Scene Studio — FictionTale";
-    if (hash.startsWith("#fictioncinema")) return "FictionCinema — FictionTale";
     if (hash.startsWith("#project-settings")) return "Settings — FictionTale";
     return "Project Overview — FictionTale";
   }
@@ -1376,8 +1366,6 @@
       location.hash.startsWith("#project-characters") ||
       location.hash.startsWith("#project-worldbuilding") ||
       location.hash.startsWith("#project-planning") ||
-      location.hash.startsWith("#project-scene-studio") ||
-      location.hash.startsWith("#fictioncinema") ||
       location.hash.startsWith("#project-settings");
 
     const routeKind = workspaceRoute ? "workspace" : projectRoute ? "library" : "landing";
@@ -1427,7 +1415,9 @@
         landing.classList.add("project-route");
         landing.classList.add("workspace-route");
         document.querySelector(".skip-link").setAttribute("href", "#project-workspace");
-        document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
+        document.dispatchEvent(new CustomEvent("fictiontale-workspace-route", {
+          detail: { animatePanel: !routeChanged }
+        }));
       } else {
         landing.classList.remove("project-route");
         landing.classList.remove("workspace-route");
@@ -1445,13 +1435,9 @@
       } else if (routeKind === "workspace") {
         const heading = location.hash.split("/")[2] === "preview"
           ? document.querySelector("#story-preview-title")
-          : location.hash.startsWith("#project-scene-studio")
-            ? document.querySelector("#scene-studio-title")
-            : location.hash.startsWith("#fictioncinema")
-              ? document.querySelector("#fictioncinema-title")
-            : location.hash === "#project-overview"
-              ? document.querySelector("#workspace-project-title")
-              : document.querySelector("#workspace-module-title");
+          : location.hash === "#project-overview"
+            ? document.querySelector("#workspace-project-title")
+            : document.querySelector("#workspace-module-title");
         heading?.focus({ preventScroll: true });
       } else if (routeChanged) {
         document.querySelector("#hero-title")?.focus({ preventScroll: true });
@@ -1464,6 +1450,21 @@
       transition.finished.finally(routeFocus);
     } else {
       applyRoute();
+      if (routeChanged && !reducedMotion) {
+        const enteringRoot = routeKind === "workspace"
+          ? document.querySelector("#project-workspace")
+          : routeKind === "library"
+          ? document.querySelector("#project-library")
+          : document.querySelector(".landing-view-only.main-content");
+        if (enteringRoot) {
+          enteringRoot.classList.remove("is-page-entering");
+          void enteringRoot.offsetWidth;
+          enteringRoot.classList.add("is-page-entering");
+          enteringRoot.addEventListener("animationend", function () {
+            enteringRoot.classList.remove("is-page-entering");
+          }, { once: true });
+        }
+      }
       if (routeChanged || routeKind === "library") {
         window.requestAnimationFrame(routeFocus);
       }

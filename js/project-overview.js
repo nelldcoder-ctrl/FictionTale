@@ -9,14 +9,10 @@
     "FictionTales.story-drafts.v1",
     "FictionTales.writing-recovery.v1",
     "FictionTales.book-series.v1",
-    "FictionTales.dialogue-drafts.v1",
     "FictionTales.places.v1",
     "FictionTales.world-entries.v1",
     "FictionTales.planning.v1",
     "FictionTales.lore.v1",
-    "FictionTales.cinema-scenes.v1",
-    "FictionTales.cinema-library.v1",
-    "FictionTales.cinema-progress.v1",
     "FictionTales.cast-groups.v1"
   ];
 
@@ -26,12 +22,10 @@
     characters: "#project-characters",
     worldbuilding: "#project-worldbuilding",
     planning: "#project-planning",
-    "scene-studio": "#project-scene-studio",
-    fictioncinema: "#fictioncinema",
     settings: "#project-settings"
   };
 
-  const SECONDARY_MODULES = new Set(["planning", "scene-studio"]);
+  const SECONDARY_MODULES = new Set(["planning", "settings"]);
 
   const MODULE_DETAILS = {
     stories: {
@@ -54,11 +48,6 @@
       summary: "Map story outlines, key events, and series timelines before drafting scenes.",
       icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.5h2M12 16.5h2"/></svg>'
     },
-    "scene-studio": {
-      title: "Scene Studio",
-      summary: "Compose dialogue and visual-novel-inspired scenes ready for FictionCinema.",
-      icon: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="m3 9 2.5-5 4 1-2.5 5M9.5 5l4 1-2.5 5M13.5 6l4 1-2.5 5"/></svg>'
-    },
     settings: {
       title: "Settings",
       summary: "Review project metadata, tags, cover artwork, and export or backup preferences.",
@@ -69,6 +58,8 @@
   let statusTimer = 0;
   let pendingImport = null;
   let pendingModuleNotice = "";
+  let panelTransitionTimer = 0;
+  let panelTransitionToken = 0;
 
   function escapeHtml(value) {
     return String(value)
@@ -159,7 +150,6 @@
     const places = service.readProject(project.id, "FictionTales.places.v1", []);
     const worldEntries = service.readProject(project.id, "FictionTales.world-entries.v1", []);
     const lore = service.readProject(project.id, "FictionTales.lore.v1", []);
-    const scenes = service.readProject(project.id, "FictionTales.cinema-scenes.v1", []);
 
     const storyRecords = Array.isArray(stories) ? stories : [];
     const planningRecords = planning && typeof planning === "object"
@@ -167,7 +157,6 @@
       : 0;
     const hasCharacters = countRecords(characters) > 0;
     const hasWorldbuilding = countRecords(places) + countRecords(worldEntries) + countRecords(lore) > 0;
-    const hasScenes = countRecords(scenes) > 0;
     const draftComplete = storyRecords.some(function (story) {
       return story.status === "complete" || story.status === "completed" || story.draftComplete === true;
     });
@@ -176,7 +165,6 @@
       { name: "Story Outline", condition: "At least one story exists with an outline", complete: storyRecords.length > 0 && planningRecords > 0 },
       { name: "Characters", condition: "At least one character exists", complete: hasCharacters },
       { name: "Worldbuilding", condition: "At least one place, world entry, or lore entry exists", complete: hasWorldbuilding },
-      { name: "Scenes", condition: "At least one structured scene exists", complete: hasScenes },
       { name: "Draft Complete", condition: "A defined story completion condition is met", complete: draftComplete }
     ];
     const percent = Math.round((milestones.filter(function (item) { return item.complete; }).length / milestones.length) * 100);
@@ -332,14 +320,6 @@
         { label: "Continuity Issues", value: (Array.isArray(planning?.continuityIssues) ? planning.continuityIssues.filter(function (i) { return i.status === "open" || i.status === "reviewing"; }).length : 0) }
       ];
     }
-    if (moduleName === "scene-studio") {
-      const scenes = service.readProject(project.id, "FictionTales.cinema-scenes.v1", []);
-      const dialogue = service.readProject(project.id, "FictionTales.dialogue-drafts.v1", {});
-      return [
-        { label: "Scenes", value: countRecords(scenes) },
-        { label: "Dialogue Drafts", value: countRecords(dialogue) }
-      ];
-    }
     if (moduleName === "settings") {
       const tags = Array.isArray(project.tags) ? project.tags.length : 0;
       return [
@@ -351,214 +331,124 @@
     return [];
   }
 
-  function renderModulePreview(page, project) {
+  function renderModulePreview(page, project, animatePanel) {
     const preview = document.querySelector("#workspace-module-preview");
     const overview = document.querySelector("#workspace-overview-panel");
     const storyLibrary = document.querySelector("#story-library");
     const characterManagement = document.querySelector("#character-management-workspace");
+    const development = document.querySelector("#character-development-workspace");
     const worldbuilding = document.querySelector("#worldbuilding-workspace");
     const planning = document.querySelector("#planning-workspace");
-    const sceneStudio = document.querySelector("#scene-studio-workspace");
-    const fictionCinema = document.querySelector("#fictioncinema-workspace");
     const settingsWorkspace = document.querySelector("#settings-workspace");
-    const workspace = document.querySelector("#project-workspace");
     if (!preview || !overview) return;
 
-    const development = document.querySelector("#character-development-workspace");
-    if (page !== "characters" && development) development.hidden = true;
-    if (page !== "worldbuilding" && worldbuilding) worldbuilding.hidden = true;
-    if (page !== "planning" && planning) planning.hidden = true;
-    if (page !== "settings" && settingsWorkspace) settingsWorkspace.hidden = true;
+    const panels = [overview, preview, storyLibrary, characterManagement, development,
+      worldbuilding, planning, settingsWorkspace];
+    const leavingPanel = panels.find(function (panel) {
+      return panel && !panel.hidden;
+    }) || null;
 
-    if (workspace) {
-      workspace.classList.toggle("cinema-dedicated", page === "fictioncinema");
-    }
-
-    if (page === "fictioncinema") {
-      overview.hidden = true;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = true;
-      if (characterManagement) characterManagement.hidden = true;
-      if (sceneStudio) sceneStudio.hidden = true;
-      if (fictionCinema) fictionCinema.hidden = false;
-      document.dispatchEvent(new CustomEvent("fictiontale-fictioncinema-render", {
-        detail: { projectId: project ? project.id : "" }
-      }));
-      return;
-    }
-
-    if (fictionCinema) fictionCinema.hidden = true;
-
-    if (page === "scene-studio") {
-      overview.hidden = true;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = true;
-      if (characterManagement) characterManagement.hidden = true;
-      if (sceneStudio) sceneStudio.hidden = false;
-      document.dispatchEvent(new CustomEvent("fictiontale-scene-studio-render", {
-        detail: { projectId: project ? project.id : "" }
-      }));
-      return;
-    }
-
-    if (sceneStudio) sceneStudio.hidden = true;
+    let targetPanel = preview;
+    let renderEventName = "";
 
     if (page === "overview") {
-      overview.hidden = false;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = true;
-      if (characterManagement) characterManagement.hidden = true;
-      return;
-    }
-
-    if (page === "stories") {
-      overview.hidden = true;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = false;
-      if (characterManagement) characterManagement.hidden = true;
-      return;
-    }
-
-    if (page === "characters") {
-      overview.hidden = true;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = true;
-      if (sceneStudio) sceneStudio.hidden = true;
-      const development = document.querySelector("#character-development-workspace");
+      targetPanel = overview;
+    } else if (page === "stories") {
+      targetPanel = storyLibrary || preview;
+    } else if (page === "characters") {
       if (location.hash.startsWith("#project-characters/development")) {
-        if (characterManagement) characterManagement.hidden = true;
-        if (development) development.hidden = false;
-        document.dispatchEvent(new CustomEvent("fictiontale-character-development-render", {
-          detail: { projectId: project ? project.id : "" }
-        }));
+        targetPanel = development || preview;
+        renderEventName = "fictiontale-character-development-render";
       } else {
-        if (development) development.hidden = true;
-        if (characterManagement) characterManagement.hidden = false;
-        document.dispatchEvent(new CustomEvent("fictiontale-character-management-render", {
+        targetPanel = characterManagement || preview;
+        renderEventName = "fictiontale-character-management-render";
+      }
+    } else if (page === "worldbuilding") {
+      pendingModuleNotice = "";
+      targetPanel = worldbuilding || preview;
+      renderEventName = "fictiontale-worldbuilding-render";
+    } else if (page === "settings") {
+      pendingModuleNotice = "";
+      targetPanel = settingsWorkspace || preview;
+      renderEventName = "fictiontale-settings-render";
+    } else if (page === "planning") {
+      pendingModuleNotice = "";
+      targetPanel = planning || preview;
+      renderEventName = "fictiontale-planning-render";
+    }
+
+    if (panelTransitionTimer) {
+      window.clearTimeout(panelTransitionTimer);
+      panelTransitionTimer = 0;
+    }
+    panelTransitionToken += 1;
+    const token = panelTransitionToken;
+
+    function showTargetPanel(withFadeIn) {
+      panels.forEach(function (panel) {
+        if (!panel) return;
+        panel.classList.remove("is-page-leaving");
+        if (panel !== targetPanel) {
+          panel.classList.remove("is-page-entering");
+          panel.hidden = true;
+        }
+      });
+
+      if (targetPanel === preview) {
+        const details = MODULE_DETAILS[page] || MODULE_DETAILS.stories;
+        document.querySelector("#workspace-module-icon").innerHTML = details.icon;
+        document.querySelector("#workspace-module-title").textContent = details.title;
+        document.querySelector("#workspace-module-summary").textContent = project
+          ? details.summary + ' Currently inspecting "' + project.name + '".'
+          : details.summary + " Open or create a project in the Project Library to populate records.";
+      }
+
+      if (targetPanel) {
+        targetPanel.hidden = false;
+        if (withFadeIn) {
+          targetPanel.classList.remove("is-page-entering");
+          void targetPanel.offsetWidth;
+          targetPanel.classList.add("is-page-entering");
+          targetPanel.addEventListener("animationend", function () {
+            targetPanel.classList.remove("is-page-entering");
+          }, { once: true });
+        } else {
+          targetPanel.classList.remove("is-page-entering");
+        }
+      }
+
+      if (renderEventName) {
+        document.dispatchEvent(new CustomEvent(renderEventName, {
           detail: { projectId: project ? project.id : "" }
         }));
       }
+    }
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shouldAnimate = animatePanel !== false && !reducedMotion;
+
+    if (shouldAnimate && leavingPanel && targetPanel && leavingPanel !== targetPanel) {
+      leavingPanel.classList.remove("is-page-entering");
+      leavingPanel.classList.add("is-page-leaving");
+      panelTransitionTimer = window.setTimeout(function () {
+        if (token !== panelTransitionToken) return;
+        panelTransitionTimer = 0;
+        showTargetPanel(true);
+      }, 110);
       return;
     }
 
-    if (page === "worldbuilding") {
-      pendingModuleNotice = "";
-      overview.hidden = true;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = true;
-      if (characterManagement) characterManagement.hidden = true;
-      if (development) development.hidden = true;
-      if (sceneStudio) sceneStudio.hidden = true;
-      if (worldbuilding) worldbuilding.hidden = false;
-      document.dispatchEvent(new CustomEvent("fictiontale-worldbuilding-render", {
-        detail: { projectId: project ? project.id : "" }
-      }));
-      return;
-    }
-
-    if (page === "settings") {
-      pendingModuleNotice = "";
-      overview.hidden = true;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = true;
-      if (characterManagement) characterManagement.hidden = true;
-      if (worldbuilding) worldbuilding.hidden = true;
-      if (development) development.hidden = true;
-      if (planning) planning.hidden = true;
-      if (sceneStudio) sceneStudio.hidden = true;
-      if (fictionCinema) fictionCinema.hidden = true;
-      if (settingsWorkspace) settingsWorkspace.hidden = false;
-      document.dispatchEvent(new CustomEvent("fictiontale-settings-render", {
-        detail: { projectId: project ? project.id : "" }
-      }));
-      return;
-    }
-
-    if (page === "planning") {
-      pendingModuleNotice = "";
-      overview.hidden = true;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = true;
-      if (characterManagement) characterManagement.hidden = true;
-      if (worldbuilding) worldbuilding.hidden = true;
-      if (development) development.hidden = true;
-      if (sceneStudio) sceneStudio.hidden = true;
-      if (planning) planning.hidden = false;
-      document.dispatchEvent(new CustomEvent("fictiontale-planning-render", {
-        detail: { projectId: project ? project.id : "" }
-      }));
-      return;
-    }
-
-    if (characterManagement) characterManagement.hidden = true;
-    const details = MODULE_DETAILS[page] || MODULE_DETAILS.stories;
-    overview.hidden = true;
-    preview.hidden = false;
-    if (storyLibrary) storyLibrary.hidden = true;
-
-    document.querySelector("#workspace-module-icon").innerHTML = details.icon;
-    document.querySelector("#workspace-module-title").textContent = details.title;
-    document.querySelector("#workspace-module-summary").textContent = project
-      ? details.summary + ' Currently inspecting "' + project.name + '".'
-      : details.summary + " Open or create a project in the Project Library to populate records.";
-
-    if (page === "settings") {
-      pendingModuleNotice = "";
-      overview.hidden = true;
-      preview.hidden = true;
-      if (storyLibrary) storyLibrary.hidden = true;
-      if (characterManagement) characterManagement.hidden = true;
-      if (worldbuilding) worldbuilding.hidden = true;
-      if (development) development.hidden = true;
-      if (planning) planning.hidden = true;
-      if (sceneStudio) sceneStudio.hidden = true;
-      if (fictionCinema) fictionCinema.hidden = true;
-      if (settingsWorkspace) settingsWorkspace.hidden = false;
-      document.dispatchEvent(new CustomEvent("fictiontale-settings-render", {
-        detail: { projectId: project ? project.id : "" }
-      }));
-      return;
-    }
-
-    if (page === "planning") {
-      const actions = document.querySelector("#workspace-module-preview .workspace-module-actions");
-      if (actions && !actions.querySelector('[href="#project-characters/relationships"]')) {
-        const relationshipLink = document.createElement("a");
-        relationshipLink.className = "button button-secondary";
-        relationshipLink.href = "#project-characters/relationships";
-        relationshipLink.textContent = "Open Character Relationships";
-        actions.insertBefore(relationshipLink, actions.firstChild);
-      }
-    } else {
-      const actions = document.querySelector("#workspace-module-preview .workspace-module-actions");
-      const relationshipLink = actions && actions.querySelector('[href="#project-characters/relationships"]');
-      if (relationshipLink) relationshipLink.remove();
-    }
-
-    const stats = getModuleStats(project, page);
-    const statsEl = document.querySelector("#workspace-module-stats");
-    if (stats.length) {
-      statsEl.innerHTML = stats.map(function (stat) {
-        return '<div class="workspace-module-stat">' +
-          '<span class="workspace-module-stat-value">' + escapeHtml(stat.value) + '</span>' +
-          '<span class="workspace-module-stat-label">' + escapeHtml(stat.label) + '</span>' +
-          '</div>';
-      }).join("");
-      statsEl.hidden = false;
-    } else {
-      statsEl.replaceChildren();
-      statsEl.hidden = true;
-    }
+    showTargetPanel(shouldAnimate && leavingPanel !== targetPanel);
   }
 
-  function renderWorkspace() {
+  function renderWorkspace(animatePanel) {
     const project = getActiveProject();
     const workspace = document.querySelector("#project-workspace");
     if (!workspace || workspace.hidden) return;
 
     const page = currentWorkspacePage();
     syncWorkspaceNavState(page);
-    renderModulePreview(page, project);
+    renderModulePreview(page, project, animatePanel);
 
     const banner = document.querySelector("#workspace-banner");
     const coverElement = document.querySelector("#workspace-cover");
@@ -620,8 +510,8 @@
   function chooseModule(moduleName, customMessage) {
     const targetHash = MODULE_HASHES[moduleName] || "#project-overview";
     const label = MODULE_DETAILS[moduleName]?.title || moduleName;
-    if (moduleName === "stories" || moduleName === "scene-studio" || moduleName === "characters" ||
-        moduleName === "planning" || moduleName === "worldbuilding") {
+    if (moduleName === "stories" || moduleName === "characters" ||
+        moduleName === "planning" || moduleName === "worldbuilding" || moduleName === "settings") {
       pendingModuleNotice = "";
       if (location.hash === targetHash) {
         renderWorkspace();
@@ -731,7 +621,7 @@
           }
         });
         if (!included.length) {
-          showStatus("No supported project content was found. Supported: characters, stories, places, world entries, planning, scenes, lore, series, and drafts.");
+          showStatus("No supported project content was found. Supported: characters, stories, places, world entries, planning, lore, series, and drafts.");
           return;
         }
         pendingImport = { projectId: project.id, fileName: file.name, included: included };
@@ -814,8 +704,8 @@
         }
         const moduleName = link.dataset.workspaceLink || link.dataset.workspacePage;
         if (moduleName && moduleName !== "overview" && moduleName !== "stories" &&
-            moduleName !== "scene-studio" && moduleName !== "characters" &&
-            moduleName !== "planning" && moduleName !== "worldbuilding") {
+            moduleName !== "characters" &&
+            moduleName !== "planning" && moduleName !== "worldbuilding" && moduleName !== "settings") {
           pendingModuleNotice = (MODULE_DETAILS[moduleName]?.title || moduleName) +
             " is Coming Soon. It is available in a later FictionTale milestone.";
         }
@@ -840,8 +730,8 @@
     bindWorkspaceEvents();
   });
 
-  document.addEventListener("fictiontale-workspace-route", function () {
+  document.addEventListener("fictiontale-workspace-route", function (event) {
     window.scrollTo(0, 0);
-    renderWorkspace();
+    renderWorkspace(event?.detail?.animatePanel);
   });
 })();

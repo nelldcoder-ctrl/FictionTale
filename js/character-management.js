@@ -744,7 +744,7 @@
   }
 
   function renderNotesPanel(character) {
-    return panel("notes", "Creator Notes", "Private reminders and development ideas. These notes are never intended for FictionCinema.",
+    return panel("notes", "Creator Notes", "Private reminders and development ideas. These notes are not included in public exports.",
       textArea("character-creator-notes", "Private character notes", character && character.creatorNotes, { optional: true, wide: true, rows: 10, placeholder: "Ideas to revisit, unresolved details, or reminders for future scenes." }));
   }
 
