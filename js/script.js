@@ -272,7 +272,7 @@
       let suppressNextClick = false;
 
       function itemAtClientX(clientX) {
-        const items = Array.from(track.querySelectorAll(".mobile-pill-item"));
+        const items = Array.from(track.querySelectorAll(".mobile-pill-item:not(.is-disabled)"));
         if (!items.length) return null;
         for (const item of items) {
           const rect = item.getBoundingClientRect();
@@ -376,10 +376,139 @@
     isSystemDefault: function () { return !readSavedTheme(); }
   };
 
+  function confirmDialog(message, options) {
+    const dialog = document.getElementById("app-confirm-dialog");
+    if (!dialog) return Promise.resolve(window.confirm(message));
+    const titleEl = document.getElementById("app-confirm-title");
+    const messageEl = document.getElementById("app-confirm-message");
+    const okBtn = document.getElementById("app-confirm-ok");
+    const cancelBtn = document.getElementById("app-confirm-cancel");
+    if (titleEl) titleEl.textContent = (options && options.title) || "Confirm action";
+    if (messageEl) messageEl.textContent = message || "";
+    if (okBtn) okBtn.textContent = (options && options.confirmLabel) || "Confirm";
+    if (cancelBtn) cancelBtn.textContent = (options && options.cancelLabel) || "Cancel";
+
+    return new Promise(function (resolve) {
+      let settled = false;
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        if (okBtn) okBtn.removeEventListener("click", onOk);
+        if (cancelBtn) cancelBtn.removeEventListener("click", onCancel);
+        dialog.removeEventListener("close", onClose);
+        closeDialog(dialog);
+        resolve(result);
+      }
+      function onOk() { finish(true); }
+      function onCancel() { finish(false); }
+      function onClose() { finish(false); }
+      if (okBtn) okBtn.addEventListener("click", onOk);
+      if (cancelBtn) cancelBtn.addEventListener("click", onCancel);
+      dialog.addEventListener("close", onClose);
+      if (!dialog.open) dialog.showModal();
+    });
+  }
+
+  function promptDialog(message, defaultValue, options) {
+    const dialog = document.getElementById("app-prompt-dialog");
+    if (!dialog) return Promise.resolve(window.prompt(message, defaultValue));
+    const form = document.getElementById("app-prompt-form");
+    const titleEl = document.getElementById("app-prompt-title");
+    const messageEl = document.getElementById("app-prompt-message");
+    const input = document.getElementById("app-prompt-input");
+    const okBtn = document.getElementById("app-prompt-ok");
+    const cancelBtn = document.getElementById("app-prompt-cancel");
+    if (titleEl) titleEl.textContent = (options && options.title) || "Enter value";
+    if (messageEl) messageEl.textContent = message || "";
+    if (okBtn) okBtn.textContent = (options && options.confirmLabel) || "OK";
+    if (input) input.value = defaultValue == null ? "" : String(defaultValue);
+
+    return new Promise(function (resolve) {
+      let settled = false;
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        if (form) form.removeEventListener("submit", onSubmit);
+        if (cancelBtn) cancelBtn.removeEventListener("click", onCancel);
+        dialog.removeEventListener("close", onClose);
+        closeDialog(dialog);
+        resolve(result);
+      }
+      function onSubmit(event) {
+        event.preventDefault();
+        finish(input ? input.value : "");
+      }
+      function onCancel() { finish(null); }
+      function onClose() { finish(null); }
+      if (form) form.addEventListener("submit", onSubmit);
+      if (cancelBtn) cancelBtn.addEventListener("click", onCancel);
+      dialog.addEventListener("close", onClose);
+      if (!dialog.open) dialog.showModal();
+      if (input) input.select();
+    });
+  }
+
+  function installQuickSwitch() {
+    const dialog = document.getElementById("quick-switch-dialog");
+    const openBtn = document.getElementById("workspace-quick-jump-open");
+    const closeBtn = document.getElementById("quick-switch-close");
+    const input = document.getElementById("quick-switch-input");
+    const list = document.getElementById("quick-switch-list");
+    if (!dialog || !list) return;
+
+    function openPalette() {
+      if (input) input.value = "";
+      list.querySelectorAll(".quick-switch-item").forEach(function (item) {
+        item.hidden = false;
+      });
+      if (!dialog.open) dialog.showModal();
+      if (input) input.focus();
+    }
+
+    if (openBtn) openBtn.addEventListener("click", openPalette);
+    if (closeBtn) closeBtn.addEventListener("click", function () { closeDialog(dialog); });
+
+    if (input) {
+      input.addEventListener("input", function () {
+        const q = input.value.trim().toLowerCase();
+        list.querySelectorAll(".quick-switch-item").forEach(function (item) {
+          const text = item.textContent.toLowerCase();
+          item.hidden = Boolean(q) && !text.includes(q);
+        });
+      });
+    }
+
+    list.addEventListener("click", function (event) {
+      const actionBtn = event.target.closest("[data-quick-action]");
+      if (actionBtn && actionBtn.dataset.quickAction === "toggle-theme") {
+        toggleTheme();
+        closeDialog(dialog);
+        return;
+      }
+      const link = event.target.closest("[data-quick-jump]");
+      if (link) {
+        closeDialog(dialog);
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (dialog.open) {
+          closeDialog(dialog);
+        } else {
+          openPalette();
+        }
+      }
+    });
+  }
+
   window.FictionTaleUI = {
     closeDialog: closeDialog,
     hidePopover: hidePopover,
-    syncMobilePills: syncAllMobilePills
+    syncMobilePills: syncAllMobilePills,
+    confirmDialog: confirmDialog,
+    promptDialog: promptDialog
   };
 
   applyThemeState();
@@ -404,6 +533,7 @@
     applyThemeState();
     installDialogEnhancements();
     installPopoverFallback();
+    installQuickSwitch();
     bindMobilePillGestures();
     syncAllMobilePills();
 
