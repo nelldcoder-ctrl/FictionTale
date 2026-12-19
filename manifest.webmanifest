@@ -2,6 +2,7 @@
   "name": "FictionTale",
   "short_name": "FictionTale",
   "description": "Create original stories, memorable characters, and fictional worlds with FictionTale.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

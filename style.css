@@ -998,6 +998,37 @@ select:focus-visible {
   filter: brightness(1.08);
 }
 
+/* PWA install action: same pill geometry as the primary CTA, outline only. */
+.button-install {
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.button-install:hover {
+  border-color: var(--color-accent);
+  background: var(--color-glow);
+  color: var(--color-text);
+}
+
+.button-install:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.button-install[hidden] {
+  display: none;
+}
+
+.pwa-install-dialog {
+  width: min(92vw, 28rem);
+  padding: 0;
+}
+
+.pwa-install-dialog .app-prompt-dialog__content {
+  padding: 1.5rem;
+}
+
 .button-secondary {
   border: 1px solid var(--color-border-strong);
   background: var(--color-elevated);
@@ -7699,6 +7730,18 @@ dialog.app-dialog::backdrop {
     color: var(--mobile-pill-active-text);
   }
 
+  .mobile-pill-item.is-disabled,
+  .mobile-pill-item[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+    filter: saturate(0.4);
+  }
+
+  .mobile-pill-item.is-disabled:active,
+  .mobile-pill-item[aria-disabled="true"]:active {
+    transform: none;
+  }
+
   .mobile-pill-track:has(.is-drag-target) .mobile-pill-item.is-active:not(.is-drag-target) {
     color: var(--mobile-pill-item-text);
   }
@@ -9949,5 +9992,127 @@ dialog.app-dialog::backdrop {
 
   .settings-dl dd {
     text-align: left;
+  }
+}
+
+/* ==========================================================================
+   Quick Switch Palette & Shared Confirm / Prompt Dialogs
+   ========================================================================== */
+.workspace-quick-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
+  color: var(--color-muted);
+  padding: 0.42rem 0.75rem;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color var(--transition-short), color var(--transition-short);
+}
+
+.workspace-quick-jump:hover,
+.workspace-quick-jump:focus-visible {
+  border-color: var(--color-focus);
+  color: var(--color-text);
+}
+
+.workspace-quick-jump svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.workspace-quick-jump kbd {
+  border: 1px solid var(--color-border);
+  border-radius: 0.35rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 0.08rem 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.quick-switch-dialog__content,
+.app-confirm-dialog__content,
+.app-prompt-dialog__content {
+  display: grid;
+  gap: 0.85rem;
+  width: min(92vw, 30rem);
+}
+
+.quick-switch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.quick-switch-search input,
+.app-prompt-dialog__content input {
+  width: 100%;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.65rem;
+  background: var(--color-elevated);
+  color: var(--color-text);
+  padding: 0.65rem 0.85rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+}
+
+.quick-switch-list {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.quick-switch-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: var(--color-text);
+  padding: 0.6rem 0.75rem;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.quick-switch-item small {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.quick-switch-item:hover,
+.quick-switch-item:focus-visible {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.app-confirm-dialog__actions,
+.app-prompt-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 640px) {
+  .workspace-quick-jump span,
+  .workspace-quick-jump kbd {
+    display: none;
   }
 }

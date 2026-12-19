@@ -420,7 +420,70 @@
     }).join("");
   }
 
+  // ---- Mobile "Workspace" pill availability ----
+  // The Workspace pill is only usable once at least one non-archived project
+  // exists (created manually, from a sample template, or imported). It opens
+  // the most recently opened project, falling back to the most recently
+  // updated or created one.
+  function timeValue(value) {
+    const time = Date.parse(value || "");
+    return Number.isNaN(time) ? 0 : time;
+  }
+
+  function recentProject() {
+    const available = projects.filter(function (project) { return !project.archivedAt; });
+    if (!available.length) return null;
+    return available.slice().sort(function (a, b) {
+      return (timeValue(b.lastOpenedAt) - timeValue(a.lastOpenedAt)) ||
+        (timeValue(b.updatedAt) - timeValue(a.updatedAt)) ||
+        (timeValue(b.createdAt) - timeValue(a.createdAt));
+    })[0];
+  }
+
+  function syncWorkspaceAvailability() {
+    const link = document.querySelector('#mobile-pill-app [data-pill-route="workspace"]');
+    if (!link) return;
+    const target = recentProject();
+    const enabled = Boolean(target);
+
+    link.classList.toggle("is-disabled", !enabled);
+    if (enabled) {
+      link.setAttribute("href", "#project-overview");
+      link.removeAttribute("aria-disabled");
+      link.removeAttribute("tabindex");
+      link.removeAttribute("title");
+      link.dataset.projectId = target.id;
+      link.setAttribute("aria-label", "Workspace: " + target.name);
+    } else {
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+      link.setAttribute("tabindex", "-1");
+      link.setAttribute("title", "Create a project or use a template to unlock Workspace");
+      link.removeAttribute("aria-label");
+      delete link.dataset.projectId;
+    }
+    window.requestAnimationFrame(function () {
+      window.FictionTaleUI?.syncMobilePills();
+    });
+  }
+
+  function bindWorkspacePill() {
+    const link = document.querySelector('#mobile-pill-app [data-pill-route="workspace"]');
+    if (!link) return;
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      const target = recentProject();
+      if (!target) {
+        syncWorkspaceAvailability();
+        showStatus("Create a project or use a template to unlock Workspace.");
+        return;
+      }
+      openProject(target.id);
+    });
+  }
+
   function renderLibrary() {
+    syncWorkspaceAvailability();
     updateFilterOptions();
     const search = document.querySelector("#project-search").value.trim().toLowerCase();
     const filter = document.querySelector("#project-filter").value;
@@ -538,6 +601,7 @@
     });
     if (write(PROJECTS_KEY, normalizeProjects(next))) {
       projects = normalizeProjects(next);
+      syncWorkspaceAvailability();
       return true;
     }
     return false;
@@ -1368,6 +1432,13 @@
       location.hash.startsWith("#project-planning") ||
       location.hash.startsWith("#project-settings");
 
+    if (workspaceRoute && !recentProject()) {
+      // No project exists (or all are archived): the workspace is unavailable.
+      window.history.replaceState(null, "", "#projects");
+      syncRoute();
+      return;
+    }
+
     const routeKind = workspaceRoute ? "workspace" : projectRoute ? "library" : "landing";
     const routeChanged = hasSyncedInitialRoute && routeKind !== lastRouteKind;
 
@@ -1478,6 +1549,8 @@
     await initializeProjects();
     renderSamples();
     bindEvents();
+    bindWorkspacePill();
+    syncWorkspaceAvailability();
     syncRoute();
     window.addEventListener("hashchange", syncRoute);
   });
