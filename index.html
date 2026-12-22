@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff3de">
+    <script>
+      (function () {
+        var key = "fictiontale-next-theme";
+        var saved = null;
+        try {
+          var raw = localStorage.getItem(key);
+          if (raw === "light" || raw === "dark") saved = raw;
+        } catch (e) {}
+        var csMeta = document.querySelector('meta[name="color-scheme"]');
+        if (csMeta) csMeta.content = saved || "light dark";
+        var resolved = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = resolved;
+        var tcMeta = document.querySelector('meta[name="theme-color"]');
+        if (tcMeta) tcMeta.content = resolved === "dark" ? "#121110" : "#fff3de";
+      })();
+    </script>
+    <meta
+      name="description"
+      content="Create original stories, memorable characters, and fictional worlds with FictionTale."
+    >
+    <title>FictionTale — Create Worlds, Share Stories, Step Inside</title>
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="FictionTale">
+    <meta property="og:title" content="FictionTale — Create Worlds, Share Stories, Step Inside">
+    <meta
+      property="og:description"
+      content="Create original stories, memorable characters, and fictional worlds with FictionTale."
+    >
+
+    <link rel="icon" href="assets/images/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+
+    <script>
+      // The web app manifest is only linked over HTTP(S). Browsers block
+      // manifest requests from file:// pages (CORS), which logs console
+      // errors when the project is opened by double-clicking index.html.
+      (function () {
+        if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return;
+        var manifest = document.createElement("link");
+        manifest.rel = "manifest";
+        manifest.href = "manifest.webmanifest";
+        document.head.appendChild(manifest);
+      })();
+    </script>
+
+    <script>
+      // Preload fonts only when served over HTTP(S). Firefox can otherwise
+      // report unused file:// font preloads while the project is opened locally.
+      (function () {
+        if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return;
+
+        [
+          "fonts/karla-600-normal.woff2",
+          "fonts/karla-400-normal.woff2",
+          "fonts/eb-garamond-400-italic.woff2"
+        ].forEach(function (fontUrl) {
+          var preload = document.createElement("link");
+          preload.rel = "preload";
+          preload.href = fontUrl;
+          preload.as = "font";
+          preload.type = "font/woff2";
+          preload.crossOrigin = "anonymous";
+          document.head.appendChild(preload);
+        });
+      })();
+    </script>
+    <link rel="stylesheet" href="style.css">
+
+    <script src="js/app-version.js" defer></script>
+    <script src="js/file-storage.js" defer></script>
+    <script src="js/script.js" defer></script>
+    <script src="js/project-library.js" defer></script>
+    <script src="js/project-overview.js" defer></script>
+    <script src="js/character-management.js" defer></script>
+    <script src="js/character-development.js" defer></script>
+    <script src="js/worldbuilding.js" defer></script>
+    <script src="js/planning.js" defer></script>
+    <script src="js/story-library.js" defer></script>
+    <script src="js/settings.js" defer></script>
+    <script src="js/pwa-install.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="page-shell" id="landing-page">
+      <header class="site-header landing-view-only">
+        <a class="brand" href="#landing-page" aria-label="FictionTale home">
+          <span class="brand__logo" data-show="light">
+            <img
+              class="brand__word"
+              src="assets/images/banner.svg"
+              width="1920"
+              height="1080"
+              decoding="async"
+              alt="FictionTale"
+            >
+            <img
+              class="brand__mark"
+              src="assets/images/banner.svg"
+              width="1920"
+              height="1080"
+              decoding="async"
+              alt=""
+            >
+          </span>
+          <span class="brand__logo" data-show="dark">
+            <img
+              class="brand__word"
+              src="assets/images/banner-alternative.svg"
+              width="1920"
+              height="1080"
+              decoding="async"
+              alt="FictionTale"
+            >
+            <img
+              class="brand__mark"
+              src="assets/images/banner-alternative.svg"
+              width="1920"
+              height="1080"
+              decoding="async"
+              alt=""
+            >
+          </span>
+        </a>
+        <div class="header-actions">
+          <a class="button button-primary header-cta" href="#projects">Open Studio</a>
+          <button class="button button-install" id="install-app-button" type="button" hidden>
+            Install App
+          </button>
+          <button
+            class="theme-toggle"
+            id="theme-toggle"
+            type="button"
+            data-theme-toggle
+            aria-label="Switch to dark mode"
+          >
+            <img class="theme-toggle__icon" data-show="light" src="assets/images/Darkmode-button.svg" width="72" height="72" alt="">
+            <img class="theme-toggle__icon" data-show="dark" src="assets/images/Lightmode-button.svg" width="72" height="72" alt="">
+          </button>
+          <span class="visually-hidden" id="theme-status" role="status" aria-live="polite"></span>
+        </div>
+      </header>
+
+      <main class="main-content landing-view-only" id="main">
+        <section class="hero" aria-labelledby="hero-title">
+          <h1 id="hero-title" tabindex="-1">Create Worlds, Share Stories, Step Inside</h1>
+          <p class="hero__introduction">
+            <span>Bring your own creative ideas to life.</span>
+            <span>Develop original stories, memorable characters, and worlds waiting to be explored.</span>
+          </p>
+        </section>
+
+        <section class="destinations" aria-label="Choose a FictionTale experience">
+          <a
+            class="destination-card"
+            href="#projects"
+            aria-label="Enter Creative Studio: create and develop stories, characters, and fictional worlds."
+          >
+            <img src="assets/images/CreativeStudio-banner.png" width="1920" height="1080" fetchpriority="high" decoding="async" alt="">
+            <span class="destination-card__action">
+              <span>Enter Creative Studio</span>
+              <svg class="destination-card__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </span>
+          </a>
+        </section>
+
+        <section class="accordion-list" aria-label="Explore FictionTale">
+
+          <details class="accordion-item">
+            <summary>
+              <span class="accordion-item__indicator" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+              <span>From imagination to experience</span>
+            </summary>
+            <div class="accordion-item__content">
+              <ol>
+                <li>Start a project and capture an idea as a story, character, or place.</li>
+                <li>Develop the project with writing, cast, worldbuilding, and planning tools.</li>
+              </ol>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span class="accordion-item__indicator" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+              <span>Explore the features</span>
+            </summary>
+            <div class="accordion-item__content">
+              <p>Keep the tools for your fictional worlds together:</p>
+              <ul>
+                <li>Stories, chapters, and writing tools.</li>
+                <li>Character profiles, casts, and relationships.</li>
+                <li>Places, world entries, and lore.</li>
+                <li>Series, timelines, and planning tools.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span class="accordion-item__indicator" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+              <span>Getting Started</span>
+            </summary>
+            <div class="accordion-item__content">
+              <p>Choose a resource and take your first step:</p>
+              <ul class="resource-list">
+                <li>
+                  <a
+                    class="text-link"
+                    href="content/tutorial/creativestudio-quick-start.md"
+                  >
+                    Creative Studio Quick Start
+                  </a>
+                </li>
+                <li>
+                  <a class="text-link" href="content/tutorial/creativestudio-detailed-guide.md">
+                    Creative Studio Detailed Guide
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="accordion-item">
+            <summary>
+              <span class="accordion-item__indicator" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+              <span>Latest Updates</span>
+            </summary>
+            <div class="accordion-item__content">
+              <div class="latest-update">
+                <p class="latest-update__meta">Version 2.1 — December 2, 2026</p>
+                <ul class="update-list">
+                  <li>Prepared versioned app-shell caching metadata (offline Service Worker is not yet active in this repository).</li>
+                  <li>Updated landing page resource links to use local tutorials and changelog files.</li>
+                </ul>
+                <p class="updates-empty" hidden>No project updates are available yet.</p>
+                <a class="text-link" href="content/changelogs.md">
+                  View the full changelog
+                </a>
+              </div>
+            </div>
+          </details>
+        </section>
+      </main>
+
+      <main class="project-library-view" id="project-library" hidden>
+        <header class="project-library-header" aria-label="Project Library navigation">
+          <a class="brand project-library-brand" href="#landing-page" aria-label="FictionTale home">
+            <span class="brand__logo" data-show="light">
+              <img class="brand__word" src="assets/images/banner.svg" width="1920" height="1080" decoding="async" alt="FictionTale">
+              <img class="brand__mark" src="assets/images/banner.svg" width="1920" height="1080" decoding="async" alt="">
+            </span>
+            <span class="brand__logo" data-show="dark">
+              <img class="brand__word" src="assets/images/banner-alternative.svg" width="1920" height="1080" decoding="async" alt="FictionTale">
+              <img class="brand__mark" src="assets/images/banner-alternative.svg" width="1920" height="1080" decoding="async" alt="">
+            </span>
+          </a>
+          <nav class="project-library-nav" aria-label="Project Library actions">
+            <a class="project-nav-link" href="#landing-page">Landing Page</a>
+            <button class="button button-secondary" id="import-project-open" type="button">Import project</button>
+            <button class="button button-secondary" id="export-library-open" type="button">Export library</button>
+            <button class="button button-primary" id="new-project-open" type="button" aria-expanded="false" aria-controls="new-project-panel">New project</button>
+          </nav>
+          <button class="theme-toggle" id="project-theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode">
+            <img class="theme-toggle__icon" data-show="light" src="assets/images/Darkmode-button.svg" width="72" height="72" alt="">
+            <img class="theme-toggle__icon" data-show="dark" src="assets/images/Lightmode-button.svg" width="72" height="72" alt="">
+          </button>
+          <span class="visually-hidden" id="project-theme-status" role="status" aria-live="polite"></span>
+          <input class="visually-hidden" id="import-project-file" type="file" accept=".json,application/json" aria-label="Choose a FictionTale project file">
+        </header>
+
+        <section class="project-introduction" aria-labelledby="project-library-title">
+          <h1 id="project-library-title" tabindex="-1">Your creative project library</h1>
+          <p>Organize your stories, characters, worlds, and creative work in one welcoming space.</p>
+        </section>
+
+        <form class="new-project-panel" id="new-project-panel" hidden>
+          <div class="new-project-heading">
+            <div>
+              <h2>Create a project</h2>
+            </div>
+            <button class="icon-button" id="new-project-close" type="button" aria-label="Close new project form">×</button>
+          </div>
+          <div class="new-project-fields">
+            <label>Project name
+              <input id="project-name" name="name" maxlength="80" required placeholder="e.g. The Glass Orchard">
+            </label>
+            <label>Genre
+              <input id="project-genre" name="genre" maxlength="60" placeholder="e.g. Fantasy, mystery">
+            </label>
+            <label class="new-project-description">Description
+              <textarea id="project-description" name="description" maxlength="300" rows="3" placeholder="A short note to help you find your way back."></textarea>
+            </label>
+            <label>Tags
+              <input id="project-tags" name="tags" maxlength="200" placeholder="fantasy, book one, drafting">
+            </label>
+            <label>Cover image URL
+              <input id="project-cover" name="cover" type="text" inputmode="url" placeholder="https://example.com/cover.jpg">
+            </label>
+          </div>
+          <div class="new-project-actions">
+            <button class="button button-secondary" id="new-project-cancel" type="button">Cancel</button>
+            <button class="button button-primary" type="submit">Create project</button>
+          </div>
+        </form>
+
+        <section class="project-section featured-project-section" aria-labelledby="continue-project-title">
+          <div class="section-heading">
+            <h2 id="continue-project-title">Continue where you left off</h2>
+          </div>
+          <div id="featured-project"></div>
+        </section>
+
+        <section class="project-section" aria-labelledby="all-projects-title">
+          <div class="section-heading project-section-heading">
+            <div>
+              <h2 id="all-projects-title">All projects <span id="all-projects-count"></span></h2>
+            </div>
+            <div class="project-tools" role="search">
+              <label class="project-search">
+                <svg class="project-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <span class="visually-hidden">Search projects</span>
+                <input id="project-search" type="search" placeholder="Find a project…" autocomplete="off">
+              </label>
+              <label>
+                <span class="visually-hidden">Filter projects by genre</span>
+                <select id="project-filter">
+                  <option value="">All categories</option>
+                </select>
+              </label>
+              <label>
+                <span class="visually-hidden">Sort projects</span>
+                <select id="project-sort">
+                  <option value="recent">Recently opened</option>
+                  <option value="updated">Recently updated</option>
+                  <option value="name">Name A–Z</option>
+                  <option value="created">Date created</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="project-card-grid" id="project-card-grid"></div>
+          <div class="project-empty hidden" id="project-empty">
+            <span class="project-empty-mark" aria-hidden="true">✦</span>
+            <h3>Your next story starts here.</h3>
+            <p>Create a project or choose a sample to begin.</p>
+            <button class="button button-primary" type="button" data-open-new-project>Create a project</button>
+          </div>
+        </section>
+
+        <section class="project-section sample-project-section" aria-labelledby="sample-projects-title">
+          <div class="section-heading">
+            <h2 id="sample-projects-title">Explore sample projects</h2>
+          </div>
+          <p class="sample-project-intro">Open an editable copy. The original sample will remain unchanged.</p>
+          <div class="project-card-grid sample-card-grid" id="sample-project-grid"></div>
+        </section>
+
+        <details class="archived-project-section" id="archived-project-section">
+          <summary>
+            <span class="archived-summary-label">
+              <span class="accordion-item__indicator" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+              <span>Archived projects</span>
+            </span>
+            <span class="archived-count-badge" id="archived-project-count">0</span>
+          </summary>
+          <div class="archived-project-body">
+            <div class="project-card-grid" id="archived-project-grid"></div>
+            <p class="project-empty archived-empty hidden" id="archived-project-empty">Archived projects will appear here.</p>
+          </div>
+        </details>
+
+        <div class="project-status" id="project-status" role="status" aria-live="polite"></div>
+      </main>
+
+      <main class="project-workspace" id="project-workspace" hidden>
+        <aside class="workspace-sidebar" id="workspace-sidebar" aria-label="Project workspace navigation">
+          <a class="workspace-brand" href="#landing-page" aria-label="FictionTale home">
+            <img data-show="light" src="assets/images/icon.svg" width="72" height="72" alt="">
+            <img data-show="dark" src="assets/images/icon-alternative.png" width="300" height="300" alt="">
+            <span>FictionTale</span>
+          </a>
+
+          <nav class="workspace-navigation" id="workspace-navigation" aria-label="Project modules">
+            <a class="workspace-nav-link is-active" href="#project-overview" data-workspace-page="overview" aria-current="page">
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg></span><span>Project Overview</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-stories" data-workspace-page="stories">
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5ZM12 6.5v13"/></svg></span><span>Stories</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-characters" data-workspace-page="characters">
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span><span>Characters</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-worldbuilding" data-workspace-page="worldbuilding">
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span>World Building</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-planning" data-workspace-page="planning">
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.5h2M12 16.5h2"/></svg></span><span>Planning</span>
+            </a>
+            <a class="workspace-nav-link" href="#project-settings" data-workspace-page="settings">
+              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a2 2 0 0 0 .4 2.2l.1.1-1.8 1.8-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.8V20H11v-.6a2 2 0 0 0-1.2-1.8 2 2 0 0 0-2.2.4l-.1.1-1.8-1.8.1-.1A2 2 0 0 0 6 13.9 2 2 0 0 0 4.2 13H3v-2h1.2A2 2 0 0 0 6 9.9a2 2 0 0 0-.4-2.2l-.1-.1 1.8-1.8.1.1a2 2 0 0 0 2.2.4A2 2 0 0 0 10.8 4V3h2v1.1A2 2 0 0 0 14 5.3a2 2 0 0 0 2.2-.4l.1-.1 1.8 1.8-.1.1A2 2 0 0 0 17.6 9a2 2 0 0 0 1.8 1.2H21v2h-1.6A2 2 0 0 0 17.6 13z"/></svg></span><span>Settings</span>
+            </a>
+          </nav>
+
+          <div class="workspace-sidebar-footer">
+            <button class="theme-switch" id="workspace-theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" data-theme-switch>
+              <img class="theme-switch__icon" src="assets/images/Lightmode-button.svg" width="72" height="72" alt="">
+              <img class="theme-switch__icon" src="assets/images/Darkmode-button.svg" width="72" height="72" alt="">
+              <span class="theme-switch__thumb" aria-hidden="true"></span>
+            </button>
+            <p class="workspace-version" data-app-version>Version 2.1</p>
+          </div>
+        </aside>
+
+        <div class="workspace-content">
+          <header class="workspace-header">
+            <a class="workspace-back" href="#projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Project Library</span></a>
+            <label class="workspace-project-picker">
+              <span class="visually-hidden">Active project</span>
+              <svg class="picker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.5h8.8A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>
+              <select id="workspace-project-select"></select>
+              <span class="picker-chevron" aria-hidden="true"></span>
+            </label>
+            <button class="workspace-quick-jump" id="workspace-quick-jump-open" type="button" aria-haspopup="dialog" aria-controls="quick-switch-dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span>Jump to…</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <span class="workspace-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>
+            </span>
+          </header>
+
+          <section class="workspace-overview" id="workspace-overview-panel" aria-labelledby="workspace-project-title">
+            <div class="overview-top-grid">
+              <article class="project-identity-banner" id="workspace-banner">
+                <img id="workspace-cover" alt="" hidden>
+                <div class="project-identity-shade"></div>
+                <div class="project-identity-content">
+                  <span class="project-identity-label">Active Project</span>
+                  <h1 id="workspace-project-title" tabindex="-1">Project name</h1>
+                  <p id="workspace-project-description"></p>
+                  <div class="project-identity-meta">
+                    <span class="meta-item" id="workspace-project-genre-item">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14M5 19l7-7"/></svg>
+                      <span id="workspace-project-genre"></span>
+                    </span>
+                    <span class="meta-item" id="workspace-project-edited-item">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+                      <span id="workspace-project-edited"></span>
+                    </span>
+                  </div>
+                  <button class="workspace-continue" id="workspace-continue" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>
+                    <span>Continue Working</span>
+                  </button>
+                </div>
+              </article>
+
+              <aside class="project-progress-panel" aria-labelledby="project-progress-title">
+                <h2 id="project-progress-title">Project Progress</h2>
+                <div class="progress-body">
+                  <div class="progress-ring" id="project-progress-ring" role="img" aria-label="Project progress: 0% complete">
+                    <span id="project-progress-percent">0%</span>
+                  </div>
+                  <table class="progress-table">
+                    <thead>
+                      <tr><th scope="col">Milestone</th><th scope="col">Completion condition</th></tr>
+                    </thead>
+                    <tbody id="project-progress-milestones"></tbody>
+                  </table>
+                </div>
+              </aside>
+            </div>
+
+            <section class="creative-tools-section" aria-labelledby="creative-tools-title">
+              <div class="creative-tools-heading">
+                <svg class="sparkle-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3c.8 4.8 2.2 6.2 7 7-4.8.8-6.2 2.2-7 7-.8-4.8-2.2-6.2-7-7 4.8-.8 6.2-2.2 7-7ZM18.5 14.5c.4 2.2 1 2.8 3 3.2-2 .4-2.6 1-3 3.3-.4-2.3-1-2.9-3-3.3 2-.4 2.6-1 3-3.2Z"/></svg>
+                <div>
+                  <h2 id="creative-tools-title">Creative Tools</h2>
+                  <p>Bring your story to life with FictionTale's creative tools.</p>
+                </div>
+              </div>
+              <div class="creative-tools-layout">
+                <div class="creative-tool-grid">
+                  <a class="creative-tool-card" href="#project-stories" data-workspace-link="stories">
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5ZM12 6.5v13"/></svg></span>
+                    <span class="creative-tool-text"><strong>Stories</strong><small>Write and organize your story</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-worldbuilding" data-workspace-link="worldbuilding">
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+                    <span class="creative-tool-text"><strong>World Building</strong><small>Build your imaginative world</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-characters" data-workspace-link="characters">
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>
+                    <span class="creative-tool-text"><strong>Characters</strong><small>Create memorable characters</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-planning" data-workspace-link="planning">
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.5h2M12 16.5h2"/></svg></span>
+                    <span class="creative-tool-text"><strong>Planning</strong><small>Plan how your stories will unfold</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
+                  </a>
+                  <a class="creative-tool-card" href="#project-settings" data-workspace-link="settings">
+                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a2 2 0 0 0 .4 2.2l.1.1-1.8 1.8-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.8V20H11v-.6a2 2 0 0 0-1.2-1.8 2 2 0 0 0-2.2.4l-.1.1-1.8-1.8.1-.1A2 2 0 0 0 6 13.9 2 2 0 0 0 4.2 13H3v-2h1.2A2 2 0 0 0 6 9.9a2 2 0 0 0-.4-2.2l-.1-.1 1.8-1.8.1.1a2 2 0 0 0 2.2.4A2 2 0 0 0 10.8 4V3h2v1.1A2 2 0 0 0 14 5.3a2 2 0 0 0 2.2-.4l.1-.1 1.8 1.8-.1.1A2 2 0 0 0 17.6 9a2 2 0 0 0 1.8 1.2H21v2h-1.6A2 2 0 0 0 17.6 13z"/></svg></span>
+                    <span class="creative-tool-text"><strong>Settings</strong><small>Customize your project</small></span>
+                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
+                  </a>
+                </div>
+
+                <aside class="quick-actions-panel" aria-labelledby="quick-actions-title">
+                  <h2 id="quick-actions-title">Quick Actions</h2>
+                  <button class="quick-action quick-action--primary" id="workspace-new-story" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    <span>New story</span>
+                  </button>
+                  <button class="quick-action" id="workspace-export" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>
+                    <span>Export Project</span>
+                  </button>
+                  <button class="quick-action" id="workspace-import" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/></svg>
+                    <span class="quick-action__text"><span>Import Content</span><small>Import supported JSON collections.</small></span>
+                  </button>
+                  <input class="visually-hidden" id="workspace-import-file" type="file" accept=".json,application/json" aria-label="Choose supported FictionTale content JSON">
+                  <a class="quick-action" href="#projects">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+                    <span class="quick-action__text"><span>View Library</span><small>Return to all projects.</small></span>
+                  </a>
+                </aside>
+              </div>
+            </section>
+
+            <div class="overview-bottom-grid">
+              <section class="recent-activity-panel" aria-labelledby="recent-activity-title">
+                <h2 id="recent-activity-title">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>
+                  Recent Activity
+                </h2>
+                <ol class="activity-list" id="workspace-recent-activity"></ol>
+              </section>
+
+              <aside class="inspiration-panel" aria-labelledby="inspiration-title">
+                <div class="inspiration-copy">
+                  <h2 id="inspiration-title">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.6 1 1.2 1 2.1h5c0-.9.3-1.5 1-2.1A6 6 0 0 0 12 3Z"/></svg>
+                    Need Inspiration?
+                  </h2>
+                  <p>Explore sample projects with starter casts, maps, and chapters.</p>
+                  <a class="button button-secondary" href="#projects">Browse sample projects</a>
+                </div>
+                <div class="inspiration-art" aria-hidden="true">
+                  <svg viewBox="0 0 150 124">
+                    <rect x="14" y="94" width="112" height="24" rx="3" fill="#c9705f"/>
+                    <rect x="22" y="98" width="100" height="16" rx="1.5" fill="#fff3d9"/>
+                    <rect x="14" y="94" width="10" height="24" rx="3" fill="#a9503f"/>
+                    <rect x="26" y="70" width="104" height="24" rx="3" fill="#2f7f7a"/>
+                    <rect x="34" y="74" width="92" height="16" rx="1.5" fill="#fff3d9"/>
+                    <rect x="26" y="70" width="10" height="24" rx="3" fill="#1f5f5b"/>
+                    <rect x="10" y="46" width="110" height="24" rx="3" fill="#d8aa00"/>
+                    <rect x="18" y="50" width="98" height="16" rx="1.5" fill="#fff3d9"/>
+                    <rect x="10" y="46" width="10" height="24" rx="3" fill="#a98100"/>
+                    <rect x="30" y="22" width="96" height="24" rx="3" fill="#09164f"/>
+                    <rect x="38" y="26" width="84" height="16" rx="1.5" fill="#fff3d9"/>
+                    <rect x="30" y="22" width="10" height="24" rx="3" fill="#1d4f9f"/>
+                  </svg>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <section class="workspace-module-preview" id="workspace-module-preview" aria-labelledby="workspace-module-title" hidden>
+            <div class="workspace-module-card">
+              <div class="workspace-module-icon" id="workspace-module-icon" aria-hidden="true"></div>
+              <div class="workspace-module-body">
+                <span class="workspace-module-badge" id="workspace-module-badge">Coming in next milestone</span>
+                <h1 id="workspace-module-title" tabindex="-1">Module</h1>
+                <p class="workspace-module-summary" id="workspace-module-summary"></p>
+                <div class="workspace-module-stats" id="workspace-module-stats"></div>
+                <div class="workspace-module-actions">
+                  <a class="button button-primary" href="#project-overview">Return to Project Overview</a>
+                  <a class="button button-secondary" href="#projects">Open Project Library</a>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="character-management" id="character-management-workspace" aria-labelledby="character-management-title" hidden></section>
+          <section class="character-development" id="character-development-workspace" aria-labelledby="character-development-title" hidden></section>
+          <section class="worldbuilding" id="worldbuilding-workspace" aria-labelledby="worldbuilding-title" hidden></section>
+          <section class="planning-workspace" id="planning-workspace" aria-labelledby="planning-title" hidden></section>
+          <section class="settings-workspace" id="settings-workspace" aria-labelledby="settings-title" hidden></section>
+
+          <section class="story-library" id="story-library" aria-labelledby="story-library-title" hidden>
+            <header class="story-library-header">
+              <div>
+                <p class="story-library-eyebrow">Creative writing</p>
+                <h1 id="story-library-title" tabindex="-1">Story Library</h1>
+                <p class="story-library-introduction">Shape your manuscripts, track each chapter, and return to the page already in progress.</p>
+              </div>
+              <button class="button button-primary" id="story-create-open" type="button">New story</button>
+            </header>
+
+            <div id="story-library-content">
+              <article class="story-featured" id="story-featured"></article>
+
+              <section class="story-active-section" aria-labelledby="story-active-title">
+                <div class="story-section-heading">
+                  <h2 id="story-active-title">Active Projects</h2>
+                  <div class="story-view-controls" aria-label="Story presentation">
+                    <button class="story-view-button is-active" type="button" data-story-view="grid" aria-label="Grid view" aria-pressed="true">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    </button>
+                    <button class="story-view-button" type="button" data-story-view="list" aria-label="List view" aria-pressed="false">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r=".75"/><circle cx="3.5" cy="12" r=".75"/><circle cx="3.5" cy="18" r=".75"/></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="story-library-controls" role="search">
+                  <label class="story-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <span class="visually-hidden">Search stories</span>
+                    <input id="story-search" type="search" placeholder="Search stories..." autocomplete="off">
+                  </label>
+                  <label>
+                    <span class="visually-hidden">Filter stories by status</span>
+                    <select id="story-status-filter">
+                      <option value="">All statuses</option>
+                      <option value="drafting">Drafting</option>
+                      <option value="outline">Outlining</option>
+                      <option value="paused">Paused</option>
+                      <option value="complete">Complete</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span class="visually-hidden">Sort stories</span>
+                    <select id="story-sort">
+                      <option value="edited">Recently edited</option>
+                      <option value="title">Title A–Z</option>
+                      <option value="chapters">Most chapters</option>
+                      <option value="words">Longest manuscript</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="story-card-grid" id="story-card-grid"></div>
+                <div class="story-empty" id="story-empty" hidden>
+                  <span class="story-empty-mark" aria-hidden="true">f.</span>
+                  <h3>Your first story starts here</h3>
+                  <p>Create a manuscript record and begin organizing the story.</p>
+                  <button class="button button-primary" id="story-empty-create" type="button">Create a story</button>
+                </div>
+              </section>
+
+              <section class="story-recently-deleted" id="story-recently-deleted" aria-labelledby="story-deleted-title" hidden>
+                <details>
+                  <summary>
+                    <span id="story-deleted-title">Recently Deleted</span>
+                    <span class="story-deleted-count" id="story-deleted-count">0</span>
+                  </summary>
+                  <div class="story-deleted-list" id="story-deleted-list"></div>
+                </details>
+              </section>
+            </div>
+
+            <section class="story-details" id="story-details" aria-labelledby="story-details-title" hidden></section>
+          </section>
+
+          <div class="workspace-status" id="workspace-status" role="status" aria-live="polite"></div>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <a class="footer-brand" href="#landing-page" aria-label="FictionTale home">
+          <img class="footer-brand__icon" data-show="light" src="assets/images/icon.svg" width="72" height="72" loading="lazy" alt="">
+          <img class="footer-brand__icon" data-show="dark" src="assets/images/icon-alternative.png" width="300" height="300" loading="lazy" alt="">
+          <span>FictionTale</span>
+        </a>
+        <span class="site-version" data-app-version>Version 2.1</span>
+      </footer>
+
+      <nav class="mobile-pill-dock" id="mobile-pill-dock" aria-label="Mobile navigation">
+        <div class="mobile-pill-shell" id="mobile-pill-app">
+          <div class="mobile-pill-track" data-pill-track>
+            <a class="mobile-pill-item is-active" href="#landing-page" data-pill-route="landing" aria-current="page" draggable="false">
+              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg></span>
+              <span class="mobile-pill-label">Home</span>
+            </a>
+            <a class="mobile-pill-item" href="#projects" data-pill-route="library" draggable="false">
+              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></span>
+              <span class="mobile-pill-label">Library</span>
+            </a>
+            <a class="mobile-pill-item is-disabled" href="#project-overview" data-pill-route="workspace" aria-disabled="true" tabindex="-1" draggable="false">
+              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 3c.8 4.8 2.2 6.2 7 7-4.8.8-6.2 2.2-7 7-.8-4.8-2.2-6.2-7-7 4.8-.8 6.2-2.2 7-7ZM18.5 14.5c.4 2.2 1 2.8 3 3.2-2 .4-2.6 1-3 3.3-.4-2.3-1-2.9-3-3.3 2-.4 2.6-1 3-3.2Z"/></svg></span>
+              <span class="mobile-pill-label">Workspace</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="mobile-pill-shell" id="mobile-pill-workspace" hidden>
+          <div class="mobile-pill-track" data-pill-track>
+            <a class="mobile-pill-item is-active" href="#project-overview" data-workspace-page="overview" aria-current="page" draggable="false">
+              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg></span>
+              <span class="mobile-pill-label">Overview</span>
+            </a>
+            <a class="mobile-pill-item" href="#project-stories" data-workspace-page="stories" draggable="false">
+              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5ZM12 6.5v13"/></svg></span>
+              <span class="mobile-pill-label">Stories</span>
+            </a>
+            <a class="mobile-pill-item" href="#project-characters" data-workspace-page="characters" draggable="false">
+              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>
+              <span class="mobile-pill-label">Cast</span>
+            </a>
+            <a class="mobile-pill-item" href="#project-worldbuilding" data-workspace-page="worldbuilding" draggable="false">
+              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+              <span class="mobile-pill-label">World</span>
+            </a>
+            <button
+              class="mobile-pill-item"
+              id="mobile-more-trigger"
+              type="button"
+              popovertarget="mobile-workspace-more"
+              data-pill-more
+            >
+              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+              <span class="mobile-pill-label">More</span>
+            </button>
+          </div>
+          <div class="mobile-more-popover" id="mobile-workspace-more" popover="auto" aria-label="More workspace navigation">
+            <div class="mobile-more-group">
+              <a class="mobile-more-link" href="#project-planning" data-workspace-page="planning">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.5h2M12 16.5h2"/></svg>
+                <span>Planning</span>
+              </a>
+              <a class="mobile-more-link" href="#project-settings" data-workspace-page="settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a2 2 0 0 0 .4 2.2l.1.1-1.8 1.8-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.8V20H11v-.6a2 2 0 0 0-1.2-1.8 2 2 0 0 0-2.2.4l-.1.1-1.8-1.8.1-.1A2 2 0 0 0 6 13.9 2 2 0 0 0 4.2 13H3v-2h1.2A2 2 0 0 0 6 9.9a2 2 0 0 0-.4-2.2l-.1-.1 1.8-1.8.1.1a2 2 0 0 0 2.2.4A2 2 0 0 0 10.8 4V3h2v1.1A2 2 0 0 0 14 5.3a2 2 0 0 0 2.2-.4l.1-.1 1.8 1.8-.1.1A2 2 0 0 0 17.6 9a2 2 0 0 0 1.8 1.2H21v2h-1.6A2 2 0 0 0 17.6 13z"/></svg>
+                <span>Settings</span>
+              </a>
+            </div>
+            <hr class="mobile-more-divider">
+            <div class="mobile-more-group">
+              <a class="mobile-more-link" href="#projects">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+                <span>Back to Project Library</span>
+              </a>
+              <a class="mobile-more-link" href="#landing-page">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10"/></svg>
+                <span>Landing Page</span>
+              </a>
+            </div>
+            <hr class="mobile-more-divider">
+            <div class="mobile-more-footer">
+              <button class="theme-switch" id="mobile-more-theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" data-theme-switch>
+                <img class="theme-switch__icon" src="assets/images/Lightmode-button.svg" width="72" height="72" alt="">
+                <img class="theme-switch__icon" src="assets/images/Darkmode-button.svg" width="72" height="72" alt="">
+                <span class="theme-switch__thumb" aria-hidden="true"></span>
+              </button>
+              <span class="mobile-more-version" data-app-version>Version 2.1</span>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </div>
+
+    <dialog class="story-create-dialog app-dialog" id="story-create-dialog" closedby="any" aria-labelledby="story-create-title">
+      <form class="story-create-dialog__content" id="story-create-form">
+        <h1 class="dialog-title" id="story-create-title">Create a story</h1>
+        <p>Start a manuscript record in this project's Story Library.</p>
+        <label>
+          <span>Story title</span>
+          <input id="story-create-name" name="title" maxlength="120" required placeholder="Untitled story">
+        </label>
+        <label>
+          <span>Short description</span>
+          <textarea id="story-create-summary" name="summary" maxlength="400" rows="4" placeholder="A brief description of the story..."></textarea>
+        </label>
+        <label>
+          <span>Status</span>
+          <select id="story-create-status" name="status">
+            <option value="outline">Outlining</option>
+            <option value="drafting" selected>Drafting</option>
+            <option value="paused">Paused</option>
+            <option value="complete">Complete</option>
+          </select>
+        </label>
+        <div class="story-create-dialog__actions">
+          <button class="button button-secondary" id="story-create-cancel" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Create story</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="story-delete-dialog app-dialog" id="story-delete-dialog" closedby="any" aria-labelledby="story-delete-title">
+      <div class="story-delete-dialog__content">
+        <h1 class="dialog-title" id="story-delete-title">Move story to Recently Deleted?</h1>
+        <p id="story-delete-summary">The story will leave the active library. You can restore it later.</p>
+        <div class="story-delete-dialog__actions">
+          <button class="button button-secondary" id="story-delete-cancel" type="button">Cancel</button>
+          <button class="button story-delete-confirm" id="story-delete-confirm" type="button">Move to deleted</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="chapter-create-dialog app-dialog" id="chapter-create-dialog" closedby="any" aria-labelledby="chapter-create-title">
+      <form class="chapter-create-dialog__content" id="chapter-create-form">
+        <h1 class="dialog-title" id="chapter-create-title">Create a chapter</h1>
+        <p>The chapter will be added to the story manuscript using the existing heading format.</p>
+        <label>
+          <span>Chapter title</span>
+          <input id="chapter-create-title-input" name="title" maxlength="160" required placeholder="Chapter 1">
+        </label>
+        <label>
+          <span>Summary</span>
+          <textarea id="chapter-create-summary" name="summary" maxlength="400" rows="3" placeholder="Optional chapter summary"></textarea>
+        </label>
+        <label>
+          <span>Status</span>
+          <select id="chapter-create-status" name="status">
+            <option value="draft" selected>Draft</option>
+            <option value="outline">Outline</option>
+            <option value="complete">Complete</option>
+          </select>
+        </label>
+        <div class="chapter-create-dialog__actions">
+          <button class="button button-secondary" id="chapter-create-cancel" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Create chapter</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="chapter-rename-dialog app-dialog" id="chapter-rename-dialog" closedby="any" aria-labelledby="chapter-rename-title">
+      <form class="chapter-rename-dialog__content" id="chapter-rename-form">
+        <h1 class="dialog-title" id="chapter-rename-title">Rename chapter</h1>
+        <p id="chapter-rename-summary"></p>
+        <label>
+          <span>Chapter title</span>
+          <input id="chapter-rename-title-input" maxlength="160" required>
+        </label>
+        <div class="chapter-rename-dialog__actions">
+          <button class="button button-secondary" id="chapter-rename-cancel" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Rename chapter</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="chapter-delete-dialog app-dialog" id="chapter-delete-dialog" closedby="any" aria-labelledby="chapter-delete-title">
+      <div class="chapter-delete-dialog__content">
+        <h1 class="dialog-title" id="chapter-delete-title">Move chapter to Recently Deleted?</h1>
+        <p id="chapter-delete-summary"></p>
+        <div class="chapter-delete-dialog__actions">
+          <button class="button button-secondary" id="chapter-delete-cancel" type="button">Cancel</button>
+          <button class="button story-delete-confirm" id="chapter-delete-confirm" type="button">Move to deleted</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="workspace-import-dialog app-dialog" id="workspace-import-dialog" closedby="any" aria-labelledby="workspace-import-title">
+      <form class="workspace-import-dialog__content" id="workspace-import-form" method="dialog">
+        <h1 class="dialog-title" id="workspace-import-title">Import project content</h1>
+        <p id="workspace-import-summary">Supported FictionTale collections will be read from this JSON file.</p>
+        <fieldset>
+          <legend>Import method</legend>
+          <label>
+            <input type="radio" name="workspace-import-mode" value="merge" checked autofocus>
+            <span><strong>Merge</strong> — add compatible records and keep existing collections.</span>
+          </label>
+          <label>
+            <input type="radio" name="workspace-import-mode" value="replace">
+            <span><strong>Replace selected collections</strong> — replace only collections included in this file.</span>
+          </label>
+        </fieldset>
+        <div class="workspace-import-collections" id="workspace-import-collections"></div>
+        <div class="workspace-import-actions">
+          <button class="button button-secondary" id="workspace-import-cancel" type="button">Cancel</button>
+          <button class="button button-primary" id="workspace-import-confirm" type="submit">Import content</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="project-delete-dialog app-dialog" id="project-delete-dialog" closedby="any" aria-labelledby="project-delete-title" aria-describedby="project-delete-message">
+      <div class="project-delete-dialog__content">
+        <h1 class="dialog-title" id="project-delete-title">Delete project permanently?</h1>
+        <p id="project-delete-message">This permanently removes the project and all of its saved project data.</p>
+        <label for="project-delete-name-input">
+          Type <strong id="project-delete-name"></strong> to confirm
+        </label>
+        <input id="project-delete-name-input" type="text" autocomplete="off" spellcheck="false">
+        <div class="project-delete-dialog__actions">
+          <button class="button button-secondary" id="project-delete-cancel" type="button" autofocus>Cancel</button>
+          <button class="button project-delete-confirm" id="project-delete-confirm" type="button" disabled>Delete permanently</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="workspace-import-dialog app-dialog" id="settings-restore-dialog" closedby="any" aria-labelledby="settings-restore-title" aria-describedby="settings-restore-summary">
+      <form class="workspace-import-form" id="settings-restore-form">
+        <h1 class="dialog-title" id="settings-restore-title">Restore full backup</h1>
+        <p id="settings-restore-summary"></p>
+        <fieldset class="workspace-import-modes">
+          <legend>Restore mode</legend>
+          <label>
+            <input type="radio" name="settings-restore-mode" value="merge" checked>
+            <span><strong>Merge with existing library</strong> — keeps your current projects and global preferences intact and adds projects from the backup.</span>
+          </label>
+          <label>
+            <input type="radio" name="settings-restore-mode" value="replace">
+            <span><strong>Replace entire library</strong> — permanently replaces all current projects, project data, and global preferences with this backup.</span>
+          </label>
+        </fieldset>
+        <label class="settings-toggle-row" id="settings-restore-replace-ack-wrap" hidden>
+          <input type="checkbox" id="settings-restore-replace-ack">
+          <span>I understand this will replace all current projects and data on this device.</span>
+        </label>
+        <div class="workspace-import-actions">
+          <button class="button button-secondary" id="settings-restore-cancel" type="button">Cancel</button>
+          <button class="button button-primary" id="settings-restore-confirm" type="submit">Restore backup</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="project-delete-dialog app-dialog" id="settings-reset-dialog" closedby="any" aria-labelledby="settings-reset-title" aria-describedby="settings-reset-summary">
+      <form class="project-delete-dialog__content" id="settings-reset-form">
+        <h1 class="dialog-title" id="settings-reset-title">Confirm destructive action</h1>
+        <p id="settings-reset-summary"></p>
+        <div id="settings-reset-phrase-wrap" hidden>
+          <label for="settings-reset-confirm-input">Type <strong>RESET</strong> to confirm</label>
+          <input id="settings-reset-confirm-input" type="text" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="project-delete-dialog__actions">
+          <button class="button button-secondary" id="settings-reset-cancel" type="button" autofocus>Cancel</button>
+          <button class="button project-delete-confirm" id="settings-reset-confirm" type="submit">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="project-delete-dialog app-dialog" id="settings-permanent-delete-dialog" closedby="any" aria-labelledby="settings-permanent-delete-title" aria-describedby="settings-permanent-delete-summary">
+      <div class="project-delete-dialog__content">
+        <h1 class="dialog-title" id="settings-permanent-delete-title">Delete permanently?</h1>
+        <p id="settings-permanent-delete-summary"></p>
+        <div class="project-delete-dialog__actions">
+          <button class="button button-secondary" id="settings-permanent-delete-cancel" type="button" autofocus>Cancel</button>
+          <button class="button project-delete-confirm" id="settings-permanent-delete-confirm" type="button">Delete permanently</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="quick-switch-dialog app-dialog" id="quick-switch-dialog" closedby="any" aria-labelledby="quick-switch-title">
+      <div class="quick-switch-dialog__content">
+        <div class="quick-switch-header">
+          <h1 class="dialog-title" id="quick-switch-title">Quick switch</h1>
+          <button class="icon-button" id="quick-switch-close" type="button" aria-label="Close quick switch">×</button>
+        </div>
+        <label class="quick-switch-search">
+          <span class="visually-hidden">Filter destinations</span>
+          <input id="quick-switch-input" type="search" placeholder="Jump to a page or action…" autocomplete="off" autofocus>
+        </label>
+        <nav class="quick-switch-list" id="quick-switch-list" aria-label="Quick navigation">
+          <a class="quick-switch-item" href="#project-overview" data-quick-jump><span>Project Overview</span><small>Summary &amp; progress</small></a>
+          <a class="quick-switch-item" href="#project-stories" data-quick-jump><span>Stories</span><small>Manuscripts &amp; chapters</small></a>
+          <a class="quick-switch-item" href="#project-characters" data-quick-jump><span>Characters</span><small>Cast &amp; profiles</small></a>
+          <a class="quick-switch-item" href="#project-worldbuilding" data-quick-jump><span>World Building</span><small>Places &amp; lore</small></a>
+          <a class="quick-switch-item" href="#project-planning" data-quick-jump><span>Planning</span><small>Outline, timeline &amp; tasks</small></a>
+          <a class="quick-switch-item" href="#project-settings" data-quick-jump><span>Settings</span><small>Backups &amp; preferences</small></a>
+          <a class="quick-switch-item" href="#projects" data-quick-jump><span>Project Library</span><small>All projects &amp; samples</small></a>
+          <a class="quick-switch-item" href="#landing-page" data-quick-jump><span>Landing Page</span><small>Home &amp; guides</small></a>
+          <button class="quick-switch-item" type="button" data-quick-action="toggle-theme"><span>Toggle Light / Dark Mode</span><small>Switch appearance</small></button>
+        </nav>
+      </div>
+    </dialog>
+
+    <dialog class="app-confirm-dialog app-dialog" id="app-confirm-dialog" closedby="any" aria-labelledby="app-confirm-title" aria-describedby="app-confirm-message">
+      <div class="app-confirm-dialog__content">
+        <h1 class="dialog-title" id="app-confirm-title">Confirm action</h1>
+        <p id="app-confirm-message"></p>
+        <div class="app-confirm-dialog__actions">
+          <button class="button button-secondary" id="app-confirm-cancel" type="button" autofocus>Cancel</button>
+          <button class="button project-delete-confirm" id="app-confirm-ok" type="button">Confirm</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="app-dialog pwa-install-dialog" id="pwa-install-dialog" aria-labelledby="pwa-install-title">
+      <div class="app-prompt-dialog__content">
+        <h1 class="dialog-title" id="pwa-install-title">Install FictionTale</h1>
+        <p id="pwa-install-instructions">To install FictionTale, open your browser's Share menu and choose “Add to Home Screen”.</p>
+        <div class="app-prompt-dialog__actions">
+          <button class="button button-secondary" id="pwa-install-close" type="button">Close</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="app-prompt-dialog app-dialog" id="app-prompt-dialog" closedby="any" aria-labelledby="app-prompt-title" aria-describedby="app-prompt-message">
+      <form class="app-prompt-dialog__content" id="app-prompt-form">
+        <h1 class="dialog-title" id="app-prompt-title">Enter value</h1>
+        <p id="app-prompt-message"></p>
+        <label class="visually-hidden" for="app-prompt-input">Value</label>
+        <input id="app-prompt-input" type="text" autocomplete="off">
+        <div class="app-prompt-dialog__actions">
+          <button class="button button-secondary" id="app-prompt-cancel" type="button">Cancel</button>
+          <button class="button button-primary" id="app-prompt-ok" type="submit">OK</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

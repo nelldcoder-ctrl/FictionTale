@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FictionTale Storage Failure Harness</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main class="page-shell">
+    <header class="site-header">
+      <h1>Project Library Storage Harness</h1>
+    </header>
+    <section class="accordion-list" aria-label="Isolated storage checks">
+      <button class="button button-primary" id="run-storage-tests" type="button">Run isolated checks</button>
+      <div id="storage-test-results" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <script src="../js/file-storage.js"></script>
+  <script>
+    document.querySelector("#run-storage-tests").addEventListener("click", async function () {
+      const results = document.querySelector("#storage-test-results");
+      const list = [];
+      await window.FictionTaleStorage.ready;
+
+      const key = "FictionTales.qa-failure-harness";
+      const original = window.FictionTaleStorage.read(key, undefined);
+      const written = window.FictionTaleStorage.write(key, { qa: true });
+      list.push(written ? "PASS local/IndexedDB write" : "FAIL local/IndexedDB write");
+      list.push(window.FictionTaleStorage.read(key, undefined)?.qa === true
+        ? "PASS in-session read" : "FAIL in-session read");
+
+      const verify = await window.FictionTaleStorage.verify(key, { qa: true });
+      list.push(verify ? "PASS write verification" : "FAIL write verification");
+
+      if (original === undefined) window.FictionTaleStorage.remove(key);
+      else window.FictionTaleStorage.write(key, original);
+
+      list.push(window.FictionTaleStorage.canUseLocalStorage()
+        ? "PASS localStorage probe" : "FAIL localStorage unavailable");
+      list.push(typeof window.FictionTaleStorage.clearAppData === "function"
+        ? "PASS rollback API available" : "FAIL rollback API missing");
+      results.innerHTML = "<ul>" + list.map(function (entry) {
+        return "<li>" + entry + "</li>";
+      }).join("") + "</ul>";
+    });
+  </script>
+</body>
+</html>
