@@ -1,5 +1,23 @@
 # FictionTale Changelog
 
+## Version 2.1.7 — December 24, 2026
+
+- Formatting buttons now clearly show on or off, Enter respects the tools you turned off, and the heading menu was removed.
+
+## Version 2.1.6 — December 24, 2026
+
+- Matched the Project Overview card icons to the navigation icons and tightened the card spacing.
+
+## Version 2.1.5 — December 24, 2026
+
+- Simplified the writing workspace with a sections sidebar, quick section creation, autosave, and font and text size options.
+
+## Version 2.1.4 — December 23, 2026
+
+- Resetting the application or clearing the active project now returns to the Project Library with a confirmation.
+- Saving a character shows a clearer confirmation at the top of the screen.
+- Made Character Management cards and filters consistent across screen sizes, with subtle hover motion.
+
 ## Version 2.1.3 — December 22, 2026
 
 - Restored a dedicated character profile viewer as an accessible modal from Character Library and Cast cards.

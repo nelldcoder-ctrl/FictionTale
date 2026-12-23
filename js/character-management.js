@@ -1255,9 +1255,11 @@
     const editingId = state.editingId;
     const wasEditing = Boolean(editingId);
     saveButton.disabled = true;
+    saveButton.textContent = "Saving…";
     root.querySelector("#character-form-error").hidden = true;
     const saved = await persistCharacters(updated);
     saveButton.disabled = false;
+    saveButton.textContent = wasEditing ? "Save changes" : "Save character";
     if (!saved) {
       showFormError(state.storageError || "The character could not be saved. Your form entries are still here; try again or check browser storage.");
       return;
@@ -1275,7 +1277,7 @@
       if (createdId) location.hash = "#project-characters/profile/" + encodeURIComponent(createdId);
       else location.hash = "#project-characters";
     }
-    showWorkspaceStatus(wasEditing ? "Character updated." : "Character created.");
+    showWorkspaceStatus("✓ " + name + (wasEditing ? " was updated and saved." : " was created and saved."));
     state.editingId = "";
   }
 
@@ -1437,7 +1439,7 @@
     window.clearTimeout(showWorkspaceStatus.timer);
     showWorkspaceStatus.timer = window.setTimeout(function () {
       status.classList.remove("is-visible");
-    }, 3600);
+    }, 5000);
   }
 
   function updateWorkspaceNav(section) {

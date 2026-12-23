@@ -354,12 +354,13 @@
               </label>
             </div>
           </div>
+          <div class="project-empty-action hidden" id="project-empty-action"><button class="button button-primary" type="button" data-open-new-project>Create a project</button></div>
           <div class="project-card-grid" id="project-card-grid"></div>
           <div class="project-empty hidden" id="project-empty">
             <span class="project-empty-mark" aria-hidden="true">✦</span>
             <h3>Your next story starts here.</h3>
             <p>Create a project or choose a sample to begin.</p>
-            <button class="button button-primary" type="button" data-open-new-project>Create a project</button>
+            
           </div>
         </section>
 
@@ -400,22 +401,22 @@
 
           <nav class="workspace-navigation" id="workspace-navigation" aria-label="Project modules">
             <a class="workspace-nav-link is-active" href="#project-overview" data-workspace-page="overview" aria-current="page">
-              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg></span><span>Project Overview</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path d="M10.7 3.4a2 2 0 0 1 2.6 0l6.5 5.5a2 2 0 0 1 .7 1.5V19a2 2 0 0 1-2 2h-3.5v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5H5.5a2 2 0 0 1-2-2v-8.6a2 2 0 0 1 .7-1.5z"/></svg></span><span>Project Overview</span>
             </a>
             <a class="workspace-nav-link" href="#project-stories" data-workspace-page="stories">
-              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5ZM12 6.5v13"/></svg></span><span>Stories</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path d="M3 5.5c3-1.4 5.8-1 8.2.6v13.6c-2.5-1.4-5.2-1.6-8.2-.6zM21 5.5c-3-1.4-5.8-1-8.2.6v13.6c2.5-1.4 5.2-1.6 8.2-.6z"/></svg></span><span>Stories</span>
             </a>
             <a class="workspace-nav-link" href="#project-characters" data-workspace-page="characters">
-              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span><span>Characters</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><circle cx="12" cy="7.8" r="4.3"/><path d="M4 20c.4-4.3 3.8-6.5 8-6.5s7.6 2.2 8 6.5q-8 1.8-16 0z"/></svg></span><span>Characters</span>
             </a>
             <a class="workspace-nav-link" href="#project-worldbuilding" data-workspace-page="worldbuilding">
-              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span>World Building</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><circle class="line" cx="12" cy="12" r="8.5"/><path class="line" d="M3.5 12h17M12 3.5c-4.6 4.8-4.6 12.2 0 17 4.6-4.8 4.6-12.2 0-17"/></svg></span><span>World Building</span>
             </a>
             <a class="workspace-nav-link" href="#project-planning" data-workspace-page="planning">
-              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.5h2M12 16.5h2"/></svg></span><span>Planning</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 2.5a1 1 0 0 1 1 1V5h6V3.5a1 1 0 0 1 2 0V5h1a3 3 0 0 1 3 3v1H3V8a3 3 0 0 1 3-3h1V3.500a1 1 0 0 1 1-1zM3 10.500h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zm4 3V17h3.500v-3.500z"/></svg></span><span>Planning</span>
             </a>
             <a class="workspace-nav-link" href="#project-settings" data-workspace-page="settings">
-              <span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a2 2 0 0 0 .4 2.2l.1.1-1.8 1.8-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.8V20H11v-.6a2 2 0 0 0-1.2-1.8 2 2 0 0 0-2.2.4l-.1.1-1.8-1.8.1-.1A2 2 0 0 0 6 13.9 2 2 0 0 0 4.2 13H3v-2h1.2A2 2 0 0 0 6 9.9a2 2 0 0 0-.4-2.2l-.1-.1 1.8-1.8.1.1a2 2 0 0 0 2.2.4A2 2 0 0 0 10.8 4V3h2v1.1A2 2 0 0 0 14 5.3a2 2 0 0 0 2.2-.4l.1-.1 1.8 1.8-.1.1A2 2 0 0 0 17.6 9a2 2 0 0 0 1.8 1.2H21v2h-1.6A2 2 0 0 0 17.6 13z"/></svg></span><span>Settings</span>
+              <span class="workspace-nav-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path class="line" d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><span>Settings</span>
             </a>
           </nav>
 
@@ -501,27 +502,27 @@
               <div class="creative-tools-layout">
                 <div class="creative-tool-grid">
                   <a class="creative-tool-card" href="#project-stories" data-workspace-link="stories">
-                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5ZM12 6.5v13"/></svg></span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path d="M3 5.5c3-1.4 5.8-1 8.2.6v13.6c-2.5-1.4-5.2-1.6-8.2-.6zM21 5.5c-3-1.4-5.8-1-8.2.6v13.6c2.5-1.4 5.2-1.6 8.2-.6z"/></svg></span>
                     <span class="creative-tool-text"><strong>Stories</strong><small>Write and organize your story</small></span>
                     <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
                   </a>
                   <a class="creative-tool-card" href="#project-worldbuilding" data-workspace-link="worldbuilding">
-                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><circle class="line" cx="12" cy="12" r="8.5"/><path class="line" d="M3.5 12h17M12 3.5c-4.6 4.8-4.6 12.2 0 17 4.6-4.8 4.6-12.2 0-17"/></svg></span>
                     <span class="creative-tool-text"><strong>World Building</strong><small>Build your imaginative world</small></span>
                     <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
                   </a>
                   <a class="creative-tool-card" href="#project-characters" data-workspace-link="characters">
-                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><circle cx="12" cy="7.8" r="4.3"/><path d="M4 20c.4-4.3 3.8-6.5 8-6.5s7.6 2.2 8 6.5q-8 1.8-16 0z"/></svg></span>
                     <span class="creative-tool-text"><strong>Characters</strong><small>Create memorable characters</small></span>
                     <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
                   </a>
                   <a class="creative-tool-card" href="#project-planning" data-workspace-link="planning">
-                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.5h2M12 16.5h2"/></svg></span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 2.5a1 1 0 0 1 1 1V5h6V3.5a1 1 0 0 1 2 0V5h1a3 3 0 0 1 3 3v1H3V8a3 3 0 0 1 3-3h1V3.500a1 1 0 0 1 1-1zM3 10.500h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zm4 3V17h3.500v-3.500z"/></svg></span>
                     <span class="creative-tool-text"><strong>Planning</strong><small>Plan how your stories will unfold</small></span>
                     <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
                   </a>
                   <a class="creative-tool-card" href="#project-settings" data-workspace-link="settings">
-                    <span class="creative-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a2 2 0 0 0 .4 2.2l.1.1-1.8 1.8-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.8V20H11v-.6a2 2 0 0 0-1.2-1.8 2 2 0 0 0-2.2.4l-.1.1-1.8-1.8.1-.1A2 2 0 0 0 6 13.9 2 2 0 0 0 4.2 13H3v-2h1.2A2 2 0 0 0 6 9.9a2 2 0 0 0-.4-2.2l-.1-.1 1.8-1.8.1.1a2 2 0 0 0 2.2.4A2 2 0 0 0 10.8 4V3h2v1.1A2 2 0 0 0 14 5.3a2 2 0 0 0 2.2-.4l.1-.1 1.8 1.8-.1.1A2 2 0 0 0 17.6 9a2 2 0 0 0 1.8 1.2H21v2h-1.6A2 2 0 0 0 17.6 13z"/></svg></span>
+                    <span class="creative-tool-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path class="line" d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span>
                     <span class="creative-tool-text"><strong>Settings</strong><small>Customize your project</small></span>
                     <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
                   </a>
@@ -685,7 +686,6 @@
             <section class="story-details" id="story-details" aria-labelledby="story-details-title" hidden></section>
           </section>
 
-          <div class="workspace-status" id="workspace-status" role="status" aria-live="polite"></div>
         </div>
       </main>
 
@@ -702,11 +702,11 @@
         <div class="mobile-pill-shell" id="mobile-pill-app">
           <div class="mobile-pill-track" data-pill-track>
             <a class="mobile-pill-item is-active" href="#landing-page" data-pill-route="landing" aria-current="page" draggable="false">
-              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg></span>
+              <span class="mobile-pill-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path d="M10.7 3.4a2 2 0 0 1 2.6 0l6.5 5.5a2 2 0 0 1 .7 1.5V19a2 2 0 0 1-2 2h-3.5v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5H5.5a2 2 0 0 1-2-2v-8.6a2 2 0 0 1 .7-1.5z"/></svg></span>
               <span class="mobile-pill-label">Home</span>
             </a>
             <a class="mobile-pill-item" href="#projects" data-pill-route="library" draggable="false">
-              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></span>
+              <span class="mobile-pill-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2.2"/></svg></span>
               <span class="mobile-pill-label">Library</span>
             </a>
             <a class="mobile-pill-item is-disabled" href="#project-overview" data-pill-route="workspace" aria-disabled="true" tabindex="-1" draggable="false">
@@ -719,19 +719,19 @@
         <div class="mobile-pill-shell" id="mobile-pill-workspace" hidden>
           <div class="mobile-pill-track" data-pill-track>
             <a class="mobile-pill-item is-active" href="#project-overview" data-workspace-page="overview" aria-current="page" draggable="false">
-              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg></span>
+              <span class="mobile-pill-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path d="M10.7 3.4a2 2 0 0 1 2.6 0l6.5 5.5a2 2 0 0 1 .7 1.5V19a2 2 0 0 1-2 2h-3.5v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5H5.5a2 2 0 0 1-2-2v-8.6a2 2 0 0 1 .7-1.5z"/></svg></span>
               <span class="mobile-pill-label">Overview</span>
             </a>
             <a class="mobile-pill-item" href="#project-stories" data-workspace-page="stories" draggable="false">
-              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5ZM12 6.5v13"/></svg></span>
+              <span class="mobile-pill-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path d="M3 5.5c3-1.4 5.8-1 8.2.6v13.6c-2.5-1.4-5.2-1.6-8.2-.6zM21 5.5c-3-1.4-5.8-1-8.2.6v13.6c2.5-1.4 5.2-1.6 8.2-.6z"/></svg></span>
               <span class="mobile-pill-label">Stories</span>
             </a>
             <a class="mobile-pill-item" href="#project-characters" data-workspace-page="characters" draggable="false">
-              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>
+              <span class="mobile-pill-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><circle cx="12" cy="7.8" r="4.3"/><path d="M4 20c.4-4.3 3.8-6.5 8-6.5s7.6 2.2 8 6.5q-8 1.8-16 0z"/></svg></span>
               <span class="mobile-pill-label">Cast</span>
             </a>
             <a class="mobile-pill-item" href="#project-worldbuilding" data-workspace-page="worldbuilding" draggable="false">
-              <span class="mobile-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+              <span class="mobile-pill-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><circle class="line" cx="12" cy="12" r="8.5"/><path class="line" d="M3.5 12h17M12 3.5c-4.6 4.8-4.6 12.2 0 17 4.6-4.8 4.6-12.2 0-17"/></svg></span>
               <span class="mobile-pill-label">World</span>
             </a>
             <button
@@ -748,22 +748,22 @@
           <div class="mobile-more-popover" id="mobile-workspace-more" popover="auto" aria-label="More workspace navigation">
             <div class="mobile-more-group">
               <a class="mobile-more-link" href="#project-planning" data-workspace-page="planning">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M8 13h2M12 13h2M8 16.5h2M12 16.5h2"/></svg>
+                <svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M8 2.5a1 1 0 0 1 1 1V5h6V3.5a1 1 0 0 1 2 0V5h1a3 3 0 0 1 3 3v1H3V8a3 3 0 0 1 3-3h1V3.500a1 1 0 0 1 1-1zM3 10.500h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zm4 3V17h3.500v-3.500z"/></svg>
                 <span>Planning</span>
               </a>
               <a class="mobile-more-link" href="#project-settings" data-workspace-page="settings">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a2 2 0 0 0 .4 2.2l.1.1-1.8 1.8-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.8V20H11v-.6a2 2 0 0 0-1.2-1.8 2 2 0 0 0-2.2.4l-.1.1-1.8-1.8.1-.1A2 2 0 0 0 6 13.9 2 2 0 0 0 4.2 13H3v-2h1.2A2 2 0 0 0 6 9.9a2 2 0 0 0-.4-2.2l-.1-.1 1.8-1.8.1.1a2 2 0 0 0 2.2.4A2 2 0 0 0 10.8 4V3h2v1.1A2 2 0 0 0 14 5.3a2 2 0 0 0 2.2-.4l.1-.1 1.8 1.8-.1.1A2 2 0 0 0 17.6 9a2 2 0 0 0 1.8 1.2H21v2h-1.6A2 2 0 0 0 17.6 13z"/></svg>
+                <svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
                 <span>Settings</span>
               </a>
             </div>
             <hr class="mobile-more-divider">
             <div class="mobile-more-group">
               <a class="mobile-more-link" href="#projects">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+                <svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2.2"/></svg>
                 <span>Back to Project Library</span>
               </a>
               <a class="mobile-more-link" href="#landing-page">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10"/></svg>
+                <svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.7 3.4a2 2 0 0 1 2.6 0l6.5 5.5a2 2 0 0 1 .7 1.5V19a2 2 0 0 1-2 2h-3.5v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5H5.5a2 2 0 0 1-2-2v-8.6a2 2 0 0 1 .7-1.5z"/></svg>
                 <span>Landing Page</span>
               </a>
             </div>
@@ -1019,5 +1019,6 @@
         </div>
       </form>
     </dialog>
+    <div class="workspace-status" id="workspace-status" role="status" aria-live="polite"></div>
   </body>
 </html>

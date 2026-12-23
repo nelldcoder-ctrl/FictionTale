@@ -332,8 +332,7 @@
       container.innerHTML =
         '<div class="project-empty"><span class="project-empty-mark" aria-hidden="true">✦</span>' +
         '<h3>No recently opened projects</h3>' +
-        '<p>Open a project or create a new one, and it will appear here.</p>' +
-        '<button class="button button-primary" type="button" data-open-new-project>Create a project</button></div>';
+        '<p>Open a project or create a new one, and it will appear here.</p></div>';
       return;
     }
     const cover = projectCover(featured);
@@ -514,6 +513,7 @@
     renderProjectCards(archived, true);
     document.querySelector("#all-projects-count").textContent = "(" + active.length + ")";
     document.querySelector("#project-empty").classList.toggle("hidden", active.length > 0);
+    document.querySelector("#project-empty-action").classList.toggle("hidden", projects.some(function (project) { return !project.archivedAt; }));
     document.querySelector("#archived-project-count").textContent = String(archived.length);
     document.querySelector("#archived-project-empty").classList.toggle("hidden", archived.length > 0);
     renderFeaturedProject();
