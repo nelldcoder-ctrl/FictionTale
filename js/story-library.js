@@ -872,11 +872,56 @@
         quote.appendChild(paragraph);
       });
     }
-    restoreEditorBookmark(state, bookmark);
-    state.surface.focus();
+    if (range.collapsed) {
+      state.surface.focus();
+      placeCaret(state, paragraphs[0]);
+    } else {
+      restoreEditorBookmark(state, bookmark);
+      state.surface.focus();
+    }
     state.surface.dispatchEvent(new Event("input", { bubbles: true }));
     rememberEditorSelection(state);
     pushEditorHistory(state);
+  }
+
+  function placeCaret(state, element) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(!element.textContent);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    state.selectionRange = range.cloneRange();
+  }
+
+  // Enter keeps styles you turned off switched off; Enter on an empty quote line leaves the quote.
+  function handleEditorEnter(state, event) {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || state.editable === false) return;
+    const selection = window.getSelection();
+    if (!selection.rangeCount) return;
+    const line = closestEditorElement(selection.anchorNode, "p", state.surface);
+    const quote = line && closestEditorElement(line, "blockquote", state.surface);
+    if (quote && selection.isCollapsed && !line.textContent) {
+      event.preventDefault();
+      const rest = document.createElement("blockquote");
+      while (line.nextSibling) rest.appendChild(line.nextSibling);
+      quote.after(line);
+      if (rest.textContent) line.after(rest);
+      if (!quote.firstChild) quote.remove();
+      placeCaret(state, line);
+      state.surface.dispatchEvent(new Event("input", { bubbles: true }));
+      rememberEditorSelection(state);
+      pushEditorHistory(state);
+      return;
+    }
+    const commands = ["bold", "italic", "underline", "strikeThrough"];
+    const before = commands.map(function (command) { return document.queryCommandState(command); });
+    window.setTimeout(function () {
+      commands.forEach(function (command, index) {
+        if (document.queryCommandState(command) !== before[index]) document.execCommand(command, false, null);
+      });
+      rememberEditorSelection(state);
+    }, 0);
   }
 
   function rebuildSelectedList(list, selectedItems, targetType) {
@@ -1003,7 +1048,7 @@
       if (!button) return;
       let states = [];
       if (range && collapsed) {
-        states = [Boolean(closestEditorElement(range.startContainer, inlineTags[format], surface))];
+        states = [document.queryCommandState(format === "strikethrough" ? "strikeThrough" : format)];
       } else if (range) {
         states = selectedEditorTextNodes(surface, range).map(function (node) {
           return Boolean(closestEditorElement(node, inlineTags[format], surface));
@@ -1086,7 +1131,8 @@
       }
       const heading = String(chapter.sectionText || "").match(/^#{1,2}[ \t]+[^\r\n]*(?:\r?\n|$)/);
       const headingLine = heading ? heading[0] : chapter.headingPrefix + " " + chapter.title + "\n";
-      chapter.sectionText = headingLine + state.leading + state.draft + state.trailing;
+      const savingDraft = state.draft;
+      chapter.sectionText = headingLine + state.leading + savingDraft + state.trailing;
       story.text = reconstructManuscript(story, views);
       story.updatedAt = new Date().toISOString();
       story.chapterMeta = (Array.isArray(story.chapterMeta) ? story.chapterMeta : []).map(function (meta) {
@@ -1102,7 +1148,7 @@
           !(await storage.verify(key, stories))) {
         throw new Error("The saved manuscript could not be verified in browser storage.");
       }
-      state.saved = state.draft;
+      state.saved = savingDraft;
       state.status = "saved";
       state.errorMessage = "";
       const versionMessage = document.querySelector("[data-writing-version-error]");
@@ -1501,6 +1547,40 @@
     closeDialog(document.querySelector("#chapter-create-dialog"));
     render();
     showStatus('Created "' + title + '".');
+  }
+
+  function scheduleAutosave(state) {
+    window.clearTimeout(state.autosaveTimer);
+    state.autosaveTimer = window.setTimeout(async function () {
+      // Leave unresolved recovery copies and discarded sessions alone.
+      if (state !== writingEditorState || state.recoveryAvailable || state.editable === false) return;
+      if (state.autosaving) { scheduleAutosave(state); return; }
+      state.autosaving = true;
+      // Keep version history useful: at most one snapshot every five minutes.
+      const recent = Date.now() - (state.snapshotAt || 0) < 300000;
+      if (!recent) state.snapshotAt = Date.now();
+      await persistEditorDraft(state, { skipVersionSnapshot: recent });
+      state.autosaving = false;
+    }, 1500);
+  }
+
+  function addSection(storyId) {
+    const project = getProject();
+    const story = project && readStories(project).find(function (entry) { return entry.id === storyId; });
+    if (!story) return;
+    const count = getChapterViews(story).length + 1;
+    const title = "Untitled section " + count;
+    const now = new Date().toISOString();
+    const meta = { chapterId: createChapterId(), title: title, summary: "", status: "draft", position: count, updatedAt: now };
+    const separator = !story.text ? "" : story.text.endsWith("\n") ? "\n" : "\n\n";
+    story.text = (story.text || "") + separator + "## " + title + "\n\n";
+    story.chapterMeta = (Array.isArray(story.chapterMeta) ? story.chapterMeta : []).concat(meta);
+    story.updatedAt = now;
+    if (!replaceStory(project, story)) {
+      showStatus("The section could not be saved. Check browser storage.");
+      return;
+    }
+    location.hash = writingWorkspaceRoute(story.id, meta.chapterId);
   }
 
   function openChapterRenameDialog(index) {
@@ -2968,7 +3048,7 @@
     const compactLayout = window.matchMedia("(max-width: 1100px)").matches;
     const tabletLayout = window.matchMedia("(max-width: 900px)").matches;
     let navigationOpen = Boolean(pendingChapterFocus) || !tabletLayout;
-    let inspectorOpen = !compactLayout;
+    let inspectorOpen = false;
     let focusMode = false;
     let restorePanels = { navigation: navigationOpen, inspector: inspectorOpen };
     if (selected) {
@@ -3016,7 +3096,8 @@
         '" href="' + writingWorkspaceRoute(story.id, chapter.chapterId) + '"' +
         (active ? ' aria-current="page"' : '') + ' data-writing-chapter-id="' +
         escapeHtml(chapter.chapterId) + '"><span>' + String(index + 1).padStart(2, "0") +
-        '</span><span>' + escapeHtml(chapter.title || "Untitled chapter") + '</span></a></li>';
+        '</span><span>' + escapeHtml(chapter.title || "Untitled chapter") + '<small>' +
+        countManuscriptWords(splitEditorBody(chapter.sectionText).text).toLocaleString() + ' words</small></span></a></li>';
     }).join("");
     const metadata = selected && selected.meta ? selected.meta : {};
     if (writingEditorState) writingEditorState.editable = !boundaryMismatch;
@@ -3048,15 +3129,20 @@
           storyPreviewRoute(story.id, "chapter", selected.chapterId) + '">Preview chapter</a>'
         : '<a class="button button-secondary" href="' + storyPreviewRoute(story.id, "story") +
           '">Preview story</a>') +
-      '<button class="button button-secondary writing-panel-toggle" type="button" data-writing-toggle="navigation" aria-controls="writing-chapter-nav" aria-expanded="' + navigationOpen + '">Chapters</button>' +
+      '<button class="button button-secondary writing-panel-toggle" type="button" data-writing-toggle="navigation" aria-controls="writing-chapter-nav" aria-expanded="' + navigationOpen + '">Sections</button>' +
+      '<details class="writing-more"><summary class="button button-secondary">More</summary><div class="writing-more-menu">' +
+      '<label>Font<select data-writing-view="font"><option value="serif">Serif</option><option value="sans">Sans</option><option value="mono">Typewriter</option></select></label>' +
+      '<label>Text size<select data-writing-view="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>' +
       '<button class="button button-secondary writing-panel-toggle" type="button" data-writing-toggle="inspector" aria-controls="writing-inspector" aria-expanded="' + inspectorOpen + '">Context</button>' +
       '<button class="button button-secondary" type="button" data-writing-tools-toggle aria-controls="writing-tools-panel" aria-expanded="' + toolsSession.open + '">Writing tools</button>' +
       '<button class="button button-secondary" type="button" data-writing-focus>Focus Mode</button>' +
-      '</div></header>' +
+      '</div></details></div></header>' +
       renderWritingToolsMarkup(project, story, selected, toolsSession) +
       '<div class="writing-workspace-grid">' +
       '<aside class="writing-chapter-nav" id="writing-chapter-nav" aria-label="Chapter navigation">' +
-      '<p class="writing-panel-kicker">Story</p><h2>' + escapeHtml(story.title) + '</h2>' +
+      '<h2>Sections</h2>' +
+      '<button class="button button-primary writing-add-section" type="button" data-writing-add' +
+      (boundaryMismatch ? ' disabled' : '') + '>+ New section</button>' +
       '<a class="writing-back-to-management" href="' + storyRoute + '/chapters">Manage chapters</a>' +
       (chapters.length
         ? '<ol class="writing-chapter-list">' + chapterRows + '</ol>'
@@ -3067,10 +3153,16 @@
         ? '<div class="writing-page writing-editor-page" data-chapter-id="' + escapeHtml(selected.chapterId) + '">' +
           '<p class="writing-page-position">Chapter ' + String(selected.index + 1).padStart(2, "0") + '</p>' +
           '<h2 id="writing-chapter-title">' + escapeHtml(selected.title || "Untitled chapter") + '</h2>' +
+          '<button class="writing-rename" type="button" data-writing-rename>Rename section</button>' +
           '<div class="writing-editor-toolbar" role="toolbar" aria-label="Manuscript formatting">' +
         '<div class="writing-format-group" role="group" aria-label="Text emphasis"><span class="writing-format-group-label">Text emphasis</span>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-format="bold" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Control+B Meta+B" title="Bold (Ctrl/⌘+B)"' + (boundaryMismatch ? ' disabled' : '') + '><strong>B</strong></button>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-format="italic" aria-label="Italic" aria-pressed="false" aria-keyshortcuts="Control+I Meta+I" title="Italic (Ctrl/⌘+I)"' + (boundaryMismatch ? ' disabled' : '') + '><em>I</em></button>' +
+        [["underline", "U", "Underline"], ["strikethrough", "S̶", "Strikethrough"], ["unordered-list", "• List", "Bulleted list"],
+          ["ordered-list", "1. List", "Numbered list"], ["quote", "Quote", "Block quote"]].map(function (tool) {
+          return '<button class="button button-secondary writing-format-button" type="button" data-writing-format="' + tool[0] +
+            '" aria-label="' + tool[2] + '" title="' + tool[2] + '" aria-pressed="false"' + (boundaryMismatch ? ' disabled' : '') + '>' + tool[1] + '</button>';
+        }).join("") +
         '<button class="button button-secondary writing-format-button" type="button" data-writing-format="scene-break" aria-label="Insert scene break" title="Insert scene break"' + (boundaryMismatch ? ' disabled' : '') + '>Scene break</button></div>' +
         '<div class="writing-format-group" role="group" aria-label="Editing history"><span class="writing-format-group-label">History</span>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-undo aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl/⌘+Z)"' + (boundaryMismatch ? ' disabled' : '') + '>Undo</button>' +
@@ -3151,6 +3243,31 @@
       details.querySelector("[data-writing-focus]").textContent = focusMode ? "Exit Focus Mode" : "Focus Mode";
     }
 
+    let view = { font: "serif", size: "medium" };
+    try { view = Object.assign(view, JSON.parse(localStorage.getItem("FictionTales.writing-view"))); } catch (error) {}
+    details.querySelectorAll("[data-writing-view]").forEach(function (select) {
+      const name = select.dataset.writingView;
+      select.value = view[name];
+      workspace.dataset[name] = view[name];
+      select.addEventListener("change", function () {
+        view[name] = workspace.dataset[name] = select.value;
+        try { localStorage.setItem("FictionTales.writing-view", JSON.stringify(view)); } catch (error) {}
+      });
+    });
+    const addButton = details.querySelector("[data-writing-add]");
+    addButton.addEventListener("click", async function () {
+      addButton.disabled = true;
+      if (writingEditorState && !(await persistEditorDraft(writingEditorState))) {
+        addButton.disabled = false;
+        return;
+      }
+      addSection(story.id);
+    });
+    const renameButton = details.querySelector("[data-writing-rename]");
+    if (renameButton) {
+      renameButton.disabled = boundaryMismatch;
+      renameButton.addEventListener("click", function () { openChapterRenameDialog(selected.index); });
+    }
     details.querySelectorAll("[data-writing-toggle]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (focusMode) {
@@ -3186,13 +3303,28 @@
     });
     if (surface && writingEditorState) {
       const state = writingEditorState;
+      // Start every line as a paragraph so Enter and block styles are saved correctly.
+      document.execCommand("defaultParagraphSeparator", false, "p");
+      if (!surface.textContent.trim() && !surface.querySelector("p,h3,h4,ul,ol,blockquote,hr")) {
+        surface.innerHTML = "<p><br></p>";
+      }
       function rememberSelection() {
         rememberEditorSelection(state);
       }
-      surface.addEventListener("input", function () { applyEditorInput(state); });
+      surface.addEventListener("input", function () {
+        applyEditorInput(state);
+        scheduleAutosave(state);
+      });
       ["keyup", "mouseup", "click", "focus"].forEach(function (eventName) {
         surface.addEventListener(eventName, rememberSelection);
       });
+      // Headings are no longer offered; show any older ones as normal text.
+      surface.querySelectorAll("h3,h4,h5,h6").forEach(function (heading) {
+        const line = document.createElement("p");
+        while (heading.firstChild) line.appendChild(heading.firstChild);
+        heading.replaceWith(line);
+      });
+      surface.addEventListener("keydown", function (event) { handleEditorEnter(state, event); });
       surface.addEventListener("keydown", function (event) {
         if (state.editable === false) return;
         if (!(event.ctrlKey || event.metaKey) || event.altKey) return;

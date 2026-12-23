@@ -766,6 +766,21 @@
     dialog.showModal();
   }
 
+  // Leave Settings for the Project Library and confirm there what was reset.
+  function returnToLibrary(message) {
+    setStatus("", "info");
+    activeSection = "appearance";
+    location.hash = "#projects";
+    const notice = document.querySelector("#workspace-status");
+    if (!notice) return;
+    notice.textContent = "✓ " + message;
+    notice.classList.add("is-visible");
+    window.clearTimeout(returnToLibrary.timer);
+    returnToLibrary.timer = window.setTimeout(function () {
+      notice.classList.remove("is-visible");
+    }, 5000);
+  }
+
   function openResetDialog(scope, project) {
     pendingReset = { scope: scope, project: project };
     const dialog = document.querySelector("#settings-reset-dialog");
@@ -1042,8 +1057,7 @@
             applyAppSettings(DEFAULT_APP_SETTINGS);
             await projectLibrary()?.refreshFromStorage?.();
             window.FictionTaleUI?.closeDialog?.(resetDialog) || resetDialog.close();
-            setStatus("Application data and preferences were reset.", "info");
-            render();
+            returnToLibrary("Application data and preferences were reset.");
           } catch (error) {
             window.FictionTaleUI?.closeDialog?.(resetDialog) || resetDialog.close();
             setStatus(error instanceof Error ? error.message : "Could not reset application data.", "error");
@@ -1059,8 +1073,12 @@
           });
           await storage().flush();
           window.FictionTaleUI?.closeDialog?.(resetDialog) || resetDialog.close();
-          setStatus(ok ? 'Cleared all content inside "' + current.project.name + '".' : "Some project records could not be cleared.", ok ? "info" : "warning");
-          render();
+          if (ok) {
+            returnToLibrary('Cleared all content inside "' + current.project.name + '".');
+          } else {
+            setStatus("Some project records could not be cleared.", "warning");
+            render();
+          }
         }
       });
     }

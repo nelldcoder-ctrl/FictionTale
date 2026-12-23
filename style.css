@@ -10216,3 +10216,170 @@ body { background-image: none; }
 .worldbuilding-card-meta, .development-record-meta, .character-completeness p, .story-featured-label,
 .writing-page-position, .writing-format-group-label, .writing-context-list dt { text-transform: none; letter-spacing: normal; }
 .writing-format-group-label { display: none; }
+
+/* ---- UI refresh ---- */
+/* Fluid sizing: every rem-based size scales gently with the screen */
+html { font-size: clamp(93.75%, 87.5% + 0.15vw, 115%); }
+.project-introduction h1 { max-width: none; font-size: clamp(2rem, 1.4rem + 1.8vw, 3.25rem); }
+img, video, canvas { max-width: 100%; }
+
+/* Compact "Continue where you left off" */
+.featured-project-section .section-heading h2 { font-size: 1.5rem; }
+#featured-project .featured-project { min-height: 0; grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr); }
+#featured-project .featured-project-cover { min-height: 100%; }
+#featured-project .featured-project-content { padding: 1rem 1.25rem; }
+#featured-project h3 { margin: 0.35rem 0 0.2rem; font-size: 1.55rem; }
+#featured-project .featured-project-meta { margin: 0.4rem 0 0.75rem; }
+#featured-project .project-empty { padding: 0.9rem 1.25rem; text-align: left; }
+#featured-project .project-empty-mark { display: none; }
+#featured-project .project-empty h3 { margin: 0; font-size: 1.2rem; }
+#featured-project .project-empty p { margin: 0.15rem 0 0; }
+@media (max-width: 640px) {
+  #featured-project .featured-project { grid-template-columns: 1fr; }
+  #featured-project .featured-project-cover { min-height: 6rem; max-height: 8rem; }
+}
+
+/* Create button sits above the empty box */
+.project-empty-action { display: flex; justify-content: flex-end; margin-bottom: 0.75rem; }
+.project-empty-action.hidden { display: none; }
+
+/* Project progress: stacked rows, so names never collide with descriptions */
+.project-progress-panel .progress-body { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.project-progress-panel .progress-table, .project-progress-panel .progress-table tbody,
+.project-progress-panel .progress-table tr, .project-progress-panel .progress-table tbody th,
+.project-progress-panel .progress-table td { display: block; width: 100%; }
+.project-progress-panel .progress-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.project-progress-panel .progress-table tbody th { padding-bottom: 0.1rem; border: 0; overflow-wrap: anywhere; }
+.project-progress-panel .progress-table td { padding: 0 0 0.5rem 1.25rem; border: 0; }
+.project-progress-panel .progress-table tbody tr + tr { border-top: 1px solid var(--color-border); }
+
+/* Navigation icons */
+svg.nav-glyph, svg.nav-glyph * { fill: currentColor !important; stroke: none !important; }
+svg.nav-glyph .line { fill: none !important; stroke: currentColor !important; stroke-width: 1.9 !important; stroke-linecap: round; }
+
+/* Themed scrollbar (Firefox keeps the existing scrollbar-color rules) */
+@supports selector(::-webkit-scrollbar) {
+  :root, :root[data-theme], * { scrollbar-color: auto !important; }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    min-height: 3rem; border: 3px solid transparent; border-radius: 999px; background-clip: padding-box;
+    background-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--color-accent); }
+}
+
+/* ---- 2.1.4: save notice, character layout, hover motion ---- */
+.workspace-status,
+.workspace-status.is-visible { top: calc(1rem + env(safe-area-inset-top, 0px)); bottom: auto; }
+.workspace-status {
+  right: 1rem;
+  left: 1rem;
+  width: fit-content;
+  max-width: min(30rem, calc(100vw - 2rem));
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  border-color: var(--color-accent);
+  font-size: 0.92rem;
+  transform: translateY(-0.75rem);
+}
+.workspace-status.is-visible { transform: translateY(0); }
+
+.character-management-header .button { flex-shrink: 0; white-space: nowrap; }
+.character-library-controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.character-library-controls .character-search { grid-column: 1 / -1; }
+.character-card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.character-card-grid.is-list { grid-template-columns: minmax(0, 1fr); }
+.character-card { grid-template-rows: 1fr; align-items: stretch; }
+.character-card-portrait { align-self: start; }
+.character-card-body { display: flex; flex-direction: column; align-items: flex-start; }
+.character-card-actions { align-self: stretch; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; }
+.character-card-actions .button { flex: 1 1 7rem; justify-content: center; text-align: center; white-space: nowrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .character-card,
+  .character-card-portrait img,
+  .character-card-actions .button,
+  .character-management-header .button,
+  .character-management-nav button,
+  .character-editor-sidebar nav button,
+  .character-tag {
+    transition: transform var(--transition-short), box-shadow var(--transition-short),
+      border-color var(--transition-short), background-color var(--transition-short), color var(--transition-short);
+  }
+}
+@media (hover: hover) {
+  .character-card:hover,
+  .character-card:focus-within { border-color: var(--color-accent); box-shadow: var(--shadow-elevated); }
+  .character-management-nav button:hover { color: var(--color-text); }
+  .character-editor-sidebar nav button:hover { background: var(--color-surface); color: var(--color-text); }
+  .character-tag:hover { border-color: var(--color-accent); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .character-card:hover { transform: translateY(-3px); }
+  .character-card:hover .character-card-portrait img { transform: scale(1.06); }
+  .character-card-actions .button:hover,
+  .character-management-header .button:hover { transform: translateY(-1px); }
+  .character-editor-sidebar nav button:hover { transform: translateX(3px); }
+}
+
+/* ---- 2.1.5: simpler writing workspace ---- */
+.writing-workspace { max-width: 72rem; margin-inline: auto; }
+.writing-toolbar { align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+.writing-toolbar-context h1 { font-size: clamp(1.4rem, 3vw, 1.9rem); overflow-wrap: anywhere; }
+.writing-toolbar-context .story-library-eyebrow { display: none; }
+.writing-more { position: relative; }
+.writing-more summary { list-style: none; cursor: pointer; }
+.writing-more-menu { position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 30; display: grid; gap: 0.5rem; width: 14rem; padding: 0.75rem; background: var(--color-surface); border: 1px solid var(--color-accent); border-radius: 0.75rem; box-shadow: var(--shadow-elevated); }
+.writing-more-menu label { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.writing-add-section { width: 100%; margin-bottom: 0.5rem; }
+.writing-chapter-link small { display: block; opacity: 0.7; font-size: 0.75rem; }
+.writing-rename { background: none; border: 0; padding: 0; margin-bottom: 0.75rem; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }
+.writing-editor-page { max-width: 46rem; margin-inline: auto; min-width: 0; }
+.writing-editor-toolbar { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.writing-format-group { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.writing-editor-help { display: none; }
+.writing-workspace .writing-editor-surface { min-height: 50vh; line-height: 1.7; overflow-wrap: anywhere; }
+.writing-workspace[data-font="serif"] .writing-editor-surface { font-family: "EB Garamond", Georgia, serif; }
+.writing-workspace[data-font="sans"] .writing-editor-surface { font-family: system-ui, sans-serif; }
+.writing-workspace[data-font="mono"] .writing-editor-surface { font-family: "Courier New", monospace; }
+.writing-workspace[data-size="small"] .writing-editor-surface { font-size: 1rem; }
+.writing-workspace[data-size="medium"] .writing-editor-surface { font-size: 1.15rem; }
+.writing-workspace[data-size="large"] .writing-editor-surface { font-size: 1.35rem; }
+.writing-editor-surface :is(strong, b) { font-weight: 700; }
+.writing-editor-surface :is(em, i) { font-style: italic; }
+.writing-editor-surface h1 { font-size: 1.6em; }
+.writing-editor-surface h2 { font-size: 1.35em; }
+.writing-editor-surface h3 { font-size: 1.15em; }
+.writing-editor-surface ul { list-style: disc; padding-left: 1.5em; }
+.writing-editor-surface ol { list-style: decimal; padding-left: 1.5em; }
+.writing-editor-surface blockquote { border-left: 3px solid var(--color-accent); padding-left: 1em; margin-left: 0; }
+@media (max-width: 600px) {
+  .writing-toolbar-actions { width: 100%; }
+  .writing-more-menu { position: fixed; inset: auto 1rem 6rem 1rem; width: auto; }
+  .writing-editor-toolbar .writing-format-button { padding-inline: 0.6rem; }
+}
+.writing-heading-select { min-height: 2.25rem; max-width: 100%; border: 1px solid var(--color-accent); border-radius: 999px; padding: 0 0.6rem; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 0.8rem; }
+.writing-editor-surface h4 { font-size: 1.05em; }
+
+/* ---- 2.1.6: overview cards ---- */
+.creative-tool-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: auto; align-content: start; gap: 0.75rem; }
+.creative-tool-card { grid-column: span 2; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 0; align-items: center; padding: 1rem; }
+.creative-tool-card:nth-child(n+4) { grid-column: span 3; }
+.creative-tool-arrow { position: static; }
+.creative-tool-icon svg.nav-glyph { width: 1.5rem; height: 1.5rem; }
+@media (max-width: 1280px) {
+  .creative-tool-card, .creative-tool-card:nth-child(n+4) { grid-column: span 3; }
+  .creative-tool-card:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .creative-tool-card, .creative-tool-card:nth-child(n+4) { grid-column: 1 / -1; }
+}
+
+/* ---- 2.1.7: clear on/off state for formatting tools ---- */
+.writing-editor-toolbar .writing-format-button[aria-pressed="true"],
+.writing-editor-toolbar .writing-format-button[aria-pressed="true"]:hover {
+  background: var(--color-text); color: var(--color-surface); border-color: var(--color-text);
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+.writing-editor-surface blockquote, .writing-editor-surface blockquote * :not(em):not(i), .writing-editor-surface blockquote p { font-style: normal !important; }
