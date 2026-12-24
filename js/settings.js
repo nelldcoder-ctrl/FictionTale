@@ -5,6 +5,8 @@
   const BACKUP_HISTORY_KEY = "FictionTales.backup-history.v1";
   const STORIES_KEY = "FictionTales.stories.v1";
   const CHARACTERS_KEY = "FictionTales.characters.v1";
+  const PLACES_KEY = "FictionTales.places.v1";
+  const WORLD_ENTRIES_KEY = "FictionTales.world-entries.v1";
   const DELETED_KEY = "FictionTales.recently-deleted.v1";
 
   const DEFAULT_APP_SETTINGS = {
@@ -513,6 +515,15 @@
     const archivedCharacters = Array.isArray(characters)
       ? characters.filter(function (c) { return c && c.archivedAt; })
       : [];
+    const places = project && lib ? lib.readProject(project.id, PLACES_KEY, []) : [];
+    const archivedPlaces = Array.isArray(places)
+      ? places.filter(function (p) { return p && p.archivedAt; })
+      : [];
+    const worldEntries = project && lib ? lib.readProject(project.id, WORLD_ENTRIES_KEY, []) : [];
+    const archivedEntries = Array.isArray(worldEntries)
+      ? worldEntries.filter(function (e) { return e && e.archivedAt; })
+      : [];
+    const archivedWorldCount = archivedPlaces.length + archivedEntries.length;
     const allProjects = lib && typeof lib.getAllProjects === "function" ? lib.getAllProjects() : [];
     const archivedProjects = allProjects.filter(function (p) { return p && p.archivedAt; });
 
@@ -565,8 +576,33 @@
               }).join('') + '</ul>'
             : '<p class="settings-hint">No archived projects in your library.</p>') +
         '</article>' +
+        '<article class="settings-card">' +
+          '<div class="settings-card-head"><h3>Archived World</h3><span class="settings-scope-badge">' + archivedWorldCount + '</span></div>' +
+          (!project
+            ? '<p class="settings-hint">Open a project to view archived places and world entries.</p>'
+            : archivedWorldCount
+              ? '<ul class="settings-deleted-list">' +
+                  archivedPlaces.map(function (p) {
+                    return '<li><div><strong>' + escapeHtml(p.name || p.title || "Unnamed place") + '</strong>' +
+                      '<small>Place · Archived ' + escapeHtml(dateLabel(p.archivedAt)) + '</small></div>' +
+                      '<div class="settings-inline-actions">' +
+                        '<button type="button" class="button button-secondary" data-restore-place="' + escapeHtml(p.id) + '">Restore</button>' +
+                        '<button type="button" class="button button-secondary" data-perm-delete-place="' + escapeHtml(p.id) + '">Delete permanently</button>' +
+                      '</div></li>';
+                  }).join('') +
+                  archivedEntries.map(function (e) {
+                    return '<li><div><strong>' + escapeHtml(e.name || e.title || "Unnamed entry") + '</strong>' +
+                      '<small>World Entry · Archived ' + escapeHtml(dateLabel(e.archivedAt)) + '</small></div>' +
+                      '<div class="settings-inline-actions">' +
+                        '<button type="button" class="button button-secondary" data-restore-world-entry="' + escapeHtml(e.id) + '">Restore</button>' +
+                        '<button type="button" class="button button-secondary" data-perm-delete-world-entry="' + escapeHtml(e.id) + '">Delete permanently</button>' +
+                      '</div></li>';
+                  }).join('') +
+                '</ul>'
+              : '<p class="settings-hint">No archived places or world entries in this project.</p>') +
+        '</article>' +
       '</div>' +
-      '<p class="settings-hint">Note: Places, World Entries, and Planning items are deleted immediately when removed in their respective modules and do not use a soft-delete bin.</p>';
+      '<p class="settings-hint">Note: Planning items are deleted immediately when removed in their module and do not use a soft-delete bin.</p>';
   }
 
   function renderAboutSection() {
@@ -731,6 +767,44 @@
       return;
     }
     setStatus('Permanently deleted "' + (target?.name || "Character") + '".', "info");
+    render();
+  }
+
+  function restoreArchivedWorldItem(key, itemId, labelFallback) {
+    const project = getActiveProject();
+    const lib = projectLibrary();
+    if (!project || !lib) return;
+    const items = lib.readProject(project.id, key, []);
+    if (!Array.isArray(items)) return;
+    const target = items.find(function (item) { return item && item.id === itemId; });
+    if (!target) return;
+    const next = items.map(function (item) {
+      if (!item || item.id !== itemId) return item;
+      const copy = { ...item, updatedAt: new Date().toISOString() };
+      delete copy.archivedAt;
+      return copy;
+    });
+    if (!lib.writeProject(project.id, key, next)) {
+      setStatus("Could not restore " + labelFallback.toLowerCase() + ". Check browser storage.", "error");
+      return;
+    }
+    setStatus('Restored "' + (target.name || target.title || labelFallback) + '" to World Building.', "success");
+    render();
+  }
+
+  function permanentlyDeleteWorldItem(key, itemId, labelFallback) {
+    const project = getActiveProject();
+    const lib = projectLibrary();
+    if (!project || !lib) return;
+    const items = lib.readProject(project.id, key, []);
+    if (!Array.isArray(items)) return;
+    const target = items.find(function (item) { return item && item.id === itemId; });
+    const next = items.filter(function (item) { return item && item.id !== itemId; });
+    if (!lib.writeProject(project.id, key, next)) {
+      setStatus("Could not delete " + labelFallback.toLowerCase() + ". Check browser storage.", "error");
+      return;
+    }
+    setStatus('Permanently deleted "' + (target?.name || target?.title || labelFallback) + '".', "info");
     render();
   }
 
@@ -916,6 +990,42 @@
         projectLibrary().archiveProject(restoreProjBtn.dataset.restoreProject, false);
         setStatus("Project restored to active library.", "success");
         render();
+        return;
+      }
+
+      const restorePlaceBtn = event.target.closest("[data-restore-place]");
+      if (restorePlaceBtn) {
+        restoreArchivedWorldItem(PLACES_KEY, restorePlaceBtn.dataset.restorePlace, "Place");
+        return;
+      }
+
+      const permDeletePlaceBtn = event.target.closest("[data-perm-delete-place]");
+      if (permDeletePlaceBtn) {
+        const id = permDeletePlaceBtn.dataset.permDeletePlace;
+        const project = getActiveProject();
+        const places = project && projectLibrary() ? projectLibrary().readProject(project.id, PLACES_KEY, []) : [];
+        const target = Array.isArray(places) ? places.find(function (p) { return p && p.id === id; }) : null;
+        if (target) {
+          openPermanentDeleteDialog({ kind: "place", id: id, label: target.name || target.title || "Unnamed place" });
+        }
+        return;
+      }
+
+      const restoreEntryBtn = event.target.closest("[data-restore-world-entry]");
+      if (restoreEntryBtn) {
+        restoreArchivedWorldItem(WORLD_ENTRIES_KEY, restoreEntryBtn.dataset.restoreWorldEntry, "World entry");
+        return;
+      }
+
+      const permDeleteEntryBtn = event.target.closest("[data-perm-delete-world-entry]");
+      if (permDeleteEntryBtn) {
+        const id = permDeleteEntryBtn.dataset.permDeleteWorldEntry;
+        const project = getActiveProject();
+        const entries = project && projectLibrary() ? projectLibrary().readProject(project.id, WORLD_ENTRIES_KEY, []) : [];
+        const target = Array.isArray(entries) ? entries.find(function (e) { return e && e.id === id; }) : null;
+        if (target) {
+          openPermanentDeleteDialog({ kind: "world-entry", id: id, label: target.name || target.title || "Unnamed entry" });
+        }
       }
     });
 
@@ -949,14 +1059,15 @@
             return;
           }
           if (parsed && parsed.format === "FictionTales-project" && parsed.version === 1 && parsed.project && parsed.data) {
-            const importInput = document.querySelector("#import-project-file");
-            if (importInput) {
-              const dt = new DataTransfer();
-              dt.items.add(file);
-              importInput.files = dt.files;
-              importInput.dispatchEvent(new Event("change", { bubbles: true }));
-              recordBackupHistory({ type: "project-import", scope: parsed.project.name || file.name, filename: file.name, status: "imported" });
-              setStatus('Imported project "' + (parsed.project.name || file.name) + '".', "success");
+            if (projectLibrary()?.importProjectObject) {
+              const res = await projectLibrary().importProjectObject(parsed);
+              recordBackupHistory({
+                type: "project-import",
+                scope: res.projectName || parsed.project.name || file.name,
+                filename: file.name,
+                status: res.ok ? "imported" : "failed"
+              });
+              setStatus(res.message, res.ok ? "success" : "error");
               render();
               return;
             }
@@ -1096,6 +1207,8 @@
         if (!target) return;
         if (target.kind === "story") permanentlyDeleteStory(target.index);
         else if (target.kind === "character") permanentlyDeleteCharacter(target.id);
+        else if (target.kind === "place") permanentlyDeleteWorldItem(PLACES_KEY, target.id, "Place");
+        else if (target.kind === "world-entry") permanentlyDeleteWorldItem(WORLD_ENTRIES_KEY, target.id, "World entry");
       });
     }
   }

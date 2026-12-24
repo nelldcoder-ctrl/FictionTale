@@ -130,7 +130,7 @@
         throw new Error("Saved worldbuilding data has an unexpected format. Existing records were left untouched.");
       }
       if (places.some(function (item) { return !item || typeof item !== "object" || Array.isArray(item); }) ||
-          entries.some(function (item) { return !item || typeof item !== "object" || Array.isArray(item); })) {
+        entries.some(function (item) { return !item || typeof item !== "object" || Array.isArray(item); })) {
         throw new Error("Saved worldbuilding data contains invalid entries. Existing records were left untouched.");
       }
       state.places = places;
@@ -144,6 +144,9 @@
   }
 
   function safeImageSource(source) {
+    if (window.FictionTaleImagePolicy && typeof window.FictionTaleImagePolicy.safeImageSource === "function") {
+      return window.FictionTaleImagePolicy.safeImageSource(source, { allowRemote: true, allowDataUrl: true, allowBlob: false });
+    }
     if (typeof source !== "string" || !source.trim()) return "";
     try {
       const url = new URL(source.trim(), location.href);
@@ -186,18 +189,18 @@
 
     root.innerHTML =
       '<header class="worldbuilding-header"><div><p class="story-library-eyebrow">Creative Studio</p>' +
-        '<h1 id="worldbuilding-title" tabindex="-1">World Building</h1>' +
-        '<p>Organize the places and ideas that make this fictional world feel coherent.</p></div>' +
-        '<button class="button button-primary" type="button" data-world-action="create">' + (state.section === "places" ? "Create place" : state.section === "entries" ? "Create world entry" : "Add connection") + '</button></header>' +
+      '<h1 id="worldbuilding-title" tabindex="-1">World Building</h1>' +
+      '<p>Organize the places and ideas that make this fictional world feel coherent.</p></div>' +
+      '<button class="button button-primary" type="button" data-world-action="create">' + (state.section === "places" ? "Create place" : state.section === "entries" ? "Create world entry" : "Add connection") + '</button></header>' +
       '<nav class="worldbuilding-nav" aria-label="Worldbuilding sections">' +
-        '<button type="button" data-world-section="overview" class="' + (state.section === "overview" ? "is-active" : "") + '" aria-current="' + (state.section === "overview" ? "page" : "false") + '">Connections Overview</button>' +
-        '<button type="button" data-world-section="places" class="' + (state.section === "places" ? "is-active" : "") + '" aria-current="' + (state.section === "places" ? "page" : "false") + '">Places</button>' +
-        '<button type="button" data-world-section="entries" class="' + (state.section === "entries" ? "is-active" : "") + '" aria-current="' + (state.section === "entries" ? "page" : "false") + '">World Entries</button>' +
+      '<button type="button" data-world-section="overview" class="' + (state.section === "overview" ? "is-active" : "") + '" aria-current="' + (state.section === "overview" ? "page" : "false") + '">Connections Overview</button>' +
+      '<button type="button" data-world-section="places" class="' + (state.section === "places" ? "is-active" : "") + '" aria-current="' + (state.section === "places" ? "page" : "false") + '">Places</button>' +
+      '<button type="button" data-world-section="entries" class="' + (state.section === "entries" ? "is-active" : "") + '" aria-current="' + (state.section === "entries" ? "page" : "false") + '">World Entries</button>' +
       '</nav><div id="worldbuilding-content" class="worldbuilding-content"></div>' +
       '<dialog class="worldbuilding-dialog" id="worldbuilding-create-dialog"><form id="worldbuilding-create-form">' +
-        '<div class="worldbuilding-dialog-heading"><p class="story-library-eyebrow" id="worldbuilding-create-eyebrow">World resource</p><h2 id="worldbuilding-create-title">Create resource</h2></div>' +
-        '<div id="worldbuilding-create-fields"></div><p class="worldbuilding-form-error" id="worldbuilding-create-error" role="alert" hidden></p>' +
-        '<div class="worldbuilding-dialog-actions"><button class="button button-secondary" type="button" data-world-action="close-create">Cancel</button><button class="button button-primary" type="submit">Create</button></div>' +
+      '<div class="worldbuilding-dialog-heading"><p class="story-library-eyebrow" id="worldbuilding-create-eyebrow">World resource</p><h2 id="worldbuilding-create-title">Create resource</h2></div>' +
+      '<div id="worldbuilding-create-fields"></div><p class="worldbuilding-form-error" id="worldbuilding-create-error" role="alert" hidden></p>' +
+      '<div class="worldbuilding-dialog-actions"><button class="button button-secondary" type="button" data-world-action="close-create">Cancel</button><button class="button button-primary" type="submit">Create</button></div>' +
       '</form></dialog>';
 
     renderLibrary();
@@ -300,32 +303,32 @@
     });
     content.innerHTML =
       '<div class="worldbuilding-section-heading"><div><p class="story-library-eyebrow">World Building</p><h2>Connections Overview</h2>' +
-        '<p>Inspect relationships between places, entries, characters, and stories.</p></div>' +
-        '<button class="button button-primary" type="button" data-world-action="add-connection">Add connection</button></div>' +
+      '<p>Inspect relationships between places, entries, characters, and stories.</p></div>' +
+      '<button class="button button-primary" type="button" data-world-action="add-connection">Add connection</button></div>' +
       '<div class="worldbuilding-connection-summary">' +
-        '<article><strong>' + valid.length + '</strong><span>Relationships</span></article>' +
-        '<article><strong>' + Object.keys(grouped).length + '</strong><span>Connection groups</span></article>' +
+      '<article><strong>' + valid.length + '</strong><span>Relationships</span></article>' +
+      '<article><strong>' + Object.keys(grouped).length + '</strong><span>Connection groups</span></article>' +
       '</div>' +
       '<div class="worldbuilding-controls worldbuilding-connection-controls"><label><span class="visually-hidden">Search connections</span>' +
-        '<input id="worldbuilding-connection-search" type="search" placeholder="Search connected records..." value="' + escapeHtml(state.query) + '"></label></div>' +
+      '<input id="worldbuilding-connection-search" type="search" placeholder="Search connected records..." value="' + escapeHtml(state.query) + '"></label></div>' +
       (filtered.length
         ? '<div class="worldbuilding-connection-list">' + filtered.map(function (connection) {
-            const sourceRoute = recordRoute(connection.sourceType, connection.sourceId);
-            const targetRoute = recordRoute(connection.targetType, connection.targetId);
-            return '<article class="worldbuilding-connection-card"><div><p class="worldbuilding-card-meta">' +
-              escapeHtml(connection.sourceType + " → " + connection.targetType) + '</p>' +
-              '<h3>' + (sourceRoute ? '<a href="' + sourceRoute + '">' : '<span>') + escapeHtml(recordName(connection.sourceType, connection.sourceId)) +
-              (sourceRoute ? '</a>' : '</span>') + ' <span aria-hidden="true">·</span> ' +
-              escapeHtml(connection.label || "Related to") + ' <span aria-hidden="true">·</span> ' +
-              (targetRoute ? '<a href="' + targetRoute + '">' : '<span>') + escapeHtml(recordName(connection.targetType, connection.targetId)) +
-              (targetRoute ? '</a>' : '</span>') + '</h3>' +
-              '<p>' + escapeHtml(connection.context || "No context added.") + '</p>' +
-              (connection.privateNote ? '<p class="worldbuilding-private-note">Private author note recorded</p>' : '') + '</div>' +
-              '<div class="worldbuilding-detail-actions"><button class="button button-secondary" type="button" data-world-action="edit-connection" data-connection-id="' + escapeHtml(connection.id) + '">Edit</button>' +
-              '<button class="button button-secondary" type="button" data-world-action="remove-connection" data-connection-id="' + escapeHtml(connection.id) + '">Remove</button></div></article>';
-          }).join("") + '</div>'
+          const sourceRoute = recordRoute(connection.sourceType, connection.sourceId);
+          const targetRoute = recordRoute(connection.targetType, connection.targetId);
+          return '<article class="worldbuilding-connection-card"><div><p class="worldbuilding-card-meta">' +
+            escapeHtml(connection.sourceType + " → " + connection.targetType) + '</p>' +
+            '<h3>' + (sourceRoute ? '<a href="' + sourceRoute + '">' : '<span>') + escapeHtml(recordName(connection.sourceType, connection.sourceId)) +
+            (sourceRoute ? '</a>' : '</span>') + ' <span aria-hidden="true">·</span> ' +
+            escapeHtml(connection.label || "Related to") + ' <span aria-hidden="true">·</span> ' +
+            (targetRoute ? '<a href="' + targetRoute + '">' : '<span>') + escapeHtml(recordName(connection.targetType, connection.targetId)) +
+            (targetRoute ? '</a>' : '</span>') + '</h3>' +
+            '<p>' + escapeHtml(connection.context || "No context added.") + '</p>' +
+            (connection.privateNote ? '<p class="worldbuilding-private-note">Private author note recorded</p>' : '') + '</div>' +
+            '<div class="worldbuilding-detail-actions"><button class="button button-secondary" type="button" data-world-action="edit-connection" data-connection-id="' + escapeHtml(connection.id) + '">Edit</button>' +
+            '<button class="button button-secondary" type="button" data-world-action="remove-connection" data-connection-id="' + escapeHtml(connection.id) + '">Remove</button></div></article>';
+        }).join("") + '</div>'
         : '<section class="worldbuilding-empty"><h3>No connections found</h3><p>Add a relationship to help the project understand how its world is connected.</p>' +
-          '<button class="button button-primary" type="button" data-world-action="add-connection">Add connection</button></section>') +
+        '<button class="button button-primary" type="button" data-world-action="add-connection">Add connection</button></section>') +
       connectionDialogMarkup();
   }
 
@@ -337,12 +340,12 @@
       '<div class="worldbuilding-dialog-heading"><p class="story-library-eyebrow">Cross-reference</p><h2>' + (connection.id ? "Edit connection" : "Add connection") + '</h2></div>' +
       '<div id="world-connection-fields" class="entry-field-grid">' +
       '<label class="entry-field"><span>Source record type</span><select id="connection-source-type">' +
-        ['place','entry','character','story'].map(function (type) { return '<option value="' + type + '"' + (sourceType === type ? " selected" : "") + '>' + type.charAt(0).toUpperCase() + type.slice(1) + '</option>'; }).join("") +
+      ['place', 'entry', 'character', 'story'].map(function (type) { return '<option value="' + type + '"' + (sourceType === type ? " selected" : "") + '>' + type.charAt(0).toUpperCase() + type.slice(1) + '</option>'; }).join("") +
       '</select></label><label class="entry-field"><span>Source record</span><select id="connection-source-id"></select></label>' +
       '<label class="entry-field"><span>Relationship</span><select id="connection-label">' +
-        relationshipTypes().map(function (label) { return '<option value="' + escapeHtml(label) + '"' + ((connection.label || "Related to") === label ? " selected" : "") + '>' + escapeHtml(label) + '</option>'; }).join("") +
+      relationshipTypes().map(function (label) { return '<option value="' + escapeHtml(label) + '"' + ((connection.label || "Related to") === label ? " selected" : "") + '>' + escapeHtml(label) + '</option>'; }).join("") +
       '</select></label><label class="entry-field"><span>Target record type</span><select id="connection-target-type">' +
-        ['place','entry','character','story'].map(function (type) { return '<option value="' + type + '"' + (targetType === type ? " selected" : "") + '>' + type.charAt(0).toUpperCase() + type.slice(1) + '</option>'; }).join("") +
+      ['place', 'entry', 'character', 'story'].map(function (type) { return '<option value="' + type + '"' + (targetType === type ? " selected" : "") + '>' + type.charAt(0).toUpperCase() + type.slice(1) + '</option>'; }).join("") +
       '</select></label><label class="entry-field entry-field-wide"><span>Target record</span><select id="connection-target-id"></select></label>' +
       '<label class="entry-field entry-field-wide"><span>Context <small>Optional</small></span><textarea id="connection-context" rows="3" maxlength="2000">' + escapeHtml(connection.context || "") + '</textarea></label>' +
       '<label class="entry-field entry-field-wide"><span>Private author note <small>Optional</small></span><textarea id="connection-private-note" rows="3" maxlength="2000">' + escapeHtml(connection.privateNote || "") + '</textarea></label>' +
@@ -428,8 +431,10 @@
     if (editingId) {
       updated = state.connections.map(function (connection) {
         return connection.id === editingId
-          ? { ...connection, sourceType: sourceType, sourceId: sourceId, targetType: targetType, targetId: targetId,
-              label: label, context: context, privateNote: privateNote, updatedAt: now }
+          ? {
+            ...connection, sourceType: sourceType, sourceId: sourceId, targetType: targetType, targetId: targetId,
+            label: label, context: context, privateNote: privateNote, updatedAt: now
+          }
           : connection;
       });
     } else {
@@ -484,9 +489,10 @@
 
   function renderPlaces(content) {
     const query = state.query.trim().toLocaleLowerCase();
-    const types = uniqueValues(state.places, function (place) { return place.kind || place.type || ""; });
-    const tags = uniqueValues(state.places, function (place) { return labels(place.tags).join("|"); }).flatMap(function (value) { return value.split("|"); }).filter(Boolean);
-    let places = state.places.filter(function (place) {
+    const activePlaces = state.places.filter(function (place) { return !place.archivedAt; });
+    const types = uniqueValues(activePlaces, function (place) { return place.kind || place.type || ""; });
+    const tags = uniqueValues(activePlaces, function (place) { return labels(place.tags).join("|"); }).flatMap(function (value) { return value.split("|"); }).filter(Boolean);
+    let places = activePlaces.filter(function (place) {
       const name = place.name || place.title || "";
       const haystack = [name, place.kind || place.type, place.description || place.summary || "", labels(place.tags).join(" ")].join(" ").toLocaleLowerCase();
       if (query && !haystack.includes(query)) return false;
@@ -499,15 +505,14 @@
       return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
     });
     content.innerHTML =
-      '<div class="worldbuilding-section-heading"><div><p class="story-library-eyebrow">Resource library</p><h2>Places</h2><p>Locations, settings, regions, buildings, and natural landmarks.</p></div>' +
-        '<button class="button button-primary" type="button" data-world-action="create-place">Create place</button></div>' +
+      '<div class="worldbuilding-section-heading"><div><p class="story-library-eyebrow">Resource library</p><h2>Places</h2><p>Locations, settings, regions, buildings, and natural landmarks.</p></div></div>' +
       '<div class="worldbuilding-controls"><label><span class="visually-hidden">Search places</span><input id="worldbuilding-search" type="search" placeholder="Search places..." value="' + escapeHtml(state.query) + '"></label>' +
-        '<label><span class="visually-hidden">Filter place type</span><select id="worldbuilding-place-type"><option value="">All place types</option>' + types.map(function (type) { return '<option value="' + escapeHtml(type) + '"' + (state.placeType === type ? " selected" : "") + '>' + escapeHtml(type) + '</option>'; }).join("") + '</select></label>' +
-        '<label><span class="visually-hidden">Filter place tag</span><select id="worldbuilding-place-tag"><option value="">All tags</option>' + Array.from(new Set(tags)).sort().map(function (tag) { return '<option value="' + escapeHtml(tag) + '"' + (state.placeTag === tag ? " selected" : "") + '>' + escapeHtml(tag) + '</option>'; }).join("") + '</select></label>' +
-        '<label><span class="visually-hidden">Sort places</span><select id="worldbuilding-sort"><option value="updated"' + (state.sort === "updated" ? " selected" : "") + '>Recently updated</option><option value="name"' + (state.sort === "name" ? " selected" : "") + '>Name A to Z</option></select></label></div>' +
+      '<label><span class="visually-hidden">Filter place type</span><select id="worldbuilding-place-type"><option value="">All place types</option>' + types.map(function (type) { return '<option value="' + escapeHtml(type) + '"' + (state.placeType === type ? " selected" : "") + '>' + escapeHtml(type) + '</option>'; }).join("") + '</select></label>' +
+      '<label><span class="visually-hidden">Filter place tag</span><select id="worldbuilding-place-tag"><option value="">All tags</option>' + Array.from(new Set(tags)).sort().map(function (tag) { return '<option value="' + escapeHtml(tag) + '"' + (state.placeTag === tag ? " selected" : "") + '>' + escapeHtml(tag) + '</option>'; }).join("") + '</select></label>' +
+      '<label><span class="visually-hidden">Sort places</span><select id="worldbuilding-sort"><option value="updated"' + (state.sort === "updated" ? " selected" : "") + '>Recently updated</option><option value="name"' + (state.sort === "name" ? " selected" : "") + '>Name A to Z</option></select></label></div>' +
       '<div class="worldbuilding-toolbar"><p aria-live="polite">' + places.length + (places.length === 1 ? " place" : " places") + '</p><div class="worldbuilding-view-controls" role="group" aria-label="Place presentation">' +
-        '<button type="button" data-world-view="grid" class="' + (state.view === "grid" ? "is-active" : "") + '" aria-pressed="' + (state.view === "grid") + '">Grid</button>' +
-        '<button type="button" data-world-view="list" class="' + (state.view === "list" ? "is-active" : "") + '" aria-pressed="' + (state.view === "list") + '">List</button></div></div>' +
+      '<button type="button" data-world-view="grid" class="' + (state.view === "grid" ? "is-active" : "") + '" aria-pressed="' + (state.view === "grid") + '">Grid</button>' +
+      '<button type="button" data-world-view="list" class="' + (state.view === "list" ? "is-active" : "") + '" aria-pressed="' + (state.view === "list") + '">List</button></div></div>' +
       (places.length ? '<div class="worldbuilding-card-grid' + (state.view === "list" ? " is-list" : "") + '">' + places.map(placeCard).join("") + '</div>' :
         renderEmpty("places"));
   }
@@ -527,9 +532,10 @@
 
   function renderEntries(content) {
     const query = state.query.trim().toLocaleLowerCase();
-    const categories = uniqueValues(state.entries, function (entry) { return entry.category || entry.type || ""; });
-    const tags = uniqueValues(state.entries, function (entry) { return labels(entry.tags).join("|"); }).flatMap(function (value) { return value.split("|"); }).filter(Boolean);
-    let entries = state.entries.filter(function (entry) {
+    const activeEntries = state.entries.filter(function (entry) { return !entry.archivedAt; });
+    const categories = uniqueValues(activeEntries, function (entry) { return entry.category || entry.type || ""; });
+    const tags = uniqueValues(activeEntries, function (entry) { return labels(entry.tags).join("|"); }).flatMap(function (value) { return value.split("|"); }).filter(Boolean);
+    let entries = activeEntries.filter(function (entry) {
       const haystack = [entry.name || entry.title, entry.category || entry.type, entry.description || entry.summary || "", labels(entry.tags).join(" ")].join(" ").toLocaleLowerCase();
       if (query && !haystack.includes(query)) return false;
       if (state.entryCategory && (entry.category || entry.type || "") !== state.entryCategory) return false;
@@ -541,15 +547,14 @@
       return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
     });
     content.innerHTML =
-      '<div class="worldbuilding-section-heading"><div><p class="story-library-eyebrow">Resource library</p><h2>World Entries</h2><p>Factions, artifacts, systems, languages, beliefs, and other lore.</p></div>' +
-        '<button class="button button-primary" type="button" data-world-action="create-entry">Create world entry</button></div>' +
+      '<div class="worldbuilding-section-heading"><div><p class="story-library-eyebrow">Resource library</p><h2>World Entries</h2><p>Factions, artifacts, systems, languages, beliefs, and other lore.</p></div></div>' +
       '<div class="worldbuilding-controls"><label><span class="visually-hidden">Search world entries</span><input id="worldbuilding-search" type="search" placeholder="Search world entries..." value="' + escapeHtml(state.query) + '"></label>' +
-        '<label><span class="visually-hidden">Filter world entry category</span><select id="worldbuilding-entry-category"><option value="">All categories</option>' + categories.map(function (category) { return '<option value="' + escapeHtml(category) + '"' + (state.entryCategory === category ? " selected" : "") + '>' + escapeHtml(category) + '</option>'; }).join("") + '</select></label>' +
-        '<label><span class="visually-hidden">Filter world entry tag</span><select id="worldbuilding-entry-tag"><option value="">All tags</option>' + Array.from(new Set(tags)).sort().map(function (tag) { return '<option value="' + escapeHtml(tag) + '"' + (state.entryTag === tag ? " selected" : "") + '>' + escapeHtml(tag) + '</option>'; }).join("") + '</select></label>' +
-        '<label><span class="visually-hidden">Sort world entries</span><select id="worldbuilding-sort"><option value="updated"' + (state.sort === "updated" ? " selected" : "") + '>Recently updated</option><option value="name"' + (state.sort === "name" ? " selected" : "") + '>Name A to Z</option></select></label></div>' +
+      '<label><span class="visually-hidden">Filter world entry category</span><select id="worldbuilding-entry-category"><option value="">All categories</option>' + categories.map(function (category) { return '<option value="' + escapeHtml(category) + '"' + (state.entryCategory === category ? " selected" : "") + '>' + escapeHtml(category) + '</option>'; }).join("") + '</select></label>' +
+      '<label><span class="visually-hidden">Filter world entry tag</span><select id="worldbuilding-entry-tag"><option value="">All tags</option>' + Array.from(new Set(tags)).sort().map(function (tag) { return '<option value="' + escapeHtml(tag) + '"' + (state.entryTag === tag ? " selected" : "") + '>' + escapeHtml(tag) + '</option>'; }).join("") + '</select></label>' +
+      '<label><span class="visually-hidden">Sort world entries</span><select id="worldbuilding-sort"><option value="updated"' + (state.sort === "updated" ? " selected" : "") + '>Recently updated</option><option value="name"' + (state.sort === "name" ? " selected" : "") + '>Name A to Z</option></select></label></div>' +
       '<div class="worldbuilding-toolbar"><p aria-live="polite">' + entries.length + (entries.length === 1 ? " world entry" : " world entries") + '</p><div class="worldbuilding-view-controls" role="group" aria-label="World entry presentation">' +
-        '<button type="button" data-world-view="grid" class="' + (state.view === "grid" ? "is-active" : "") + '" aria-pressed="' + (state.view === "grid") + '">Grid</button>' +
-        '<button type="button" data-world-view="list" class="' + (state.view === "list" ? "is-active" : "") + '" aria-pressed="' + (state.view === "list") + '">List</button></div></div>' +
+      '<button type="button" data-world-view="grid" class="' + (state.view === "grid" ? "is-active" : "") + '" aria-pressed="' + (state.view === "grid") + '">Grid</button>' +
+      '<button type="button" data-world-view="list" class="' + (state.view === "list" ? "is-active" : "") + '" aria-pressed="' + (state.view === "list") + '">List</button></div></div>' +
       (entries.length ? '<div class="worldbuilding-card-grid' + (state.view === "list" ? " is-list" : "") + '">' + entries.map(entryCard).join("") + '</div>' : renderEmpty("entries"));
   }
 
@@ -561,7 +566,9 @@
   }
 
   function renderEmpty(kind) {
-    const hasAny = kind === "places" ? state.places.length : state.entries.length;
+    const hasAny = kind === "places"
+      ? state.places.some(function (place) { return !place.archivedAt; })
+      : state.entries.some(function (entry) { return !entry.archivedAt; });
     if (hasAny) return '<section class="worldbuilding-empty"><h3>No resources match these filters</h3><p>Clear or change the search and filters to see more results.</p><button class="button button-secondary" type="button" data-world-action="clear-filters">Clear filters</button></section>';
     return kind === "places"
       ? '<section class="worldbuilding-empty"><h3>No places created yet</h3><p>Add your first location, setting, building, or landmark.</p><button class="button button-primary" type="button" data-world-action="create-place">Create place</button></section>'
@@ -604,24 +611,25 @@
     root.innerHTML =
       '<div class="worldbuilding-detail-topline"><a href="#project-worldbuilding/' + (isPlace ? "places" : "entries") + '">← ' + (isPlace ? "Places" : "World Entries") + '</a></div>' +
       '<article class="worldbuilding-detail">' +
-        (isPlace ? '<div class="worldbuilding-detail-media">' + (image ? '<img src="' + escapeHtml(image) + '" alt="" data-world-image>' : '') + '<span aria-hidden="true">⌖</span></div>' : '') +
-        '<div class="worldbuilding-detail-body"><p class="worldbuilding-card-meta">' + escapeHtml(isPlace ? (record.kind || record.type || "Place") : (record.category || record.type || "World Entry")) + '</p>' +
-          '<h1 id="worldbuilding-title" tabindex="-1">' + escapeHtml(record.name || record.title || "Unnamed resource") + '</h1>' +
-          '<p class="worldbuilding-detail-description">' + escapeHtml(record.summary || record.description || "No description yet.") + '</p>' +
-          (record.description && record.summary && record.description !== record.summary ? '<p>' + escapeHtml(record.description) + '</p>' : '') +
-          (labels(record.tags).length ? '<div class="worldbuilding-tag-list">' + labels(record.tags).map(function (tag) { return '<span>' + escapeHtml(tag) + '</span>'; }).join("") + '</div>' : '') +
-          (isPlace ? '<div class="worldbuilding-detail-links"><h2>Connections</h2><p><strong>Stories:</strong> ' + (storyLinks.length ? storyLinks.map(function (story) { return escapeHtml(story.title || "Untitled story"); }).join(", ") : "None recorded") + '</p><p><strong>Characters:</strong> ' + (characterLinks.length ? characterLinks.map(function (character) { return escapeHtml(character.name || "Unnamed character"); }).join(", ") : "None recorded") + '</p></div>' : '') +
-          '<div class="worldbuilding-detail-actions">' +
-            (isPlace
-              ? '<button class="button button-primary" type="button" data-world-action="edit-resource" data-resource-id="' + escapeHtml(record.id) + '">Edit</button>'
-              : '<button class="button button-primary" type="button" data-world-action="entry-edit" data-entry-id="' + escapeHtml(record.id) + '">Edit entry</button>' +
-                '<button class="button button-secondary" type="button" data-world-action="entry-preview" data-entry-id="' + escapeHtml(record.id) + '">Preview</button>') +
-          '</div>' +
-        '</div></article>' +
+      (isPlace ? '<div class="worldbuilding-detail-media">' + (image ? '<img src="' + escapeHtml(image) + '" alt="" data-world-image>' : '') + '<span aria-hidden="true">⌖</span></div>' : '') +
+      '<div class="worldbuilding-detail-body"><p class="worldbuilding-card-meta">' + escapeHtml(isPlace ? (record.kind || record.type || "Place") : (record.category || record.type || "World Entry")) + '</p>' +
+      '<h1 id="worldbuilding-title" tabindex="-1">' + escapeHtml(record.name || record.title || "Unnamed resource") + '</h1>' +
+      '<p class="worldbuilding-detail-description">' + escapeHtml(record.summary || record.description || "No description yet.") + '</p>' +
+      (record.description && record.summary && record.description !== record.summary ? '<p>' + escapeHtml(record.description) + '</p>' : '') +
+      (labels(record.tags).length ? '<div class="worldbuilding-tag-list">' + labels(record.tags).map(function (tag) { return '<span>' + escapeHtml(tag) + '</span>'; }).join("") + '</div>' : '') +
+      (isPlace ? '<div class="worldbuilding-detail-links"><h2>Connections</h2><p><strong>Stories:</strong> ' + (storyLinks.length ? storyLinks.map(function (story) { return escapeHtml(story.title || "Untitled story"); }).join(", ") : "None recorded") + '</p><p><strong>Characters:</strong> ' + (characterLinks.length ? characterLinks.map(function (character) { return escapeHtml(character.name || "Unnamed character"); }).join(", ") : "None recorded") + '</p></div>' : '') +
+      '<div class="worldbuilding-detail-actions">' +
+      (isPlace
+        ? '<button class="button button-primary" type="button" data-world-action="edit-resource" data-resource-id="' + escapeHtml(record.id) + '">Edit</button>'
+        : '<button class="button button-primary" type="button" data-world-action="entry-edit" data-entry-id="' + escapeHtml(record.id) + '">Edit entry</button>' +
+        '<button class="button button-secondary" type="button" data-world-action="entry-preview" data-entry-id="' + escapeHtml(record.id) + '">Preview</button>' +
+        '<button class="button button-secondary" type="button" data-world-action="entry-archive" data-entry-id="' + escapeHtml(record.id) + '">Archive</button>') +
+      '</div>' +
+      '</div></article>' +
       '<dialog class="worldbuilding-dialog" id="worldbuilding-create-dialog"><form id="worldbuilding-create-form">' +
-        '<div class="worldbuilding-dialog-heading"><p class="story-library-eyebrow" id="worldbuilding-create-eyebrow">World resource</p><h2 id="worldbuilding-create-title">Edit resource</h2></div>' +
-        '<div id="worldbuilding-create-fields"></div><p class="worldbuilding-form-error" id="worldbuilding-create-error" role="alert" hidden></p>' +
-        '<div class="worldbuilding-dialog-actions"><button class="button button-secondary" type="button" data-world-action="close-create">Cancel</button><button class="button button-primary" type="submit">Save changes</button></div>' +
+      '<div class="worldbuilding-dialog-heading"><p class="story-library-eyebrow" id="worldbuilding-create-eyebrow">World resource</p><h2 id="worldbuilding-create-title">Edit resource</h2></div>' +
+      '<div id="worldbuilding-create-fields"></div><p class="worldbuilding-form-error" id="worldbuilding-create-error" role="alert" hidden></p>' +
+      '<div class="worldbuilding-dialog-actions"><button class="button button-secondary" type="button" data-world-action="close-create">Cancel</button><button class="button button-primary" type="submit">Save changes</button></div>' +
       '</form></dialog>';
   }
 
@@ -660,14 +668,15 @@
     root.innerHTML =
       '<div class="place-detail-topline"><a href="#project-worldbuilding/places">← Places</a></div>' +
       '<article class="place-detail">' + placeImageMarkup(record) +
-        '<div class="place-detail-body"><p class="worldbuilding-card-meta">' + escapeHtml(record.kind || record.type || "Place") + '</p>' +
-          '<h1 id="worldbuilding-title" tabindex="-1">' + escapeHtml(record.name || record.title || "Unnamed place") + '</h1>' +
-          '<p class="place-detail-summary">' + escapeHtml(record.summary || "No summary yet.") + '</p>' +
-          '<p>' + escapeHtml(record.description || "No description yet.") + '</p>' +
-          (labels(record.tags).length ? '<div class="worldbuilding-tag-list">' + labels(record.tags).map(function (tag) { return '<span>' + escapeHtml(tag) + '</span>'; }).join("") + '</div>' : '') +
-          '<div class="place-detail-actions"><button class="button button-primary" type="button" data-world-action="place-edit" data-place-id="' + escapeHtml(record.id) + '">Edit place</button>' +
-            '<button class="button button-secondary" type="button" data-world-action="place-preview" data-place-id="' + escapeHtml(record.id) + '">Preview</button></div>' +
-        '</div></article>';
+      '<div class="place-detail-body"><p class="worldbuilding-card-meta">' + escapeHtml(record.kind || record.type || "Place") + '</p>' +
+      '<h1 id="worldbuilding-title" tabindex="-1">' + escapeHtml(record.name || record.title || "Unnamed place") + '</h1>' +
+      '<p class="place-detail-summary">' + escapeHtml(record.summary || "No summary yet.") + '</p>' +
+      '<p>' + escapeHtml(record.description || "No description yet.") + '</p>' +
+      (labels(record.tags).length ? '<div class="worldbuilding-tag-list">' + labels(record.tags).map(function (tag) { return '<span>' + escapeHtml(tag) + '</span>'; }).join("") + '</div>' : '') +
+      '<div class="place-detail-actions"><button class="button button-primary" type="button" data-world-action="place-edit" data-place-id="' + escapeHtml(record.id) + '">Edit place</button>' +
+      '<button class="button button-secondary" type="button" data-world-action="place-preview" data-place-id="' + escapeHtml(record.id) + '">Preview</button>' +
+      '<button class="button button-secondary" type="button" data-world-action="place-archive" data-place-id="' + escapeHtml(record.id) + '">Archive</button></div>' +
+      '</div></article>';
   }
 
   function renderPlaceEditor(record) {
@@ -682,73 +691,73 @@
       : state.stories.filter(function (story) { return Array.isArray(story.placeIds) && story.placeIds.includes(record.id); }).map(function (story) { return story.id; });
     root.innerHTML =
       '<form class="place-editor" id="place-editor-form">' +
-        '<header class="place-editor-header"><div><a class="place-editor-back" href="#project-worldbuilding/places" data-world-action="place-back">← Places</a>' +
-          '<p class="story-library-eyebrow">Place Profile</p><h1 id="place-editor-title" tabindex="-1">' + escapeHtml(record.name || "Unnamed place") + '</h1>' +
-          '<p class="place-save-status" id="place-save-status"><span aria-hidden="true"></span>Saved place</p></div>' +
-          '<div class="place-editor-actions"><button class="button button-secondary" type="button" data-world-action="place-preview" data-place-id="' + escapeHtml(record.id) + '">Preview</button>' +
-            '<button class="button button-primary" type="submit" id="place-save-button">Save place</button></div></header>' +
-        '<div class="place-editor-layout"><aside class="place-editor-sidebar"><nav aria-label="Place profile sections">' +
-          sections.map(function (section) { return '<button type="button" data-place-section="' + section[0] + '" class="' + (state.placeSection === section[0] ? "is-active" : "") + '" aria-current="' + (state.placeSection === section[0] ? "page" : "false") + '">' + section[1] + '</button>'; }).join("") +
-          '</nav><label class="place-mobile-section"><span>Place section</span><select id="place-mobile-section">' +
-          sections.map(function (section) { return '<option value="' + section[0] + '"' + (state.placeSection === section[0] ? " selected" : "") + '>' + section[1] + '</option>'; }).join("") +
-          '</select></label></aside><div class="place-editor-panels">' +
-          placePanel("overview", "Overview", "The essential identity of this location.",
-            placeTextField("place-name", "Place name", record.name || record.title, { required: true, wide: true, maxLength: 160 }) +
-            '<label class="place-field"><span>Place type <small>Optional</small></span><select id="place-kind"><option value="">Choose a type</option>' +
-              placeTypes().concat(record.kind || record.type ? [record.kind || record.type] : []).filter(function (value, index, values) { return values.indexOf(value) === index; }).map(function (type) {
-                return '<option value="' + escapeHtml(type) + '"' + ((record.kind || record.type || "") === type ? " selected" : "") + '>' + escapeHtml(type) + '</option>';
-              }).join("") + '</select></label>' +
-            placeTextField("place-summary", "One-line summary", record.summary, { wide: true, maxLength: 240, optional: true }) +
-            placeField("place-description", "Main description", record.description, { wide: true, rows: 7, maxLength: 12000, optional: true }) +
-            '<label class="place-field place-field-wide"><span>Primary image URL <small>Optional</small></span><input id="place-image" type="text" maxlength="2048" value="' + escapeHtml(placeImage(record)) + '" placeholder="https://..."></label>' +
-            placeTextField("place-tags", "Tags", labels(record.tags).join(", "), { wide: true, maxLength: 300, optional: true }) +
-            placeField("place-location-context", "Location context", record.locationContext, { wide: true, rows: 3, maxLength: 2000, optional: true })) +
-          placePanel("atmosphere", "Description and Atmosphere", "Capture what the location looks, sounds, smells, and feels like.",
-            placeField("place-visual", "Visual appearance", record.visualAppearance, { optional: true }) +
-            placeField("place-sounds", "Sounds", record.sounds, { optional: true }) +
-            placeField("place-smells", "Smells", record.smells, { optional: true }) +
-            placeField("place-environment", "Environmental conditions", record.environmentalConditions, { optional: true }) +
-            placeField("place-mood", "General mood", record.mood, { optional: true }) +
-            placeField("place-atmosphere", "Overall atmosphere", record.atmosphere, { wide: true, rows: 6, optional: true })) +
-          placePanel("geography", "Geography and Structure", "Physical, environmental, and architectural details.",
-            placeField("place-terrain", "Terrain", record.terrain, { optional: true }) +
-            placeField("place-climate", "Climate", record.climate, { optional: true }) +
-            placeField("place-weather", "Weather patterns", record.weatherPatterns, { optional: true }) +
-            placeField("place-natural-features", "Natural features", record.naturalFeatures, { optional: true }) +
-            placeField("place-landmarks", "Landmarks", record.landmarks, { optional: true }) +
-            placeField("place-water", "Water sources", record.waterSources, { optional: true }) +
-            placeField("place-resources", "Natural resources", record.naturalResources, { optional: true }) +
-            placeField("place-architecture", "Architectural characteristics", record.architecture, { optional: true }) +
-            placeField("place-structures", "Important structures", record.importantStructures, { optional: true }) +
-            placeField("place-routes", "Routes and access notes", record.routes, { wide: true, optional: true })) +
-          placePanel("history", "History and Lore", "Founding, former uses, changes, and historical significance.",
-            placeField("place-origin", "Origin or founding", record.origin, { optional: true }) +
-            placeField("place-former-uses", "Previous uses", record.previousUses, { optional: true }) +
-            placeField("place-historical-events", "Important historical events", record.historicalEvents, { wide: true, optional: true }) +
-            placeField("place-former-names", "Former names", record.formerNames, { optional: true }) +
-            placeField("place-changes", "Important changes", record.importantChanges, { optional: true }) +
-            placeField("place-historical-significance", "Historical significance", record.historicalSignificance, { wide: true, optional: true }) +
-            placeField("place-current-state", "Current state", record.currentState, { wide: true, optional: true })) +
-          placePanel("secrets", "Secrets and Special Details", "Private location information. This section is excluded from normal previews and exports.",
-            placeField("place-hidden-areas", "Hidden areas", record.hiddenAreas, { optional: true }) +
-            placeField("place-secret-passages", "Secret passages", record.secretPassages, { optional: true }) +
-            placeField("place-unusual-properties", "Unusual properties", record.unusualProperties, { optional: true }) +
-            placeField("place-local-rules", "Local rules", record.localRules, { optional: true }) +
-            placeField("place-restrictions", "Important restrictions", record.restrictions, { optional: true }) +
-            placeField("place-phenomena", "Unexplained phenomena", record.phenomena, { wide: true, optional: true }) +
-            placeField("place-secret-notes", "Unpublished story details and author notes", record.secretNotes, { wide: true, rows: 8, optional: true })) +
-          placePanel("story", "Story Context", "Narrative significance and relevant author notes.",
-            placeField("place-narrative-significance", "Narrative significance", record.narrativeSignificance, { wide: true, optional: true }) +
-            placeField("place-important-events", "Important story events", record.importantStoryEvents, { wide: true, optional: true }) +
-            placeField("place-purpose", "Purpose within the story", record.storyPurpose, { optional: true }) +
-            placeField("place-plot-details", "Relevant plot details", record.plotDetails, { optional: true }) +
-            placeField("place-author-notes", "Additional author notes", record.authorNotes, { wide: true, rows: 6, optional: true })) +
-          placePanel("connections", "Connections", "Reference existing characters and stories without duplicating records.",
-            renderPlaceCharacterConnections(characterIds) +
-            renderPlaceStoryConnections(storyIds) +
-            renderResourceConnections("place", record.id) +
-            '<p class="place-form-error" id="place-form-error" role="alert" hidden></p>') +
-          '</div></div></form>';
+      '<header class="place-editor-header"><div><a class="place-editor-back" href="#project-worldbuilding/places" data-world-action="place-back">← Places</a>' +
+      '<p class="story-library-eyebrow">Place Profile</p><h1 id="place-editor-title" tabindex="-1">' + escapeHtml(record.name || "Unnamed place") + '</h1>' +
+      '<p class="place-save-status" id="place-save-status"><span aria-hidden="true"></span>Saved place</p></div>' +
+      '<div class="place-editor-actions"><button class="button button-secondary" type="button" data-world-action="place-preview" data-place-id="' + escapeHtml(record.id) + '">Preview</button>' +
+      '<button class="button button-primary" type="submit" id="place-save-button">Save place</button></div></header>' +
+      '<div class="place-editor-layout"><aside class="place-editor-sidebar"><nav aria-label="Place profile sections">' +
+      sections.map(function (section) { return '<button type="button" data-place-section="' + section[0] + '" class="' + (state.placeSection === section[0] ? "is-active" : "") + '" aria-current="' + (state.placeSection === section[0] ? "page" : "false") + '">' + section[1] + '</button>'; }).join("") +
+      '</nav><label class="place-mobile-section"><span>Place section</span><select id="place-mobile-section">' +
+      sections.map(function (section) { return '<option value="' + section[0] + '"' + (state.placeSection === section[0] ? " selected" : "") + '>' + section[1] + '</option>'; }).join("") +
+      '</select></label></aside><div class="place-editor-panels">' +
+      placePanel("overview", "Overview", "The essential identity of this location.",
+        placeTextField("place-name", "Place name", record.name || record.title, { required: true, wide: true, maxLength: 160 }) +
+        '<label class="place-field"><span>Place type <small>Optional</small></span><select id="place-kind"><option value="">Choose a type</option>' +
+        placeTypes().concat(record.kind || record.type ? [record.kind || record.type] : []).filter(function (value, index, values) { return values.indexOf(value) === index; }).map(function (type) {
+          return '<option value="' + escapeHtml(type) + '"' + ((record.kind || record.type || "") === type ? " selected" : "") + '>' + escapeHtml(type) + '</option>';
+        }).join("") + '</select></label>' +
+        placeTextField("place-summary", "One-line summary", record.summary, { wide: true, maxLength: 240, optional: true }) +
+        placeField("place-description", "Main description", record.description, { wide: true, rows: 7, maxLength: 12000, optional: true }) +
+        '<label class="place-field place-field-wide"><span>Primary image URL <small>Optional</small></span><input id="place-image" type="text" maxlength="2048" value="' + escapeHtml(placeImage(record)) + '" placeholder="https://..."></label>' +
+        placeTextField("place-tags", "Tags", labels(record.tags).join(", "), { wide: true, maxLength: 300, optional: true }) +
+        placeField("place-location-context", "Location context", record.locationContext, { wide: true, rows: 3, maxLength: 2000, optional: true })) +
+      placePanel("atmosphere", "Description and Atmosphere", "Capture what the location looks, sounds, smells, and feels like.",
+        placeField("place-visual", "Visual appearance", record.visualAppearance, { optional: true }) +
+        placeField("place-sounds", "Sounds", record.sounds, { optional: true }) +
+        placeField("place-smells", "Smells", record.smells, { optional: true }) +
+        placeField("place-environment", "Environmental conditions", record.environmentalConditions, { optional: true }) +
+        placeField("place-mood", "General mood", record.mood, { optional: true }) +
+        placeField("place-atmosphere", "Overall atmosphere", record.atmosphere, { wide: true, rows: 6, optional: true })) +
+      placePanel("geography", "Geography and Structure", "Physical, environmental, and architectural details.",
+        placeField("place-terrain", "Terrain", record.terrain, { optional: true }) +
+        placeField("place-climate", "Climate", record.climate, { optional: true }) +
+        placeField("place-weather", "Weather patterns", record.weatherPatterns, { optional: true }) +
+        placeField("place-natural-features", "Natural features", record.naturalFeatures, { optional: true }) +
+        placeField("place-landmarks", "Landmarks", record.landmarks, { optional: true }) +
+        placeField("place-water", "Water sources", record.waterSources, { optional: true }) +
+        placeField("place-resources", "Natural resources", record.naturalResources, { optional: true }) +
+        placeField("place-architecture", "Architectural characteristics", record.architecture, { optional: true }) +
+        placeField("place-structures", "Important structures", record.importantStructures, { optional: true }) +
+        placeField("place-routes", "Routes and access notes", record.routes, { wide: true, optional: true })) +
+      placePanel("history", "History and Lore", "Founding, former uses, changes, and historical significance.",
+        placeField("place-origin", "Origin or founding", record.origin, { optional: true }) +
+        placeField("place-former-uses", "Previous uses", record.previousUses, { optional: true }) +
+        placeField("place-historical-events", "Important historical events", record.historicalEvents, { wide: true, optional: true }) +
+        placeField("place-former-names", "Former names", record.formerNames, { optional: true }) +
+        placeField("place-changes", "Important changes", record.importantChanges, { optional: true }) +
+        placeField("place-historical-significance", "Historical significance", record.historicalSignificance, { wide: true, optional: true }) +
+        placeField("place-current-state", "Current state", record.currentState, { wide: true, optional: true })) +
+      placePanel("secrets", "Secrets and Special Details", "Private location information. This section is excluded from normal previews and exports.",
+        placeField("place-hidden-areas", "Hidden areas", record.hiddenAreas, { optional: true }) +
+        placeField("place-secret-passages", "Secret passages", record.secretPassages, { optional: true }) +
+        placeField("place-unusual-properties", "Unusual properties", record.unusualProperties, { optional: true }) +
+        placeField("place-local-rules", "Local rules", record.localRules, { optional: true }) +
+        placeField("place-restrictions", "Important restrictions", record.restrictions, { optional: true }) +
+        placeField("place-phenomena", "Unexplained phenomena", record.phenomena, { wide: true, optional: true }) +
+        placeField("place-secret-notes", "Unpublished story details and author notes", record.secretNotes, { wide: true, rows: 8, optional: true })) +
+      placePanel("story", "Story Context", "Narrative significance and relevant author notes.",
+        placeField("place-narrative-significance", "Narrative significance", record.narrativeSignificance, { wide: true, optional: true }) +
+        placeField("place-important-events", "Important story events", record.importantStoryEvents, { wide: true, optional: true }) +
+        placeField("place-purpose", "Purpose within the story", record.storyPurpose, { optional: true }) +
+        placeField("place-plot-details", "Relevant plot details", record.plotDetails, { optional: true }) +
+        placeField("place-author-notes", "Additional author notes", record.authorNotes, { wide: true, rows: 6, optional: true })) +
+      placePanel("connections", "Connections", "Reference existing characters and stories without duplicating records.",
+        renderPlaceCharacterConnections(characterIds) +
+        renderPlaceStoryConnections(storyIds) +
+        renderResourceConnections("place", record.id) +
+        '<p class="place-form-error" id="place-form-error" role="alert" hidden></p>') +
+      '</div></div></form>';
     state.placeBaseline = placeEditorSnapshot(record);
     state.placeDirty = false;
   }
@@ -785,24 +794,24 @@
     });
     root.innerHTML =
       '<div class="place-preview-topline"><a href="#project-worldbuilding/places">← Places</a>' +
-        '<button class="button button-secondary" type="button" data-world-action="place-edit" data-place-id="' + escapeHtml(record.id) + '">Return to editing</button></div>' +
+      '<button class="button button-secondary" type="button" data-world-action="place-edit" data-place-id="' + escapeHtml(record.id) + '">Return to editing</button></div>' +
       '<article class="place-preview">' + placeImageMarkup(record) +
-        '<div class="place-preview-body"><p class="worldbuilding-card-meta">' + escapeHtml(record.kind || record.type || "Place") + '</p>' +
-          '<h1 id="worldbuilding-title">' + escapeHtml(record.name || record.title || "Unnamed place") + '</h1>' +
-          '<p class="place-preview-summary">' + escapeHtml(record.summary || "No summary yet.") + '</p>' +
-          '<section><h2>Description</h2><p>' + escapeHtml(record.description || "No description yet.") + '</p></section>' +
-          '<section><h2>Atmosphere</h2><p>' + escapeHtml(record.atmosphere || record.mood || "No atmosphere has been recorded.") + '</p></section>' +
-          '<section><h2>Geography and Structure</h2><p>' + escapeHtml([record.terrain, record.climate, record.naturalFeatures, record.architecture, record.importantStructures].filter(Boolean).join(" · ") || "No geography details recorded.") + '</p></section>' +
-          '<section><h2>History and Lore</h2><p>' + escapeHtml(record.historicalSignificance || record.history || record.currentState || "No history recorded.") + '</p></section>' +
-          '<section><h2>Characters</h2>' + (characters.length ? '<ul>' + characters.map(function (character) {
-            return '<li><button type="button" data-world-action="open-character" data-character-id="' + escapeHtml(character.id) + '">' +
-              escapeHtml(character.name || "Unnamed character") + (character.role ? " · " + escapeHtml(character.role) : "") + '</button></li>';
-          }).join("") + '</ul>' : '<p>No character connections recorded.</p>') + '</section>' +
-          '<section><h2>Stories</h2>' + (stories.length ? '<ul>' + stories.map(function (story) {
-            return '<li>' + escapeHtml(story.title || story.name || "Untitled story") + '</li>';
-          }).join("") + '</ul>' : '<p>No story connections recorded.</p>') + '</section>' +
-          '<p class="place-preview-private">Private secrets and author notes are not shown in this preview.</p>' +
-        '</div></article>';
+      '<div class="place-preview-body"><p class="worldbuilding-card-meta">' + escapeHtml(record.kind || record.type || "Place") + '</p>' +
+      '<h1 id="worldbuilding-title">' + escapeHtml(record.name || record.title || "Unnamed place") + '</h1>' +
+      '<p class="place-preview-summary">' + escapeHtml(record.summary || "No summary yet.") + '</p>' +
+      '<section><h2>Description</h2><p>' + escapeHtml(record.description || "No description yet.") + '</p></section>' +
+      '<section><h2>Atmosphere</h2><p>' + escapeHtml(record.atmosphere || record.mood || "No atmosphere has been recorded.") + '</p></section>' +
+      '<section><h2>Geography and Structure</h2><p>' + escapeHtml([record.terrain, record.climate, record.naturalFeatures, record.architecture, record.importantStructures].filter(Boolean).join(" · ") || "No geography details recorded.") + '</p></section>' +
+      '<section><h2>History and Lore</h2><p>' + escapeHtml(record.historicalSignificance || record.history || record.currentState || "No history recorded.") + '</p></section>' +
+      '<section><h2>Characters</h2>' + (characters.length ? '<ul>' + characters.map(function (character) {
+        return '<li><button type="button" data-world-action="open-character" data-character-id="' + escapeHtml(character.id) + '">' +
+          escapeHtml(character.name || "Unnamed character") + (character.role ? " · " + escapeHtml(character.role) : "") + '</button></li>';
+      }).join("") + '</ul>' : '<p>No character connections recorded.</p>') + '</section>' +
+      '<section><h2>Stories</h2>' + (stories.length ? '<ul>' + stories.map(function (story) {
+        return '<li>' + escapeHtml(story.title || story.name || "Untitled story") + '</li>';
+      }).join("") + '</ul>' : '<p>No story connections recorded.</p>') + '</section>' +
+      '<p class="place-preview-private">Private secrets and author notes are not shown in this preview.</p>' +
+      '</div></article>';
   }
 
   function entryTextField(id, label, value, options) {
@@ -919,49 +928,49 @@
     const category = canonicalEntryCategory(record.category || record.type);
     root.innerHTML =
       '<form class="entry-editor" id="entry-editor-form">' +
-        '<header class="entry-editor-header"><div><a class="entry-editor-back" href="#project-worldbuilding/entries">← World Entries</a>' +
-          '<p class="story-library-eyebrow">World Entry</p><h1 id="entry-editor-title" tabindex="-1">' + escapeHtml(record.name || "Unnamed entry") + '</h1>' +
-          '<p class="entry-save-status" id="entry-save-status">Saved entry</p></div>' +
-          '<div class="entry-editor-actions"><button class="button button-secondary" type="button" data-world-action="entry-preview" data-entry-id="' + escapeHtml(record.id) + '">Preview</button>' +
-            '<button class="button button-primary" type="submit" id="entry-save-button">Save entry</button></div></header>' +
-        '<div class="entry-editor-layout"><aside class="entry-editor-sidebar"><nav aria-label="World Entry sections">' +
-          sections.map(function (section) { return '<button type="button" data-entry-section="' + section[0] + '" class="' + (state.entrySection === section[0] ? "is-active" : "") + '">' + section[1] + '</button>'; }).join("") +
-          '</nav><label class="entry-mobile-section"><span>Entry section</span><select id="entry-mobile-section">' +
-          sections.map(function (section) { return '<option value="' + section[0] + '"' + (state.entrySection === section[0] ? " selected" : "") + '>' + section[1] + '</option>'; }).join("") +
-          '</select></label></aside><div class="entry-editor-panels">' +
-          entryPanel("overview", "Overview", "Identity and basic information.",
-            entryTextField("entry-name", "Entry name", record.name || record.title, { required: true, wide: true }) +
-            '<label class="entry-field"><span>Category</span><select id="entry-category" required>' +
-              entryCategories().concat(category ? [category] : []).filter(function (value, index, values) { return values.indexOf(value) === index; }).map(function (value) {
-                return '<option value="' + escapeHtml(value) + '"' + (category === value ? " selected" : "") + '>' + escapeHtml(value) + '</option>';
-              }).join("") + '</select></label>' +
-            entryTextField("entry-custom-category", "Custom category label", record.customCategory, { optional: true }) +
-            entryTextField("entry-summary", "One-line summary", record.summary, { wide: true, maxLength: 240, optional: true }) +
-            entryTextField("entry-description", "Main description", record.description, { wide: true, textarea: true, rows: 7, optional: true }) +
-            '<label class="entry-field entry-field-wide"><span>Reference image URL <small>Optional</small></span><input id="entry-image" type="text" maxlength="2048" value="' + escapeHtml(entryImage(record)) + '" placeholder="https://..."></label>' +
-            entryTextField("entry-tags", "Tags", labels(record.tags).join(", "), { wide: true, optional: true })) +
-          entryPanel("lore", "Description and Lore", "Detailed world information and contextual explanations.",
-            entryTextField("entry-detailed-lore", "Detailed lore", record.detailedLore || record.lore, { wide: true, textarea: true, rows: 10, optional: true }) +
-            entryTextField("entry-origins", "Origins and background", record.origins, { wide: true, textarea: true, optional: true }) +
-            entryTextField("entry-history", "Important historical details", record.importantHistory, { wide: true, textarea: true, optional: true })) +
-          entryPanel("category", "Category Details", "Fields adapted to the selected category.",
-            entryCategoryFields(record)) +
-          entryPanel("history", "History and Origins", "Founding, development, and historical context.",
-            entryTextField("entry-founder", "Founders or originators", record.founders, { optional: true }) +
-            entryTextField("entry-founding-date", "Founding or origin date", record.foundingDate, { optional: true }) +
-            entryTextField("entry-historical-context", "Historical context", record.historicalContext, { wide: true, textarea: true, optional: true }) +
-            entryTextField("entry-changes", "Important changes", record.importantChanges, { wide: true, textarea: true, optional: true })) +
-          entryPanel("rules", "Rules and Characteristics", "Behavior, limitations, traditions, or category-specific characteristics.",
-            entryTextField("entry-core-characteristics", "Core characteristics", record.coreCharacteristics, { wide: true, textarea: true, optional: true }) +
-            entryTextField("entry-rules", "Rules or limitations", record.rulesOrLimitations, { wide: true, textarea: true, optional: true }) +
-            entryTextField("entry-exceptions", "Exceptions", record.exceptions, { wide: true, textarea: true, optional: true }) +
-            entryTextField("entry-behavior", "Behavior or practices", record.behaviorOrPractices, { wide: true, textarea: true, optional: true })) +
-          entryPanel("notes", "Additional Notes", "Private Creator Notes are excluded from ordinary previews.",
-            entryTextField("entry-creator-notes", "Creator Notes", record.creatorNotes, { wide: true, textarea: true, rows: 10, optional: true }) +
-            entryTextField("entry-research-notes", "Research reminders", record.researchNotes, { wide: true, textarea: true, optional: true }) +
-            renderResourceConnections("entry", record.id) +
-            '<p class="entry-form-error" id="entry-form-error" role="alert" hidden></p>') +
-          '</div></div></form>';
+      '<header class="entry-editor-header"><div><a class="entry-editor-back" href="#project-worldbuilding/entries">← World Entries</a>' +
+      '<p class="story-library-eyebrow">World Entry</p><h1 id="entry-editor-title" tabindex="-1">' + escapeHtml(record.name || "Unnamed entry") + '</h1>' +
+      '<p class="entry-save-status" id="entry-save-status">Saved entry</p></div>' +
+      '<div class="entry-editor-actions"><button class="button button-secondary" type="button" data-world-action="entry-preview" data-entry-id="' + escapeHtml(record.id) + '">Preview</button>' +
+      '<button class="button button-primary" type="submit" id="entry-save-button">Save entry</button></div></header>' +
+      '<div class="entry-editor-layout"><aside class="entry-editor-sidebar"><nav aria-label="World Entry sections">' +
+      sections.map(function (section) { return '<button type="button" data-entry-section="' + section[0] + '" class="' + (state.entrySection === section[0] ? "is-active" : "") + '">' + section[1] + '</button>'; }).join("") +
+      '</nav><label class="entry-mobile-section"><span>Entry section</span><select id="entry-mobile-section">' +
+      sections.map(function (section) { return '<option value="' + section[0] + '"' + (state.entrySection === section[0] ? " selected" : "") + '>' + section[1] + '</option>'; }).join("") +
+      '</select></label></aside><div class="entry-editor-panels">' +
+      entryPanel("overview", "Overview", "Identity and basic information.",
+        entryTextField("entry-name", "Entry name", record.name || record.title, { required: true, wide: true }) +
+        '<label class="entry-field"><span>Category</span><select id="entry-category" required>' +
+        entryCategories().concat(category ? [category] : []).filter(function (value, index, values) { return values.indexOf(value) === index; }).map(function (value) {
+          return '<option value="' + escapeHtml(value) + '"' + (category === value ? " selected" : "") + '>' + escapeHtml(value) + '</option>';
+        }).join("") + '</select></label>' +
+        entryTextField("entry-custom-category", "Custom category label", record.customCategory, { optional: true }) +
+        entryTextField("entry-summary", "One-line summary", record.summary, { wide: true, maxLength: 240, optional: true }) +
+        entryTextField("entry-description", "Main description", record.description, { wide: true, textarea: true, rows: 7, optional: true }) +
+        '<label class="entry-field entry-field-wide"><span>Reference image URL <small>Optional</small></span><input id="entry-image" type="text" maxlength="2048" value="' + escapeHtml(entryImage(record)) + '" placeholder="https://..."></label>' +
+        entryTextField("entry-tags", "Tags", labels(record.tags).join(", "), { wide: true, optional: true })) +
+      entryPanel("lore", "Description and Lore", "Detailed world information and contextual explanations.",
+        entryTextField("entry-detailed-lore", "Detailed lore", record.detailedLore || record.lore, { wide: true, textarea: true, rows: 10, optional: true }) +
+        entryTextField("entry-origins", "Origins and background", record.origins, { wide: true, textarea: true, optional: true }) +
+        entryTextField("entry-history", "Important historical details", record.importantHistory, { wide: true, textarea: true, optional: true })) +
+      entryPanel("category", "Category Details", "Fields adapted to the selected category.",
+        entryCategoryFields(record)) +
+      entryPanel("history", "History and Origins", "Founding, development, and historical context.",
+        entryTextField("entry-founder", "Founders or originators", record.founders, { optional: true }) +
+        entryTextField("entry-founding-date", "Founding or origin date", record.foundingDate, { optional: true }) +
+        entryTextField("entry-historical-context", "Historical context", record.historicalContext, { wide: true, textarea: true, optional: true }) +
+        entryTextField("entry-changes", "Important changes", record.importantChanges, { wide: true, textarea: true, optional: true })) +
+      entryPanel("rules", "Rules and Characteristics", "Behavior, limitations, traditions, or category-specific characteristics.",
+        entryTextField("entry-core-characteristics", "Core characteristics", record.coreCharacteristics, { wide: true, textarea: true, optional: true }) +
+        entryTextField("entry-rules", "Rules or limitations", record.rulesOrLimitations, { wide: true, textarea: true, optional: true }) +
+        entryTextField("entry-exceptions", "Exceptions", record.exceptions, { wide: true, textarea: true, optional: true }) +
+        entryTextField("entry-behavior", "Behavior or practices", record.behaviorOrPractices, { wide: true, textarea: true, optional: true })) +
+      entryPanel("notes", "Additional Notes", "Private Creator Notes are excluded from ordinary previews.",
+        entryTextField("entry-creator-notes", "Creator Notes", record.creatorNotes, { wide: true, textarea: true, rows: 10, optional: true }) +
+        entryTextField("entry-research-notes", "Research reminders", record.researchNotes, { wide: true, textarea: true, optional: true }) +
+        renderResourceConnections("entry", record.id) +
+        '<p class="entry-form-error" id="entry-form-error" role="alert" hidden></p>') +
+      '</div></div></form>';
     state.entryBaseline = JSON.stringify(record);
     state.entryDirty = false;
   }
@@ -994,26 +1003,26 @@
     const now = new Date().toISOString();
     const oldCategoryFields = record.categoryFields && typeof record.categoryFields === "object" ? record.categoryFields : {};
     const fieldIds = [
-      "organizationType","purpose","goalsValues","leadership","internalOrganization","membership","publicReputation","traditions","culturalInfluence",
-      "objectType","origin","originator","appearance","materials","function","significance","characteristics","limitations","whereabouts",
-      "systemCategory","principles","rules","exceptions","conditions","consequences","interactions","development",
-      "classification","habitat","behavior","communication","socialStructure","lifeCycle","diet","abilities","cultural","ecologicalRole",
-      "alternativeNames","languageFamily","regions","writingSystem","pronunciation","grammar","vocabulary","expressions","samplePhrases","history",
-      "category","centralBeliefs","origins","practices","symbols","figures","festivals","socialInfluence","regionalDifferences",
-      "termCategory","definition","context","etymology","related","example","customDetails"
+      "organizationType", "purpose", "goalsValues", "leadership", "internalOrganization", "membership", "publicReputation", "traditions", "culturalInfluence",
+      "objectType", "origin", "originator", "appearance", "materials", "function", "significance", "characteristics", "limitations", "whereabouts",
+      "systemCategory", "principles", "rules", "exceptions", "conditions", "consequences", "interactions", "development",
+      "classification", "habitat", "behavior", "communication", "socialStructure", "lifeCycle", "diet", "abilities", "cultural", "ecologicalRole",
+      "alternativeNames", "languageFamily", "regions", "writingSystem", "pronunciation", "grammar", "vocabulary", "expressions", "samplePhrases", "history",
+      "category", "centralBeliefs", "origins", "practices", "symbols", "figures", "festivals", "socialInfluence", "regionalDifferences",
+      "termCategory", "definition", "context", "etymology", "related", "example", "customDetails"
     ];
     const categoryFields = { ...oldCategoryFields };
     const idToKey = {};
     [
-      ["organizationType","entry-organization-type"],["purpose","entry-purpose"],["goalsValues","entry-goals-values"],["leadership","entry-leadership"],
-      ["internalOrganization","entry-internal"],["membership","entry-membership"],["publicReputation","entry-reputation"],["traditions","entry-traditions"],["culturalInfluence","entry-cultural-influence"],
-      ["objectType","entry-object-type"],["origin","entry-origin"],["originator","entry-originator"],["appearance","entry-appearance"],["materials","entry-materials"],
-      ["function","entry-function"],["significance","entry-significance"],["characteristics","entry-characteristics"],["limitations","entry-limitations"],["whereabouts","entry-whereabouts"],
-      ["systemCategory","entry-system-category"],["principles","entry-principles"],["rules","entry-rules"],["exceptions","entry-exceptions"],["conditions","entry-conditions"],["consequences","entry-consequences"],["interactions","entry-interactions"],["development","entry-development"],
-      ["classification","entry-classification"],["habitat","entry-habitat"],["behavior","entry-behavior"],["communication","entry-communication"],["socialStructure","entry-social"],["lifeCycle","entry-life-cycle"],["diet","entry-diet"],["abilities","entry-abilities"],["cultural","entry-cultural"],["ecologicalRole","entry-ecological"],
-      ["alternativeNames","entry-alternative-names"],["languageFamily","entry-family"],["regions","entry-regions"],["writingSystem","entry-writing"],["pronunciation","entry-pronunciation"],["grammar","entry-grammar"],["vocabulary","entry-vocabulary"],["expressions","entry-expressions"],["samplePhrases","entry-sample"],["history","entry-language-history"],
-      ["category","entry-belief-category"],["centralBeliefs","entry-beliefs"],["origins","entry-origins"],["practices","entry-practices"],["symbols","entry-symbols"],["figures","entry-figures"],["festivals","entry-festivals"],["socialInfluence","entry-social-influence"],["regionalDifferences","entry-regional-differences"],
-      ["termCategory","entry-term-category"],["definition","entry-definition"],["context","entry-context"],["etymology","entry-etymology"],["related","entry-related"],["example","entry-example"],["customDetails","entry-custom-details"]
+      ["organizationType", "entry-organization-type"], ["purpose", "entry-purpose"], ["goalsValues", "entry-goals-values"], ["leadership", "entry-leadership"],
+      ["internalOrganization", "entry-internal"], ["membership", "entry-membership"], ["publicReputation", "entry-reputation"], ["traditions", "entry-traditions"], ["culturalInfluence", "entry-cultural-influence"],
+      ["objectType", "entry-object-type"], ["origin", "entry-origin"], ["originator", "entry-originator"], ["appearance", "entry-appearance"], ["materials", "entry-materials"],
+      ["function", "entry-function"], ["significance", "entry-significance"], ["characteristics", "entry-characteristics"], ["limitations", "entry-limitations"], ["whereabouts", "entry-whereabouts"],
+      ["systemCategory", "entry-system-category"], ["principles", "entry-principles"], ["rules", "entry-rules"], ["exceptions", "entry-exceptions"], ["conditions", "entry-conditions"], ["consequences", "entry-consequences"], ["interactions", "entry-interactions"], ["development", "entry-development"],
+      ["classification", "entry-classification"], ["habitat", "entry-habitat"], ["behavior", "entry-behavior"], ["communication", "entry-communication"], ["socialStructure", "entry-social"], ["lifeCycle", "entry-life-cycle"], ["diet", "entry-diet"], ["abilities", "entry-abilities"], ["cultural", "entry-cultural"], ["ecologicalRole", "entry-ecological"],
+      ["alternativeNames", "entry-alternative-names"], ["languageFamily", "entry-family"], ["regions", "entry-regions"], ["writingSystem", "entry-writing"], ["pronunciation", "entry-pronunciation"], ["grammar", "entry-grammar"], ["vocabulary", "entry-vocabulary"], ["expressions", "entry-expressions"], ["samplePhrases", "entry-sample"], ["history", "entry-language-history"],
+      ["category", "entry-belief-category"], ["centralBeliefs", "entry-beliefs"], ["origins", "entry-origins"], ["practices", "entry-practices"], ["symbols", "entry-symbols"], ["figures", "entry-figures"], ["festivals", "entry-festivals"], ["socialInfluence", "entry-social-influence"], ["regionalDifferences", "entry-regional-differences"],
+      ["termCategory", "entry-term-category"], ["definition", "entry-definition"], ["context", "entry-context"], ["etymology", "entry-etymology"], ["related", "entry-related"], ["example", "entry-example"], ["customDetails", "entry-custom-details"]
     ].forEach(function (entry) { idToKey[entry[1]] = entry[0]; });
     Array.from(root.querySelectorAll("[id^='entry-']")).forEach(function (element) {
       const key = idToKey[element.id];
@@ -1045,7 +1054,7 @@
       updatedAt: now
     };
     if (image) next.cover = image;
-    else ["cover", "coverSource", "image", "portrait", "referenceImage"].forEach(function (key) { delete next[key]; });
+    else["cover", "coverSource", "image", "portrait", "referenceImage"].forEach(function (key) { delete next[key]; });
     const updatedEntries = state.entries.map(function (item) { return item.id === record.id ? next : item; });
     if (!persist(WORLD_ENTRIES_KEY, updatedEntries)) return;
     state.entries = updatedEntries;
@@ -1071,21 +1080,21 @@
     }).slice(0, 16);
     root.innerHTML =
       '<div class="entry-preview-topline"><a href="#project-worldbuilding/entries">← World Entries</a>' +
-        '<button class="button button-secondary" type="button" data-world-action="entry-edit" data-entry-id="' + escapeHtml(record.id) + '">Return to editing</button></div>' +
+      '<button class="button button-secondary" type="button" data-world-action="entry-edit" data-entry-id="' + escapeHtml(record.id) + '">Return to editing</button></div>' +
       '<article class="entry-preview">' + (entryImage(record)
         ? '<div class="entry-preview-image"><img src="' + escapeHtml(entryImage(record)) + '" alt=""></div>'
         : '<div class="entry-preview-image"><span aria-hidden="true">Lore</span></div>') +
-        '<div class="entry-preview-body"><p class="worldbuilding-card-meta">' + escapeHtml(canonicalEntryCategory(record.category || record.type || "World Entry")) + '</p>' +
-          '<h1>' + escapeHtml(record.name || record.title || "Unnamed entry") + '</h1>' +
-          '<p class="entry-preview-summary">' + escapeHtml(record.summary || "No summary yet.") + '</p>' +
-          '<section><h2>Overview</h2><p>' + escapeHtml(record.description || "No description recorded.") + '</p></section>' +
-          '<section><h2>Description and Lore</h2><p>' + escapeHtml(record.detailedLore || record.lore || record.origins || "No lore recorded.") + '</p></section>' +
-          '<section><h2>Category Details</h2>' +
-            (visibleFields.length ? visibleFields.map(function (key) {
-              return '<dl><dt>' + escapeHtml(key.replace(/([A-Z])/g, " $1").replace(/^./, function (letter) { return letter.toUpperCase(); })) + '</dt><dd>' + escapeHtml(categoryFields[key]) + '</dd></dl>';
-            }).join("") : '<p>No category details recorded.</p>') + '</section>' +
-          '<p class="entry-preview-private">Private Creator Notes are not shown in this preview.</p>' +
-        '</div></article>';
+      '<div class="entry-preview-body"><p class="worldbuilding-card-meta">' + escapeHtml(canonicalEntryCategory(record.category || record.type || "World Entry")) + '</p>' +
+      '<h1>' + escapeHtml(record.name || record.title || "Unnamed entry") + '</h1>' +
+      '<p class="entry-preview-summary">' + escapeHtml(record.summary || "No summary yet.") + '</p>' +
+      '<section><h2>Overview</h2><p>' + escapeHtml(record.description || "No description recorded.") + '</p></section>' +
+      '<section><h2>Description and Lore</h2><p>' + escapeHtml(record.detailedLore || record.lore || record.origins || "No lore recorded.") + '</p></section>' +
+      '<section><h2>Category Details</h2>' +
+      (visibleFields.length ? visibleFields.map(function (key) {
+        return '<dl><dt>' + escapeHtml(key.replace(/([A-Z])/g, " $1").replace(/^./, function (letter) { return letter.toUpperCase(); })) + '</dt><dd>' + escapeHtml(categoryFields[key]) + '</dd></dl>';
+      }).join("") : '<p>No category details recorded.</p>') + '</section>' +
+      '<p class="entry-preview-private">Private Creator Notes are not shown in this preview.</p>' +
+      '</div></article>';
   }
 
   function openCreate(kind) {
@@ -1098,14 +1107,14 @@
     root.querySelector("#worldbuilding-create-error").hidden = true;
     root.querySelector("#worldbuilding-create-fields").innerHTML = isPlace
       ? '<label>Place name<input id="worldbuilding-resource-name" required maxlength="160" placeholder="For example, Brinewake Harbor"></label>' +
-        '<label>Place type<select id="worldbuilding-resource-kind"><option value="">Choose a type</option>' + placeTypes().map(function (type) { return '<option value="' + escapeHtml(type) + '">' + escapeHtml(type) + '</option>'; }).join("") + '</select></label>' +
-        '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200" placeholder="What is this place known for?"></textarea></label>' +
-        '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" placeholder="Separate tags with commas"></label>' +
-        '<label>Cover image URL<input id="worldbuilding-resource-image" maxlength="2048" placeholder="https://..."></label>'
+      '<label>Place type<select id="worldbuilding-resource-kind"><option value="">Choose a type</option>' + placeTypes().map(function (type) { return '<option value="' + escapeHtml(type) + '">' + escapeHtml(type) + '</option>'; }).join("") + '</select></label>' +
+      '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200" placeholder="What is this place known for?"></textarea></label>' +
+      '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" placeholder="Separate tags with commas"></label>' +
+      '<label>Cover image URL<input id="worldbuilding-resource-image" maxlength="2048" placeholder="https://..."></label>'
       : '<label>Entry name<input id="worldbuilding-resource-name" required maxlength="160" placeholder="For example, The Tide Council"></label>' +
-        '<label>Category<select id="worldbuilding-resource-kind" required><option value="">Choose a category</option>' + entryCategories().map(function (category) { return '<option value="' + escapeHtml(category) + '">' + escapeHtml(category) + '</option>'; }).join("") + '</select></label>' +
-        '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200" placeholder="Describe this part of the world."></textarea></label>' +
-        '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" placeholder="Separate tags with commas"></label>';
+      '<label>Category<select id="worldbuilding-resource-kind" required><option value="">Choose a category</option>' + entryCategories().map(function (category) { return '<option value="' + escapeHtml(category) + '">' + escapeHtml(category) + '</option>'; }).join("") + '</select></label>' +
+      '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200" placeholder="Describe this part of the world."></textarea></label>' +
+      '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" placeholder="Separate tags with commas"></label>';
     dialog.dataset.kind = kind;
     dialog.dataset.editingId = "";
     dialog.querySelector("[type=\"submit\"]").textContent = "Create";
@@ -1123,17 +1132,17 @@
     root.querySelector("#worldbuilding-create-error").hidden = true;
     root.querySelector("#worldbuilding-create-fields").innerHTML = isPlace
       ? '<label>Place name<input id="worldbuilding-resource-name" required maxlength="160" value="' + escapeHtml(record.name || record.title || "") + '"></label>' +
-        '<label>Place type<select id="worldbuilding-resource-kind"><option value="">Choose a type</option>' + placeTypes().map(function (type) { return '<option value="' + escapeHtml(type) + '"' + ((record.kind || record.type || "") === type ? " selected" : "") + '>' + escapeHtml(type) + '</option>'; }).join("") + '</select></label>' +
-        '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200">' + escapeHtml(record.summary || record.description || "") + '</textarea></label>' +
-        '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" value="' + escapeHtml(labels(record.tags).join(", ")) + '"></label>' +
-        '<label>Cover image URL<input id="worldbuilding-resource-image" maxlength="2048" value="' + escapeHtml(placeImage(record)) + '" placeholder="https://..."></label>'
+      '<label>Place type<select id="worldbuilding-resource-kind"><option value="">Choose a type</option>' + placeTypes().map(function (type) { return '<option value="' + escapeHtml(type) + '"' + ((record.kind || record.type || "") === type ? " selected" : "") + '>' + escapeHtml(type) + '</option>'; }).join("") + '</select></label>' +
+      '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200">' + escapeHtml(record.summary || record.description || "") + '</textarea></label>' +
+      '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" value="' + escapeHtml(labels(record.tags).join(", ")) + '"></label>' +
+      '<label>Cover image URL<input id="worldbuilding-resource-image" maxlength="2048" value="' + escapeHtml(placeImage(record)) + '" placeholder="https://..."></label>'
       : '<label>Entry name<input id="worldbuilding-resource-name" required maxlength="160" value="' + escapeHtml(record.name || record.title || "") + '"></label>' +
-        '<label>Category<select id="worldbuilding-resource-kind" required><option value="">Choose a category</option>' +
-          Array.from(new Set(entryCategories().concat(record.category || record.type ? [record.category || record.type] : []))).map(function (category) {
-            return '<option value="' + escapeHtml(category) + '"' + ((record.category || record.type || "") === category ? " selected" : "") + '>' + escapeHtml(category) + '</option>';
-          }).join("") + '</select></label>' +
-        '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200">' + escapeHtml(record.summary || record.description || "") + '</textarea></label>' +
-        '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" value="' + escapeHtml(labels(record.tags).join(", ")) + '"></label>';
+      '<label>Category<select id="worldbuilding-resource-kind" required><option value="">Choose a category</option>' +
+      Array.from(new Set(entryCategories().concat(record.category || record.type ? [record.category || record.type] : []))).map(function (category) {
+        return '<option value="' + escapeHtml(category) + '"' + ((record.category || record.type || "") === category ? " selected" : "") + '>' + escapeHtml(category) + '</option>';
+      }).join("") + '</select></label>' +
+      '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200">' + escapeHtml(record.summary || record.description || "") + '</textarea></label>' +
+      '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" value="' + escapeHtml(labels(record.tags).join(", ")) + '"></label>';
     dialog.dataset.kind = kind;
     dialog.dataset.editingId = id;
     dialog.querySelector("[type=\"submit\"]").textContent = "Save changes";
@@ -1188,11 +1197,13 @@
       ["narrativeSignificance", "place-narrative-significance"], ["importantStoryEvents", "place-important-events"],
       ["storyPurpose", "place-purpose"], ["plotDetails", "place-plot-details"], ["authorNotes", "place-author-notes"]
     ];
-    const next = { ...record, name: name, tags: get("place-tags").split(",").map(function (tag) { return tag.trim(); }).filter(Boolean),
-      characterIds: characterIds, placeStoryIds: storyIds, updatedAt: now };
+    const next = {
+      ...record, name: name, tags: get("place-tags").split(",").map(function (tag) { return tag.trim(); }).filter(Boolean),
+      characterIds: characterIds, placeStoryIds: storyIds, updatedAt: now
+    };
     fields.forEach(function (entry) { next[entry[0]] = get(entry[1]); });
     if (image) next.cover = image;
-    else ["cover", "coverSource", "portrait", "image", "thumbnail"].forEach(function (key) { delete next[key]; });
+    else["cover", "coverSource", "portrait", "image", "thumbnail"].forEach(function (key) { delete next[key]; });
     const updatedPlaces = state.places.map(function (item) { return item.id === record.id ? next : item; });
     if (!persist(PLACES_KEY, updatedPlaces)) return;
     state.places = updatedPlaces;
@@ -1271,7 +1282,7 @@
           if (place.id !== editingId) return place;
           const next = { ...place, name: name, kind: resourceKind, summary: description, description: description, tags: tags, updatedAt: now };
           if (image) next.cover = image;
-          else ["cover", "coverSource", "portrait", "image", "thumbnail"].forEach(function (key) { delete next[key]; });
+          else["cover", "coverSource", "portrait", "image", "thumbnail"].forEach(function (key) { delete next[key]; });
           return next;
         });
       } else {
@@ -1421,6 +1432,25 @@
         location.hash = "#project-worldbuilding/place/" + encodeURIComponent(action.dataset.placeId) + "/preview";
         refresh(state.projectId);
         break;
+      case "place-archive":
+        {
+          const placeId = action.dataset.placeId;
+          const target = state.places.find(function (item) { return item.id === placeId; });
+          if (!target) break;
+          if (!window.confirm('Archive "' + (target.name || target.title || "Unnamed place") + '"? You can restore it later from Settings → Recently Deleted → Archived World.')) break;
+          const now = new Date().toISOString();
+          const updated = state.places.map(function (item) {
+            return item.id === placeId ? { ...item, archivedAt: now, updatedAt: now } : item;
+          });
+          if (persist(PLACES_KEY, updated)) {
+            state.places = updated;
+            state.editingId = "";
+            state.editorKind = "";
+            location.hash = "#project-worldbuilding/places";
+            refresh(state.projectId);
+          }
+        }
+        break;
       case "place-back":
         if (state.placeDirty && !window.confirm("Discard unsaved place changes?")) {
           event.preventDefault();
@@ -1436,6 +1466,25 @@
         state.entryMode = "preview";
         location.hash = "#project-worldbuilding/entry/" + encodeURIComponent(action.dataset.entryId) + "/preview";
         refresh(state.projectId);
+        break;
+      case "entry-archive":
+        {
+          const entryId = action.dataset.entryId;
+          const target = state.entries.find(function (item) { return item.id === entryId; });
+          if (!target) break;
+          if (!window.confirm('Archive "' + (target.name || target.title || "Unnamed entry") + '"? You can restore it later from Settings → Recently Deleted → Archived World.')) break;
+          const now = new Date().toISOString();
+          const updated = state.entries.map(function (item) {
+            return item.id === entryId ? { ...item, archivedAt: now, updatedAt: now } : item;
+          });
+          if (persist(WORLD_ENTRIES_KEY, updated)) {
+            state.entries = updated;
+            state.editingId = "";
+            state.editorKind = "";
+            location.hash = "#project-worldbuilding/entries";
+            refresh(state.projectId);
+          }
+        }
         break;
       case "add-connection":
         openConnectionEditor(null);

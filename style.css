@@ -134,7 +134,7 @@
   --ws-switch-bg: rgba(255, 243, 222, 0.08);
   --ws-switch-thumb: #fff3de;
   --ws-focus-dark-surface: #fff0a6;
-  --ws-card-radius: 0.9rem;
+  --ws-card-radius: 1.25rem;
   --ws-panel-shadow: var(--shadow-elevated);
   --ws-done: #287448;
   --ws-ring-track: rgba(9, 22, 79, 0.14);
@@ -169,7 +169,7 @@
   --space-page: clamp(1rem, 4vw, 3.25rem);
   --space-section: clamp(1.5rem, 3vw, 2.35rem);
   --content-width: 84rem;
-  --radius-card: 1rem;
+  --radius-card: 1.25rem;
   --transition-short: 170ms cubic-bezier(0.22, 1, 0.36, 1);
 
   @media (prefers-color-scheme: dark) {
@@ -5780,6 +5780,7 @@ dialog.app-dialog::backdrop {
 
 .story-card-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   border-top: 1px solid var(--color-border);
@@ -10363,17 +10364,17 @@ svg.nav-glyph .line { fill: none !important; stroke: currentColor !important; st
 .writing-editor-surface h4 { font-size: 1.05em; }
 
 /* ---- 2.1.6: overview cards ---- */
-.creative-tool-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: auto; align-content: start; gap: 0.75rem; }
+.creative-tool-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 1fr; align-content: start; gap: 0.75rem; }
 .creative-tool-card { grid-column: span 2; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 0; align-items: center; padding: 1rem; }
-.creative-tool-card:nth-child(n+4) { grid-column: span 3; }
 .creative-tool-arrow { position: static; }
 .creative-tool-icon svg.nav-glyph { width: 1.5rem; height: 1.5rem; }
 @media (max-width: 1280px) {
-  .creative-tool-card, .creative-tool-card:nth-child(n+4) { grid-column: span 3; }
+  .creative-tool-card { grid-column: span 3; }
   .creative-tool-card:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
-  .creative-tool-card, .creative-tool-card:nth-child(n+4) { grid-column: 1 / -1; }
+  .creative-tool-grid { grid-auto-rows: auto; }
+  .creative-tool-card { grid-column: 1 / -1; }
 }
 
 /* ---- 2.1.7: clear on/off state for formatting tools ---- */
@@ -10383,3 +10384,384 @@ svg.nav-glyph .line { fill: none !important; stroke: currentColor !important; st
   box-shadow: 0 0 0 2px var(--color-accent);
 }
 .writing-editor-surface blockquote, .writing-editor-surface blockquote * :not(em):not(i), .writing-editor-surface blockquote p { font-style: normal !important; }
+
+/* ---- Phase B: Mobile usability and responsive polish ---- */
+
+/* B4: Sticky first column & mobile scroll affordance for Planning Relationship Matrix */
+.planning-relationship-matrix {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.planning-relationship-matrix th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--color-surface);
+  box-shadow: 1px 0 0 var(--color-border);
+}
+
+.planning-relationship-matrix thead th:first-child {
+  z-index: 3;
+}
+
+.planning-matrix-hint {
+  display: none;
+  margin: 0 0 0.45rem;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+/* B2: Mobile filter disclosure buttons (hidden on tablet/desktop) */
+.mobile-filter-toggle,
+.mobile-filter-clear {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* B1: Hide redundant single-column Grid/List switches only; keep Relationships Map/List visible */
+  .story-view-controls,
+  .character-library-toolbar .character-view-controls,
+  .worldbuilding-toolbar .worldbuilding-view-controls {
+    display: none;
+  }
+
+  .story-section-heading,
+  .character-library-toolbar,
+  .worldbuilding-toolbar {
+    justify-content: flex-start;
+  }
+
+  /* B2: Compact collapsible library filters on narrow screens */
+  .mobile-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: fit-content;
+  }
+
+  .mobile-filter-toggle:focus-visible,
+  .mobile-filter-clear:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .mobile-filter-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .mobile-filter-clear[hidden] {
+    display: none;
+  }
+
+  :is(.story-library-controls, .character-library-controls, .worldbuilding-controls).is-filters-collapsed > label:not(:has(input[type="search"])),
+  :is(.story-library-controls, .character-library-controls, .worldbuilding-controls).is-filters-collapsed > .mobile-filter-clear {
+    display: none;
+  }
+
+  /* B4: Show subtle horizontal scroll hint on phones */
+  .planning-matrix-hint {
+    display: block;
+  }
+}
+
+/* B3: Compact bottom navigation dock on narrow phones */
+@media (max-width: 768px) {
+  .writing-editor-surface {
+    padding-bottom: max(5.5rem, calc(4.5rem + env(safe-area-inset-bottom)));
+  }
+
+  body:has(.writing-editor-surface:focus) .mobile-pill-dock {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(1rem);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mobile-pill-dock {
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .mobile-pill-shell {
+    gap: 0.16rem;
+    padding: 0.24rem;
+    max-width: calc(100vw - 1rem);
+  }
+
+  .mobile-pill-item,
+  #mobile-pill-app .mobile-pill-item {
+    min-width: 0;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.64rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .mobile-pill-dock {
+    inset-inline: 0.45rem;
+  }
+
+  .mobile-pill-item,
+  #mobile-pill-app .mobile-pill-item {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.35rem;
+    gap: 0;
+  }
+
+  .mobile-pill-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* ---- Changelog Overlay Modal ---- */
+button.changelog-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.changelog-dialog {
+  width: min(52rem, calc(100vw - 1.5rem));
+  max-height: min(86vh, 56rem);
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+  color: var(--color-text);
+  overflow: hidden;
+  animation: none !important;
+  transition: none !important;
+}
+
+.changelog-dialog::backdrop {
+  background: color-mix(in srgb, var(--color-text) 42%, transparent);
+  backdrop-filter: none;
+  animation: none !important;
+  transition: none !important;
+}
+
+.changelog-dialog__shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(86vh, 56rem);
+}
+
+.changelog-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.5rem 1.75rem 1.25rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.changelog-dialog__eyebrow {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.changelog-dialog__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 4vw, 2.35rem);
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--color-text);
+}
+
+.changelog-dialog__title em {
+  font-style: italic;
+  color: var(--color-accent);
+}
+
+.changelog-dialog__subtitle {
+  margin: 0.4rem 0 0;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  color: var(--color-muted);
+}
+
+.changelog-dialog__close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.changelog-dialog__close svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.changelog-dialog__close:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.changelog-dialog__close:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.changelog-dialog__body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.35rem 1.75rem;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.changelog-dialog__status {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--color-muted);
+}
+
+.changelog-card {
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.changelog-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.changelog-card__title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.changelog-card__version {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.changelog-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+}
+
+.changelog-card__date {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.changelog-card__subheading {
+  margin: 0.75rem 0 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.changelog-card__list {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.changelog-card__list li::marker {
+  color: var(--color-accent);
+}
+
+.changelog-dialog__footer {
+  padding: 0.85rem 1.75rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .changelog-dialog {
+    width: calc(100vw - 1rem);
+    max-height: min(90vh, 48rem);
+  }
+
+  .changelog-dialog__header,
+  .changelog-dialog__body,
+  .changelog-dialog__footer {
+    padding-inline: 1.1rem;
+  }
+
+  .changelog-card {
+    padding: 1rem;
+  }
+}

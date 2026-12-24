@@ -612,14 +612,24 @@
         const source = parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
         const included = [];
         const supportedKeys = window.FictionTaleProjectLibrary?.getProjectDataKeys?.() || SUPPORTED_CONTENT_KEYS;
-        supportedKeys.forEach(function (key) {
+        const validateCollection = window.FictionTaleProjectLibrary?.validateContentCollection;
+        for (let i = 0; i < supportedKeys.length; i += 1) {
+          const key = supportedKeys[i];
           const shortKey = key.slice("FictionTales.".length);
-          if (!Object.prototype.hasOwnProperty.call(source, key) && !Object.prototype.hasOwnProperty.call(source, shortKey)) return;
+          if (!Object.prototype.hasOwnProperty.call(source, key) && !Object.prototype.hasOwnProperty.call(source, shortKey)) continue;
           const value = Object.prototype.hasOwnProperty.call(source, key) ? source[key] : source[shortKey];
+          if (typeof validateCollection === "function") {
+            const err = validateCollection(key, value, shortKey);
+            if (err) {
+              throw new Error(err);
+            }
+          }
           if (Array.isArray(value) || (value && typeof value === "object")) {
             included.push({ key: key, value: value });
+          } else {
+            throw new Error("Collection \"" + shortKey + "\" is malformed and cannot be imported.");
           }
-        });
+        }
         if (!included.length) {
           showStatus("No supported project content was found. Supported: characters, stories, places, world entries, planning, lore, series, and drafts.");
           return;

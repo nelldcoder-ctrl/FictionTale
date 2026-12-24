@@ -503,6 +503,245 @@
     });
   }
 
+  // B2: Compact collapsible filter disclosure for library toolbars on narrow phones.
+  function installMobileFilterDisclosures() {
+    const SELECTOR = ".story-library-controls, .character-library-controls, .worldbuilding-controls";
+    const filterState = new WeakMap();
+    const expandedByKey = new Map();
+
+    function containerKey(container) {
+      return (container.className || "").split(/\s+/).filter(Boolean).slice(0, 1).join("") + ":" +
+        (container.closest("[id]")?.id || "root");
+    }
+
+    function countActiveFilters(container) {
+      let active = 0;
+      container.querySelectorAll("select").forEach(function (select) {
+        const defaultValue = select.options.length ? select.options[0].value : "";
+        if (select.value !== defaultValue) active += 1;
+      });
+      return active;
+    }
+
+    function updateContainer(container) {
+      const toggle = container.querySelector(".mobile-filter-toggle");
+      const clearBtn = container.querySelector(".mobile-filter-clear");
+      if (!toggle || !clearBtn) return;
+      const count = countActiveFilters(container);
+      const isExpanded = expandedByKey.get(containerKey(container)) === true;
+      container.classList.toggle("is-filters-collapsed", !isExpanded);
+      toggle.setAttribute("aria-expanded", String(isExpanded));
+      toggle.textContent = count > 0 ? "Filters (" + count + ")" : "Filters";
+      clearBtn.hidden = count === 0;
+    }
+
+    function enhance(container) {
+      if (filterState.has(container)) {
+        updateContainer(container);
+        return;
+      }
+      const selects = container.querySelectorAll("select");
+      if (!selects.length) return;
+      filterState.set(container, true);
+
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "mobile-filter-toggle";
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.textContent = "Filters";
+
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "mobile-filter-clear";
+      clearBtn.textContent = "Clear filters";
+      clearBtn.hidden = true;
+
+      const searchLabel = container.querySelector("label.story-search, label.character-search") ||
+        Array.from(container.querySelectorAll("label")).find(function (label) {
+          return Boolean(label.querySelector('input[type="search"]'));
+        });
+
+      if (searchLabel && searchLabel.nextSibling) {
+        container.insertBefore(toggle, searchLabel.nextSibling);
+      } else {
+        container.prepend(toggle);
+      }
+      container.appendChild(clearBtn);
+
+      toggle.addEventListener("click", function () {
+        const key = containerKey(container);
+        const next = !(expandedByKey.get(key) === true);
+        expandedByKey.set(key, next);
+        updateContainer(container);
+      });
+
+      clearBtn.addEventListener("click", function () {
+        container.querySelectorAll("select").forEach(function (select) {
+          if (select.options.length && select.value !== select.options[0].value) {
+            select.value = select.options[0].value;
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+        updateContainer(container);
+      });
+
+      container.addEventListener("change", function (event) {
+        if (event.target && event.target.tagName === "SELECT") {
+          updateContainer(container);
+        }
+      });
+
+      updateContainer(container);
+    }
+
+    function scan() {
+      document.querySelectorAll(SELECTOR).forEach(enhance);
+    }
+
+    scan();
+    let scheduled = false;
+    const observer = new MutationObserver(function () {
+      if (scheduled) return;
+      scheduled = true;
+      window.requestAnimationFrame(function () {
+        scheduled = false;
+        scan();
+      });
+    });
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  // Landing page changelog overlay modal (embedded newest entries, no external .md file access).
+  function installChangelogDialog() {
+    const trigger = document.getElementById("changelog-open-link");
+    const dialog = document.getElementById("changelog-dialog");
+    const body = document.getElementById("changelog-dialog-body");
+    const closeBtn = document.getElementById("changelog-dialog-close");
+    if (!trigger || !dialog || !body || !closeBtn) return;
+
+    const CHANGELOG_ENTRIES = [
+      {
+        version: "Version 2.1.7",
+        date: "December 24, 2026",
+        sections: [
+          {
+            heading: "Changes",
+            items: [
+              "Formatting buttons now clearly show on or off, Enter respects the tools you turned off, and the heading menu was removed.",
+              "Hardened import validation, storage write verification, editor paste sanitization, and service-worker caching."
+            ]
+          }
+        ]
+      },
+      {
+        version: "Version 2.1.6",
+        date: "December 24, 2026",
+        sections: [
+          {
+            heading: "Changes",
+            items: [
+              "Matched the Project Overview card icons to the navigation icons and tightened the card spacing."
+            ]
+          }
+        ]
+      },
+      {
+        version: "Version 2.1.5",
+        date: "December 24, 2026",
+        sections: [
+          {
+            heading: "Changes",
+            items: [
+              "Simplified the writing workspace with a sections sidebar, quick section creation, autosave, and font and text size options."
+            ]
+          }
+        ]
+      }
+    ];
+
+    let rendered = false;
+
+    function renderEntries(entries) {
+      body.innerHTML = "";
+      entries.forEach(function (entry, index) {
+        const card = document.createElement("article");
+        card.className = "changelog-card";
+
+        const head = document.createElement("div");
+        head.className = "changelog-card__head";
+
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "changelog-card__title-wrap";
+
+        const heading = document.createElement("h3");
+        heading.className = "changelog-card__version";
+        heading.textContent = entry.version;
+        titleWrap.appendChild(heading);
+
+        if (index === 0) {
+          const badge = document.createElement("span");
+          badge.className = "changelog-card__badge";
+          badge.textContent = "LATEST";
+          titleWrap.appendChild(badge);
+        }
+        head.appendChild(titleWrap);
+
+        if (entry.date) {
+          const dateEl = document.createElement("span");
+          dateEl.className = "changelog-card__date";
+          dateEl.textContent = entry.date;
+          head.appendChild(dateEl);
+        }
+        card.appendChild(head);
+
+        entry.sections.forEach(function (section) {
+          if (entry.sections.length > 1 || section.heading !== "Changes") {
+            const sub = document.createElement("h4");
+            sub.className = "changelog-card__subheading";
+            sub.textContent = section.heading;
+            card.appendChild(sub);
+          }
+          const list = document.createElement("ul");
+          list.className = "changelog-card__list";
+          section.items.forEach(function (itemText) {
+            const li = document.createElement("li");
+            li.textContent = itemText;
+            list.appendChild(li);
+          });
+          card.appendChild(list);
+        });
+
+        body.appendChild(card);
+      });
+    }
+
+    function ensureRendered() {
+      if (rendered) return;
+      renderEntries(CHANGELOG_ENTRIES);
+      rendered = true;
+    }
+
+    trigger.addEventListener("click", function () {
+      ensureRendered();
+      if (typeof dialog.showModal === "function") {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute("open", "");
+      }
+    });
+
+    closeBtn.addEventListener("click", function () {
+      closeDialog(dialog);
+      trigger.focus();
+    });
+
+    dialog.addEventListener("cancel", function () {
+      window.setTimeout(function () { trigger.focus(); }, 0);
+    });
+  }
+
   window.FictionTaleUI = {
     closeDialog: closeDialog,
     hidePopover: hidePopover,
@@ -536,6 +775,8 @@
     installQuickSwitch();
     bindMobilePillGestures();
     syncAllMobilePills();
+    installMobileFilterDisclosures();
+    installChangelogDialog();
 
     if (self.FICTION_TALE_VERSION) {
       document.querySelectorAll("[data-app-version]").forEach(function (element) {
@@ -566,3 +807,22 @@
     }
   });
 })();
+
+// Only one tab may edit: each tab keeps its own copy of the data and would overwrite the others.
+if (navigator.locks) {
+  navigator.locks.request("fictiontale-editor", { ifAvailable: true }, function (lock) {
+    if (lock) return new Promise(function () {}); // held until this tab closes
+    const block = function () {
+      const dialog = document.createElement("dialog");
+      dialog.className = "app-dialog story-create-dialog";
+      dialog.innerHTML = '<div class="story-create-dialog__content"><h2 class="dialog-title">FictionTale is open in another tab</h2><p>Close the other tab, then reload this one.</p><button class="button button-primary" type="button">Reload</button></div>';
+      dialog.addEventListener("cancel", function (event) { event.preventDefault(); });
+      dialog.addEventListener("keydown", function (event) { if (event.key === "Escape") event.preventDefault(); });
+      dialog.querySelector("button").addEventListener("click", function () { location.reload(); });
+      document.body.append(dialog);
+      dialog.showModal();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", block);
+    else block();
+  });
+}

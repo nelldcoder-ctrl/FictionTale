@@ -1,5 +1,14 @@
 # FictionTale Changelog
 
+## Version 2.2.0 — December 24, 2026
+
+- Export stories as PDF, Word, EPUB or Markdown.
+- Editing is now limited to one open tab, to stop tabs overwriting each other.
+
+## Version 2.1.8 — December 24, 2026
+
+- Story Library can export a story as a reading copy or backup file, and import a story backup as a new story.
+
 ## Version 2.1.7 — December 24, 2026
 
 - Formatting buttons now clearly show on or off, Enter respects the tools you turned off, and the heading menu was removed.

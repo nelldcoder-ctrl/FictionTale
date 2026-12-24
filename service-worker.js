@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "fictiontale-shell-v2.1.7";
+const CACHE_NAME = "fictiontale-shell-v2.2.0";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -15,13 +15,43 @@ const APP_SHELL = [
   "./js/character-development.js",
   "./js/worldbuilding.js",
   "./js/planning.js",
+  "./js/story-export.js",
   "./js/story-library.js",
   "./js/settings.js",
   "./js/pwa-install.js",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
-  "./assets/images/icon.svg"
+  "./assets/images/icon.svg",
+  "./fonts/eb-garamond-400-italic.woff2",
+  "./fonts/eb-garamond-400-normal.woff2",
+  "./fonts/eb-garamond-500-italic.woff2",
+  "./fonts/eb-garamond-500-normal.woff2",
+  "./fonts/eb-garamond-600-normal.woff2",
+  "./fonts/karla-400-normal.woff2",
+  "./fonts/karla-600-normal.woff2"
 ];
+const APP_SHELL_PATHS = new Set(APP_SHELL.map(function (path) {
+  return new URL(path, self.location.href).pathname;
+}));
+const STATIC_ASSET_PREFIXES = [
+  new URL("./assets/", self.location.href).pathname,
+  new URL("./fonts/", self.location.href).pathname,
+  new URL("./content/", self.location.href).pathname
+];
+
+function isCacheableStaticPath(pathname) {
+  if (APP_SHELL_PATHS.has(pathname)) return true;
+  return STATIC_ASSET_PREFIXES.some(function (prefix) {
+    return pathname.startsWith(prefix);
+  });
+}
+
+function isCacheableResponse(response) {
+  if (!response || !response.ok || response.type !== "basic") return false;
+  const cacheControl = (response.headers.get("Cache-Control") || "").toLowerCase();
+  if (cacheControl.includes("no-store") || cacheControl.includes("private")) return false;
+  return true;
+}
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE_NAME).then(function (cache) {
@@ -48,23 +78,25 @@ self.addEventListener("fetch", function (event) {
 
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then(function (response) {
-      if (response && response.ok) {
+      if (isCacheableResponse(response)) {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(function (cache) { cache.put("./index.html", copy); });
       }
       return response;
     }).catch(function () {
-      return caches.match(request).then(function (cached) {
-        return cached || caches.match("./index.html");
-      });
+      return caches.match("./index.html");
     }));
+    return;
+  }
+
+  if (!isCacheableStaticPath(url.pathname)) {
     return;
   }
 
   event.respondWith(caches.match(request).then(function (cached) {
     if (cached) return cached;
     return fetch(request).then(function (response) {
-      if (response && response.ok && response.type === "basic") {
+      if (isCacheableResponse(response)) {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
       }
