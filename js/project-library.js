@@ -185,10 +185,17 @@
 
   function isValidCoverUrl(cover) {
     if (!cover) return true;
-    if (!cover.includes(":") && /^assets\//i.test(cover)) return true;
+    if (window.FictionTaleImagePolicy && typeof window.FictionTaleImagePolicy.validateImageSource === "function") {
+      return window.FictionTaleImagePolicy.validateImageSource(cover, {
+        allowRemote: true,
+        allowDataUrl: true,
+        allowBlob: false
+      }).ok;
+    }
+    if (!cover.includes(":") && /^assets\//i.test(cover) && !cover.includes("..")) return true;
     try {
       const parsed = new URL(cover, window.location.href);
-      return ["http:", "https:", "data:"].includes(parsed.protocol);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
     } catch (error) {
       return false;
     }
@@ -270,7 +277,8 @@
 
   function projectCover(project) {
     const cover = projectRead(project.id, PROJECT_COVER_KEY, "");
-    return typeof cover === "string" && cover.trim() ? cover : "";
+    if (typeof cover !== "string" || !cover.trim()) return "";
+    return isValidCoverUrl(cover.trim()) ? cover.trim() : "";
   }
 
   function projectStats(project) {
@@ -650,25 +658,299 @@
     return projects;
   }
 
-  async function restoreLibraryBackup(parsed, mode) {
-    if (!parsed || parsed.format !== "FictionTales-library-backup" || parsed.version !== 1 || !Array.isArray(parsed.projects)) {
+  const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+  const IMPORT_LIMITS = {
+    maxFileBytes: 100 * 1024 * 1024,
+    maxProjects: 500,
+    maxArrayLength: 20000,
+    maxDepth: 32,
+    maxNodes: 250000,
+    maxStringLength: 100 * 1024,
+    maxLongTextLength: 5 * 1024 * 1024,
+    maxDataImageStringLength: 3 * 1024 * 1024
+  };
+  const LONG_TEXT_KEYS = new Set(["text", "draft", "content", "body", "manuscript", "sectionText"]);
+  const IMAGE_FIELD_KEYS = new Set(["portrait", "avatar", "portraitSource", "profilePicture", "image", "cover", "coverSource", "thumbnail"]);
+  const OBJECT_DATA_KEYS = new Set([
+    "FictionTales.planning.v1",
+    "FictionTales.writing-goals.v1",
+    "FictionTales.writing-recovery.v1",
+    "FictionTales.story-drafts.v1",
+    "FictionTales.story-versions.v1",
+    "FictionTales.character-versions.v1",
+    "FictionTales.character-timeline.v1",
+    "FictionTales.character-snapshots.v1",
+    "FictionTales.character-arcs.v1",
+    "FictionTales.relationship-history.v1",
+    "FictionTales.character-custom-sections.v1",
+    "FictionTales.place-draft.v1",
+    "FictionTales.project-extensions.v1"
+  ]);
+  const ARRAY_DATA_KEYS = new Set([
+    "FictionTales.characters.v1",
+    "FictionTales.stories.v1",
+    "FictionTales.book-series.v1",
+    "FictionTales.recently-deleted.v1",
+    "FictionTales.cast-groups.v1",
+    "FictionTales.character-relationships.v1",
+    "FictionTales.places.v1",
+    "FictionTales.world-entries.v1",
+    "FictionTales.world-connections.v1",
+    "FictionTales.lore.v1"
+  ]);
+
+  function isPlainObject(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+  }
+
+  function validateValueTree(value, path, ctx) {
+    ctx.nodes += 1;
+    if (ctx.nodes > IMPORT_LIMITS.maxNodes) {
+      return "Import exceeds the maximum allowed complexity (" + IMPORT_LIMITS.maxNodes + " items).";
+    }
+    if (ctx.depth > IMPORT_LIMITS.maxDepth) {
+      return "Import exceeds maximum nesting depth (" + IMPORT_LIMITS.maxDepth + ") at " + path + ".";
+    }
+    if (value === null || typeof value === "boolean") return "";
+    if (typeof value === "number") {
+      return Number.isFinite(value) ? "" : "Invalid number at " + path + ".";
+    }
+    if (typeof value === "string") {
+      const leafKey = path.split(".").pop().replace(/\[\d+\]$/, "");
+      if (IMAGE_FIELD_KEYS.has(leafKey) && value.trim()) {
+        if (/^data:/i.test(value.trim()) && value.length > IMPORT_LIMITS.maxDataImageStringLength) {
+          return "Embedded image at " + path + " exceeds the size limit.";
+        }
+        if (window.FictionTaleImagePolicy && typeof window.FictionTaleImagePolicy.validateImageSource === "function") {
+          const check = window.FictionTaleImagePolicy.validateImageSource(value, {
+            allowRemote: true,
+            allowDataUrl: true,
+            allowBlob: false
+          });
+          if (!check.ok) return "Invalid image at " + path + ": " + check.reason;
+        }
+      } else {
+        const limit = LONG_TEXT_KEYS.has(leafKey)
+          ? IMPORT_LIMITS.maxLongTextLength
+          : (/^data:/i.test(value) ? IMPORT_LIMITS.maxDataImageStringLength : IMPORT_LIMITS.maxStringLength);
+        if (value.length > limit) {
+          return "Text field at " + path + " exceeds the maximum length.";
+        }
+      }
+      return "";
+    }
+    if (Array.isArray(value)) {
+      if (value.length > IMPORT_LIMITS.maxArrayLength) {
+        return "Array at " + path + " exceeds the maximum length (" + IMPORT_LIMITS.maxArrayLength + ").";
+      }
+      ctx.depth += 1;
+      for (let i = 0; i < value.length; i += 1) {
+        const err = validateValueTree(value[i], path + "[" + i + "]", ctx);
+        if (err) {
+          ctx.depth -= 1;
+          return err;
+        }
+      }
+      ctx.depth -= 1;
+      return "";
+    }
+    if (isPlainObject(value)) {
+      const keys = Object.keys(value);
+      if (keys.length > IMPORT_LIMITS.maxArrayLength) {
+        return "Object at " + path + " has too many properties.";
+      }
+      ctx.depth += 1;
+      for (let i = 0; i < keys.length; i += 1) {
+        const key = keys[i];
+        if (FORBIDDEN_KEYS.has(key)) {
+          ctx.depth -= 1;
+          return "Forbidden property name \"" + key + "\" found at " + path + ".";
+        }
+        const err = validateValueTree(value[key], path + "." + key, ctx);
+        if (err) {
+          ctx.depth -= 1;
+          return err;
+        }
+      }
+      ctx.depth -= 1;
+      return "";
+    }
+    return "Unsupported value type at " + path + ".";
+  }
+
+  function validateContentCollection(key, value, label) {
+    const path = label || key;
+    if (value === null || value === undefined) return "";
+    if (key === PROJECT_COVER_KEY) {
+      if (typeof value !== "string") return "Project cover at " + path + " must be a string.";
+      if (value.trim() && !isValidCoverUrl(value.trim())) {
+        const reason = window.FictionTaleImagePolicy?.validateImageSource?.(value.trim(), {
+          allowRemote: true, allowDataUrl: true, allowBlob: false
+        })?.reason;
+        return "Project cover is invalid" + (reason ? ": " + reason : ".");
+      }
+      return "";
+    }
+    if (ARRAY_DATA_KEYS.has(key)) {
+      if (!Array.isArray(value)) return "Collection " + path + " must be an array.";
+      for (let i = 0; i < value.length; i += 1) {
+        if (!isPlainObject(value[i])) {
+          return "Record " + path + "[" + i + "] must be an object.";
+        }
+      }
+    } else if (OBJECT_DATA_KEYS.has(key)) {
+      if (!isPlainObject(value)) return "Collection " + path + " must be an object.";
+    }
+    return validateValueTree(value, path, { depth: 0, nodes: 0 });
+  }
+
+  function validateProjectMetadata(record, label) {
+    if (!isPlainObject(record)) return label + " metadata must be an object.";
+    const keys = Object.keys(record);
+    for (let i = 0; i < keys.length; i += 1) {
+      if (FORBIDDEN_KEYS.has(keys[i])) {
+        return "Forbidden property name \"" + keys[i] + "\" found in " + label + ".";
+      }
+    }
+    if (typeof record.name !== "string" || !record.name.trim()) {
+      return label + " is missing a valid project name.";
+    }
+    if (record.name.trim().length > 120) {
+      return label + " name exceeds the maximum length.";
+    }
+    if (record.id !== undefined && (typeof record.id !== "string" || !/^[\w-]{1,100}$/.test(record.id))) {
+      return label + " has an invalid project ID.";
+    }
+    if (record.description !== undefined && typeof record.description !== "string") {
+      return label + " description must be a string.";
+    }
+    if (record.genre !== undefined && typeof record.genre !== "string") {
+      return label + " genre must be a string.";
+    }
+    if (record.tags !== undefined) {
+      if (!Array.isArray(record.tags) || record.tags.some(function (t) { return typeof t !== "string"; })) {
+        return label + " tags must be an array of strings.";
+      }
+    }
+    return "";
+  }
+
+  function validateProjectDataObject(data, label) {
+    if (!isPlainObject(data)) return label + " data must be an object.";
+    const keys = Object.keys(data);
+    for (let i = 0; i < keys.length; i += 1) {
+      const suffix = keys[i];
+      if (FORBIDDEN_KEYS.has(suffix)) {
+        return "Forbidden property name \"" + suffix + "\" found in " + label + ".data.";
+      }
+      const value = data[suffix];
+      if (value === null || value === undefined) continue;
+      const fullKey = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
+      const err = validateContentCollection(fullKey, value, label + ".data." + suffix);
+      if (err) return err;
+    }
+    return "";
+  }
+
+  function validateProjectPayload(parsed) {
+    if (!isPlainObject(parsed)) {
+      return { ok: false, message: "This file is not a valid FictionTale project JSON object." };
+    }
+    if (parsed.format !== "FictionTales-project" || parsed.version !== 1) {
+      return { ok: false, message: "This is not a supported FictionTale project file." };
+    }
+    const metaErr = validateProjectMetadata(parsed.project, "project");
+    if (metaErr) return { ok: false, message: metaErr };
+    const dataErr = validateProjectDataObject(parsed.data, "project");
+    if (dataErr) return { ok: false, message: dataErr };
+    return { ok: true, message: "" };
+  }
+
+  function validateBackupPayload(parsed) {
+    if (!isPlainObject(parsed)) {
+      return { ok: false, message: "This file is not a valid FictionTale backup JSON object." };
+    }
+    if (parsed.format !== "FictionTales-library-backup" || parsed.version !== 1 || !Array.isArray(parsed.projects)) {
       return { ok: false, message: "This file is not a valid FictionTale full backup." };
     }
+    if (parsed.projects.length > IMPORT_LIMITS.maxProjects) {
+      return { ok: false, message: "This backup exceeds the maximum library limit of " + IMPORT_LIMITS.maxProjects + " projects." };
+    }
+    if (parsed.preferences !== undefined && parsed.preferences !== null) {
+      if (!isPlainObject(parsed.preferences)) {
+        return { ok: false, message: "Backup preferences must be an object." };
+      }
+      const prefErr = validateValueTree(parsed.preferences, "preferences", { depth: 0, nodes: 0 });
+      if (prefErr) return { ok: false, message: prefErr };
+    }
+    for (let i = 0; i < parsed.projects.length; i += 1) {
+      const entry = parsed.projects[i];
+      const label = "projects[" + i + "]";
+      if (!isPlainObject(entry)) {
+        return { ok: false, message: "Backup entry " + label + " is malformed and must be an object." };
+      }
+      const metaErr = validateProjectMetadata(entry.project, label);
+      if (metaErr) return { ok: false, message: metaErr };
+      const dataErr = validateProjectDataObject(entry.data, label);
+      if (dataErr) return { ok: false, message: dataErr };
+    }
+    return { ok: true, message: "" };
+  }
+
+  function buildIncomingProjectWrites(projectId, data) {
+    const writesList = [];
+    const preservedExtensions = Object.create(null);
+    Object.keys(data).forEach(function (suffix) {
+      if (FORBIDDEN_KEYS.has(suffix)) return;
+      const val = data[suffix];
+      if (val === null || val === undefined) return;
+      const key = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
+      if (PROJECT_DATA_KEYS.includes(key)) {
+        writesList.push([scopedKey(projectId, key), val]);
+      } else {
+        preservedExtensions[suffix] = val;
+      }
+    });
+    if (Object.keys(preservedExtensions).length) {
+      const cleanExtensions = Object.assign({}, preservedExtensions);
+      writesList.push([
+        scopedKey(projectId, "FictionTales.project-extensions.v1"),
+        cleanExtensions
+      ]);
+    }
+    return writesList;
+  }
+
+  async function verifyWrittenEntries(entries) {
+    if (!storage() || typeof storage().verify !== "function") return true;
+    for (let i = 0; i < entries.length; i += 1) {
+      const ok = await storage().verify(entries[i][0], entries[i][1]);
+      if (!ok) return false;
+    }
+    return true;
+  }
+
+  async function restoreLibraryBackup(parsed, mode) {
+    const validation = validateBackupPayload(parsed);
+    if (!validation.ok) {
+      return { ok: false, message: validation.message };
+    }
     const restoreMode = mode === "replace" ? "replace" : "merge";
-    if (restoreMode === "merge" && projects.length + parsed.projects.length > 500) {
+    if (restoreMode === "merge" && projects.length + parsed.projects.length > IMPORT_LIMITS.maxProjects) {
       return { ok: false, message: "The library is too full to merge every project in this backup." };
     }
-    if (restoreMode === "replace" && parsed.projects.length > 500) {
-      return { ok: false, message: "This backup exceeds the maximum library limit of 500 projects." };
+    if (restoreMode === "replace" && parsed.projects.length > IMPORT_LIMITS.maxProjects) {
+      return { ok: false, message: "This backup exceeds the maximum library limit of " + IMPORT_LIMITS.maxProjects + " projects." };
     }
 
     if (restoreMode === "merge") {
-      const ok = importLibraryBackup(parsed);
-      await storage().flush();
+      const ok = await importLibraryBackup(parsed);
       return {
         ok: ok,
         mode: "merge",
-        projectCount: parsed.projects.length,
+        projectCount: ok ? parsed.projects.length : 0,
         message: ok
           ? "Backup merged into your existing library."
           : "The library backup could not be merged. Existing data was preserved."
@@ -689,10 +971,8 @@
     const nextProjects = [];
     const nextWrites = [];
     const usedIds = new Set();
-    parsed.projects.slice(0, 500).forEach(function (entry) {
-      if (!entry || !entry.project || !entry.data || typeof entry.data !== "object") return;
+    parsed.projects.forEach(function (entry) {
       const source = normalizeProjects([entry.project])[0];
-      if (!source) return;
       const now = new Date().toISOString();
       let targetId = source.id;
       if (!targetId || usedIds.has(targetId)) targetId = createId("project");
@@ -704,47 +984,51 @@
         updatedAt: source.updatedAt || now
       };
       nextProjects.push(project);
-      const preservedExtensions = {};
-      Object.entries(entry.data).forEach(function (dataEntry) {
-        const suffix = dataEntry[0];
-        const key = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
-        if (PROJECT_DATA_KEYS.includes(key) && dataEntry[1] !== null && dataEntry[1] !== undefined) {
-          nextWrites.push([scopedKey(project.id, key), dataEntry[1]]);
-        } else if (dataEntry[1] !== null && dataEntry[1] !== undefined) {
-          preservedExtensions[suffix] = dataEntry[1];
-        }
-      });
-      if (Object.keys(preservedExtensions).length) {
-        nextWrites.push([
-          scopedKey(project.id, "FictionTales.project-extensions.v1"),
-          preservedExtensions
-        ]);
-      }
+      const projectWrites = buildIncomingProjectWrites(project.id, entry.data);
+      projectWrites.forEach(function (item) { nextWrites.push(item); });
     });
 
-    previousData.forEach(function (_val, key) {
-      remove(key);
-    });
+    const incomingKeys = new Set(nextWrites.map(function (entry) { return entry[0]; }));
 
-    let valid = true;
+    let writeFailed = false;
     nextWrites.forEach(function (entry) {
-      if (!write(entry[0], entry[1])) valid = false;
+      if (!write(entry[0], entry[1])) writeFailed = true;
     });
 
-    if (!valid || !saveProjects(nextProjects)) {
-      nextWrites.forEach(function (entry) { remove(entry[0]); });
+    async function rollbackReplace() {
+      nextWrites.forEach(function (entry) {
+        if (!previousData.has(entry[0])) remove(entry[0]);
+      });
       previousData.forEach(function (val, key) { write(key, val); });
       saveProjects(previousProjects);
       activeProjectId = previousActiveId;
       if (activeProjectId) write(ACTIVE_PROJECT_KEY, activeProjectId);
       else remove(ACTIVE_PROJECT_KEY);
+      try { await storage().flush(); } catch {}
+    }
+
+    try {
+      if (writeFailed) throw new Error("One or more backup records could not be written.");
+      await storage().flush();
+      const verified = await verifyWrittenEntries(nextWrites);
+      if (!verified) throw new Error("Backup verification failed after writing records.");
+      if (!saveProjects(nextProjects)) throw new Error("Could not commit restored project metadata.");
+      await storage().flush();
+    } catch (error) {
+      await rollbackReplace();
       return {
         ok: false,
         mode: "replace",
         projectCount: 0,
-        message: "The backup could not replace the library. Your previous library was restored."
+        message: "The backup could not replace the library. Your previous library was preserved."
       };
     }
+
+    // Delete obsolete keys only AFTER incoming data and metadata are verified and committed.
+    previousData.forEach(function (_val, key) {
+      if (!incomingKeys.has(key)) remove(key);
+    });
+    try { await storage().flush(); } catch {}
 
     if (parsed.preferences) {
       applyGlobalPreferencesFromBackup(parsed.preferences);
@@ -757,7 +1041,6 @@
     if (activeProjectId) write(ACTIVE_PROJECT_KEY, activeProjectId);
     else remove(ACTIVE_PROJECT_KEY);
 
-    await storage().flush();
     renderLibrary();
     document.dispatchEvent(new CustomEvent("fictiontale-workspace-route"));
     return {
@@ -789,6 +1072,10 @@
     exportProject: exportProject,
     exportLibraryBackup: exportLibraryBackup,
     restoreLibraryBackup: restoreLibraryBackup,
+    importProjectObject: importProjectObject,
+    validateProjectPayload: validateProjectPayload,
+    validateBackupPayload: validateBackupPayload,
+    validateContentCollection: validateContentCollection,
     refreshFromStorage: refreshFromStorage,
     getProjectDataKeys: function () {
       return PROJECT_DATA_KEYS.slice();
@@ -971,80 +1258,92 @@
     return { ok: true, filename: filename, projectCount: projectsToExport.length };
   }
 
+  async function importProjectObject(parsed) {
+    const validation = validateProjectPayload(parsed);
+    if (!validation.ok) {
+      return { ok: false, projectName: "", message: validation.message };
+    }
+    const source = normalizeProjects([parsed.project])[0];
+    if (!source) {
+      return { ok: false, projectName: "", message: "The project file does not contain valid project details." };
+    }
+    if (projects.length >= IMPORT_LIMITS.maxProjects) {
+      return { ok: false, projectName: "", message: "The project library is full." };
+    }
+
+    const now = new Date().toISOString();
+    const project = {
+      ...source,
+      id: createId("project"),
+      name: uniqueName(source.name),
+      createdAt: source.createdAt || now,
+      updatedAt: now,
+      lastOpenedAt: "",
+      archivedAt: ""
+    };
+    const stagedWrites = buildIncomingProjectWrites(project.id, parsed.data);
+    let writeFailed = false;
+    stagedWrites.forEach(function (entry) {
+      if (!write(entry[0], entry[1])) writeFailed = true;
+    });
+    try {
+      if (writeFailed) throw new Error("Could not write all imported project records.");
+      await storage().flush();
+      const verified = await verifyWrittenEntries(stagedWrites);
+      if (!verified) throw new Error("Imported project data could not be verified in browser storage.");
+      if (!saveProjects(projects.concat(project))) {
+        throw new Error("The imported project could not be added to the library.");
+      }
+      await storage().flush();
+      return { ok: true, projectName: project.name, message: "“" + project.name + "” was imported." };
+    } catch (error) {
+      stagedWrites.forEach(function (entry) { remove(entry[0]); });
+      try { await storage().flush(); } catch {}
+      return {
+        ok: false,
+        projectName: "",
+        message: error instanceof Error ? error.message : "The project file could not be imported."
+      };
+    }
+  }
+
   async function importProjectFile(event) {
     const file = event.currentTarget.files && event.currentTarget.files[0];
     event.currentTarget.value = "";
     if (!file) return;
-    if (file.size > 100 * 1024 * 1024) {
+    if (file.size > IMPORT_LIMITS.maxFileBytes) {
       showStatus("Choose a project file that is 100 MB or smaller.");
       return;
     }
     try {
       const parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
-      if (parsed.format === "FictionTales-library-backup" && parsed.version === 1 && Array.isArray(parsed.projects)) {
-        importLibraryBackup(parsed);
+      if (isPlainObject(parsed) && parsed.format === "FictionTales-library-backup" && parsed.version === 1) {
+        await importLibraryBackup(parsed);
         return;
       }
-      if (parsed.format !== "FictionTales-project" || parsed.version !== 1 ||
-          !parsed.project || !parsed.data || typeof parsed.project !== "object" || typeof parsed.data !== "object") {
-        throw new Error("This is not a supported FictionTale project file.");
-      }
-      const source = normalizeProjects([parsed.project])[0];
-      if (!source) throw new Error("The project file does not contain valid project details.");
-      if (projects.length >= 500) throw new Error("The project library is full.");
-
-      const now = new Date().toISOString();
-      const project = {
-        ...source,
-        id: createId("project"),
-        name: uniqueName(source.name),
-        createdAt: source.createdAt || now,
-        updatedAt: now,
-        lastOpenedAt: "",
-        archivedAt: ""
-      };
-      const updates = [];
-      const preservedExtensions = {};
-      Object.entries(parsed.data).forEach(function (entry) {
-        const suffix = entry[0];
-        const key = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
-        if (PROJECT_DATA_KEYS.includes(key) && entry[1] !== null && entry[1] !== undefined) {
-          updates.push([key, entry[1]]);
-        } else if (entry[1] !== null && entry[1] !== undefined) {
-          preservedExtensions[suffix] = entry[1];
-        }
-      });
-      if (Object.keys(preservedExtensions).length) {
-        updates.push(["FictionTales.project-extensions.v1", preservedExtensions]);
-      }
-      let valid = true;
-      updates.forEach(function (entry) {
-        if (!projectWrite(project.id, entry[0], entry[1])) valid = false;
-      });
-      if (!valid) throw new Error("Could not import the full project.");
-      await storage().flush();
-      if (!saveProjects(projects.concat(project))) {
-        updates.forEach(function (entry) { remove(scopedKey(project.id, entry[0])); });
-        throw new Error("The imported project could not be added.");
-      }
-      showStatus("“" + project.name + "” was imported.");
+      const res = await importProjectObject(parsed);
+      showStatus(res.message);
     } catch (error) {
-      showStatus(error instanceof Error ? error.message : "The project file could not be imported.");
+      showStatus(error instanceof SyntaxError
+        ? "Could not read that JSON file. Check that it is valid JSON."
+        : (error instanceof Error ? error.message : "The project file could not be imported."));
     }
   }
 
-  function importLibraryBackup(parsed) {
-    if (projects.length + parsed.projects.length > 500) {
+  async function importLibraryBackup(parsed) {
+    const validation = validateBackupPayload(parsed);
+    if (!validation.ok) {
+      showStatus(validation.message);
+      return false;
+    }
+    if (projects.length + parsed.projects.length > IMPORT_LIMITS.maxProjects) {
       showStatus("The library is too full to import every project in this backup.");
       return false;
     }
     const next = [...projects];
-    const dataWrites = [];
-    const previousData = new Map();
-    parsed.projects.slice(0, 500).forEach(function (entry) {
-      if (!entry.project || !entry.data) return;
+    const stagedWrites = [];
+    parsed.projects.forEach(function (entry) {
       const source = normalizeProjects([entry.project])[0];
-      if (!source) return;
       const now = new Date().toISOString();
       const project = {
         ...source,
@@ -1056,38 +1355,30 @@
         archivedAt: source.archivedAt || ""
       };
       next.push(project);
-      const preservedExtensions = {};
-      Object.entries(entry.data).forEach(function (dataEntry) {
-        const suffix = dataEntry[0];
-        const key = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
-        if (PROJECT_DATA_KEYS.includes(key) && dataEntry[1] !== null && dataEntry[1] !== undefined) {
-          dataWrites.push([scopedKey(project.id, key), dataEntry[1]]);
-        } else if (dataEntry[1] !== null && dataEntry[1] !== undefined) {
-          preservedExtensions[suffix] = dataEntry[1];
-        }
+      buildIncomingProjectWrites(project.id, entry.data).forEach(function (item) {
+        stagedWrites.push(item);
       });
-      if (Object.keys(preservedExtensions).length) {
-        dataWrites.push([
-          scopedKey(project.id, "FictionTales.project-extensions.v1"),
-          preservedExtensions
-        ]);
-      }
     });
-    let valid = true;
-    dataWrites.forEach(function (entry) {
-      if (!previousData.has(entry[0])) previousData.set(entry[0], read(entry[0], undefined));
-      if (!write(entry[0], entry[1])) valid = false;
+
+    let writeFailed = false;
+    stagedWrites.forEach(function (entry) {
+      if (!write(entry[0], entry[1])) writeFailed = true;
     });
-    if (!valid || !saveProjects(next)) {
-      previousData.forEach(function (value, key) {
-        if (value === undefined) remove(key);
-        else write(key, value);
-      });
-      showStatus("The library backup could not be imported.");
+    try {
+      if (writeFailed) throw new Error("One or more backup records could not be written.");
+      await storage().flush();
+      const verified = await verifyWrittenEntries(stagedWrites);
+      if (!verified) throw new Error("Backup verification failed after writing records.");
+      if (!saveProjects(next)) throw new Error("Could not commit imported backup metadata.");
+      await storage().flush();
+      showStatus("Library backup imported.");
+      return true;
+    } catch (error) {
+      stagedWrites.forEach(function (entry) { remove(entry[0]); });
+      try { await storage().flush(); } catch {}
+      showStatus("The library backup could not be imported. Existing data was preserved.");
       return false;
     }
-    showStatus("Library backup imported.");
-    return true;
   }
 
   function createSample(sampleId) {

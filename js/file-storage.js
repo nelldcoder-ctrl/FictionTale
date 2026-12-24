@@ -6,6 +6,7 @@
   const values = new Map();
   const generations = new Map();
   const writes = new Map();
+  const writeErrors = new Map();
   const corruptedValues = new Map();
   let database = null;
   let storageInitialized = false;
@@ -443,11 +444,13 @@
       if (key.startsWith('FictionTales.')) {
         localStorage.removeItem(`fable.${key.slice('FictionTales.'.length)}`);
       }
+      if (writeErrors.get(key)?.generation === generation) writeErrors.delete(key);
       window.dispatchEvent(new CustomEvent('fictiontale-storage-updated', { detail: { key } }));
     }).catch((error) => {
       if (generations.get(key) === generation) {
         if (hadPreviousValue) values.set(key, previousValue);
         else values.delete(key);
+        writeErrors.set(key, { generation, error });
         notifyError(key, error);
       }
     }).finally(() => {
@@ -499,7 +502,14 @@
         const pending = previous.catch(() => {}).then(() => {
           if (generations.get(key) === generation) return deleteRecord(key);
           return undefined;
-        }).catch((error) => notifyError(key, error)).finally(() => {
+        }).then(() => {
+          if (writeErrors.get(key)?.generation === generation) writeErrors.delete(key);
+        }).catch((error) => {
+          if (generations.get(key) === generation) {
+            writeErrors.set(key, { generation, error });
+          }
+          notifyError(key, error);
+        }).finally(() => {
           if (writes.get(key) === pending) writes.delete(key);
         });
         writes.set(key, pending);
@@ -535,7 +545,14 @@
       const pending = previous.catch(() => {}).then(() => {
         if (generations.get(key) === generation) return deleteRecord(key);
         return undefined;
-      }).catch((error) => notifyError(key, error)).finally(() => {
+      }).then(() => {
+        if (writeErrors.get(key)?.generation === generation) writeErrors.delete(key);
+      }).catch((error) => {
+        if (generations.get(key) === generation) {
+          writeErrors.set(key, { generation, error });
+        }
+        notifyError(key, error);
+      }).finally(() => {
         if (writes.get(key) === pending) writes.delete(key);
       });
       writes.set(key, pending);
@@ -564,6 +581,20 @@
   async function flush() {
     while (writes.size) {
       await Promise.all(Array.from(writes.values()));
+    }
+    if (writeErrors.size) {
+      const failures = Array.from(writeErrors.entries()).map(([key, entry]) => ({
+        key,
+        message: entry?.error instanceof Error ? entry.error.message : String(entry?.error || 'Write failed'),
+      }));
+      writeErrors.clear();
+      const summary = failures.length === 1
+        ? `Could not save "${failures[0].key}" to browser storage: ${failures[0].message}`
+        : `Could not save ${failures.length} records to browser storage: ${failures.map((f) => f.key).join(', ')}.`;
+      const err = new Error(summary);
+      err.failedKeys = failures.map((f) => f.key);
+      err.failures = failures;
+      throw err;
     }
   }
 
@@ -602,6 +633,7 @@
     }
     values.clear();
     writes.clear();
+    writeErrors.clear();
     corruptedValues.clear();
   }
 
@@ -628,6 +660,97 @@
       return 'error';
     }
   }
+
+  // Shared image validation policy used across FictionTale modules.
+  const MAX_DATA_IMAGE_BYTES = 2 * 1024 * 1024;
+  const DATA_IMAGE_PATTERN = /^data:(image\/(?:png|jpe?g|gif|webp));base64,([A-Za-z0-9+/=\s]+)$/i;
+
+  function estimateBase64Bytes(base64) {
+    const cleaned = base64.replace(/\s+/g, '');
+    if (!cleaned || cleaned.length % 4 !== 0) return -1;
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned)) return -1;
+    const padding = cleaned.endsWith('==') ? 2 : (cleaned.endsWith('=') ? 1 : 0);
+    return Math.floor((cleaned.length * 3) / 4) - padding;
+  }
+
+  function validateImageSource(source, options = {}) {
+    if (typeof source !== 'string') {
+      return { ok: false, source: '', reason: 'Image source must be a string.', isRemote: false, isDataUrl: false, byteLength: 0 };
+    }
+    const trimmed = source.trim();
+    if (!trimmed) {
+      return { ok: true, source: '', reason: '', isRemote: false, isDataUrl: false, byteLength: 0 };
+    }
+    const allowDataUrl = options.allowDataUrl !== false;
+    const allowBlob = Boolean(options.allowBlob);
+    const allowRemote = options.allowRemote !== false;
+    const maxDataBytes = typeof options.maxDataBytes === 'number' && options.maxDataBytes > 0
+      ? options.maxDataBytes
+      : MAX_DATA_IMAGE_BYTES;
+
+    if (/^data:/i.test(trimmed)) {
+      if (!allowDataUrl) {
+        return { ok: false, source: '', reason: 'Embedded data images are not allowed here.', isRemote: false, isDataUrl: true, byteLength: 0 };
+      }
+      const match = trimmed.match(DATA_IMAGE_PATTERN);
+      if (!match) {
+        return { ok: false, source: '', reason: 'Only base64-encoded PNG, JPEG, GIF, or WebP data images are supported.', isRemote: false, isDataUrl: true, byteLength: 0 };
+      }
+      const byteLength = estimateBase64Bytes(match[2]);
+      if (byteLength <= 0) {
+        return { ok: false, source: '', reason: 'Embedded image data is malformed.', isRemote: false, isDataUrl: true, byteLength: 0 };
+      }
+      if (byteLength > maxDataBytes) {
+        return {
+          ok: false,
+          source: '',
+          reason: `Embedded image exceeds the ${Math.round((maxDataBytes / (1024 * 1024)) * 10) / 10} MB limit.`,
+          isRemote: false,
+          isDataUrl: true,
+          byteLength,
+        };
+      }
+      return { ok: true, source: trimmed, reason: '', isRemote: false, isDataUrl: true, byteLength };
+    }
+
+    if (/^blob:/i.test(trimmed)) {
+      return allowBlob
+        ? { ok: true, source: trimmed, reason: '', isRemote: false, isDataUrl: false, byteLength: 0 }
+        : { ok: false, source: '', reason: 'Temporary blob image URLs are not accepted.', isRemote: false, isDataUrl: false, byteLength: 0 };
+    }
+
+    if (!trimmed.includes(':') && /^assets\//i.test(trimmed)) {
+      if (trimmed.includes('..')) {
+        return { ok: false, source: '', reason: 'Relative asset paths cannot traverse parent directories.', isRemote: false, isDataUrl: false, byteLength: 0 };
+      }
+      return { ok: true, source: trimmed, reason: '', isRemote: false, isDataUrl: false, byteLength: 0 };
+    }
+
+    try {
+      const parsed = new URL(trimmed, window.location.href);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return { ok: false, source: '', reason: 'Only http and https image URLs are supported.', isRemote: false, isDataUrl: false, byteLength: 0 };
+      }
+      const isRemote = parsed.origin !== window.location.origin;
+      if (isRemote && !allowRemote) {
+        return { ok: false, source: '', reason: 'External image URLs are not allowed here.', isRemote: true, isDataUrl: false, byteLength: 0 };
+      }
+      return { ok: true, source: trimmed, reason: '', isRemote, isDataUrl: false, byteLength: 0 };
+    } catch {
+      return { ok: false, source: '', reason: 'Invalid image URL.', isRemote: false, isDataUrl: false, byteLength: 0 };
+    }
+  }
+
+  function safeImageSource(source, options = {}) {
+    const result = validateImageSource(source, options);
+    return result.ok ? result.source : '';
+  }
+
+  window.FictionTaleImagePolicy = {
+    MAX_DATA_IMAGE_BYTES,
+    validateImageSource,
+    safeImageSource,
+  };
 
   window.FictionTaleStorage = {
     ready: initialize(),

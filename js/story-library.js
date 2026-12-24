@@ -773,6 +773,83 @@
     return serializeEditorNodes(surface.childNodes).replace(/\r\n/g, "\n");
   }
 
+  function buildSafePastedFragment(html, plain) {
+    const fragment = document.createDocumentFragment();
+    const DROP_SUBTREE = new Set([
+      "script", "style", "iframe", "object", "embed", "applet", "svg", "math",
+      "form", "input", "button", "select", "textarea", "link", "meta", "base",
+      "noscript", "template", "head"
+    ]);
+    const TAG_MAP = {
+      p: "p", div: "p", blockquote: "blockquote", ul: "ul", ol: "ol", li: "li",
+      br: "br", hr: "hr",
+      strong: "strong", b: "strong",
+      em: "em", i: "em",
+      u: "u",
+      del: "del", s: "del", strike: "del"
+    };
+
+    function sanitizeNode(node, parent) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.nodeValue) parent.appendChild(document.createTextNode(node.nodeValue));
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      const rawTag = node.tagName.toLowerCase();
+      if (DROP_SUBTREE.has(rawTag)) return;
+      if (rawTag === "img") {
+        const src = safeImageSource(node.getAttribute("src") || "");
+        const alt = (node.getAttribute("alt") || "").slice(0, 300);
+        if (src && !/^blob:/i.test(src)) {
+          const img = document.createElement("img");
+          img.setAttribute("src", src);
+          img.setAttribute("alt", alt);
+          img.setAttribute("loading", "lazy");
+          img.setAttribute("referrerpolicy", "no-referrer");
+          parent.appendChild(img);
+        } else if (alt) {
+          parent.appendChild(document.createTextNode(alt));
+        }
+        return;
+      }
+      const mapped = TAG_MAP[rawTag];
+      if (!mapped) {
+        Array.from(node.childNodes).forEach(function (child) { sanitizeNode(child, parent); });
+        return;
+      }
+      const el = document.createElement(mapped);
+      if (mapped === "hr") {
+        el.className = "writing-scene-break";
+        el.setAttribute("aria-label", "Scene break");
+        parent.appendChild(el);
+        return;
+      }
+      if (mapped === "br") {
+        parent.appendChild(el);
+        return;
+      }
+      Array.from(node.childNodes).forEach(function (child) { sanitizeNode(child, el); });
+      parent.appendChild(el);
+    }
+
+    if (html && typeof DOMParser === "function") {
+      try {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        Array.from(doc.body.childNodes).forEach(function (child) { sanitizeNode(child, fragment); });
+        if (fragment.childNodes.length) return fragment;
+      } catch (error) {
+        // Fall through to plain-text paste.
+      }
+    }
+
+    const lines = String(plain || "").replace(/\r\n?/g, "\n").split("\n");
+    lines.forEach(function (line, index) {
+      if (index > 0) fragment.appendChild(document.createElement("br"));
+      if (line) fragment.appendChild(document.createTextNode(line));
+    });
+    return fragment;
+  }
+
   function applyEditorInput(state) {
     state.draft = serializeEditorSurface(state.surface);
     state.status = editorIsDirty(state) ? "unsaved" : "saved";
@@ -1882,8 +1959,11 @@
   }
 
   function safeImageSource(source) {
+    if (window.FictionTaleImagePolicy && typeof window.FictionTaleImagePolicy.safeImageSource === "function") {
+      return window.FictionTaleImagePolicy.safeImageSource(source, { allowRemote: false, allowDataUrl: true, allowBlob: true });
+    }
     const value = String(source || "").trim();
-    if (/^data:image\/(?:png|jpe?g|gif|webp|svg\+xml);base64,/i.test(value)) return value;
+    if (/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(value)) return value;
     if (/^blob:/i.test(value)) return value;
     try {
       const url = new URL(value, location.href);
@@ -1916,21 +1996,25 @@
   }
 
   function formatInlineText(text) {
+    const raw = String(text);
+    let prefix = "FTALLOWEDTAG";
+    while (raw.includes(prefix)) prefix += "X";
     const allowedTagPattern = /<\/?(?:u|s|del)>/gi;
     const allowedTags = [];
-    const marked = String(text).replace(allowedTagPattern, function (tag) {
-      const token = "FTALLOWEDTAG" + allowedTags.length + "TOKEN";
+    const marked = raw.replace(allowedTagPattern, function (tag) {
+      const token = prefix + allowedTags.length + "TOKEN";
       allowedTags.push(tag.toLowerCase().replace(/^<s>/, "<del>").replace(/^<\/s>/, "</del>"));
       return token;
     });
     const escaped = escapeHtml(marked);
+    const tokenPattern = new RegExp(prefix + "(\\d+)TOKEN", "g");
     return escaped
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/__(.+?)__/g, "<strong>$1</strong>")
       .replace(/~~(.+?)~~/g, "<del>$1</del>")
       .replace(/\*(.+?)\*/g, "<em>$1</em>")
       .replace(/(^|[^\\])_(.+?)_(?!\w)/g, "$1<em>$2</em>")
-      .replace(/FTALLOWEDTAG(\d+)TOKEN/g, function (token, index) {
+      .replace(tokenPattern, function (token, index) {
         return allowedTags[Number(index)] || token;
       });
   }
@@ -2358,7 +2442,7 @@
   function exportImageSource(source) {
     const safeSource = safeImageSource(source);
     if (!safeSource || /^blob:/i.test(safeSource)) return "";
-    if (/^data:image\/(?:png|jpe?g|gif|webp|svg\+xml);base64,/i.test(safeSource)) {
+    if (/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(safeSource)) {
       return safeSource;
     }
     try {
@@ -3315,6 +3399,37 @@
         applyEditorInput(state);
         scheduleAutosave(state);
       });
+      surface.addEventListener("paste", function (event) {
+        if (state.editable === false) return;
+        const clipboard = event.clipboardData || window.clipboardData;
+        if (!clipboard) return;
+        event.preventDefault();
+        const html = clipboard.getData ? clipboard.getData("text/html") : "";
+        const plain = clipboard.getData ? clipboard.getData("text/plain") : "";
+        const fragment = buildSafePastedFragment(html, plain);
+        const selection = window.getSelection();
+        if (!selection || !selection.rangeCount) {
+          surface.appendChild(fragment);
+        } else {
+          const range = selection.getRangeAt(0);
+          if (!surface.contains(range.commonAncestorContainer)) {
+            surface.appendChild(fragment);
+          } else {
+            range.deleteContents();
+            const lastNode = fragment.lastChild;
+            range.insertNode(fragment);
+            if (lastNode) {
+              range.setStartAfter(lastNode);
+              range.collapse(true);
+              selection.removeAllRanges();
+              selection.addRange(range);
+            }
+          }
+        }
+        surface.dispatchEvent(new Event("input", { bubbles: true }));
+        rememberEditorSelection(state);
+        pushEditorHistory(state);
+      });
       ["keyup", "mouseup", "click", "focus"].forEach(function (eventName) {
         surface.addEventListener(eventName, rememberSelection);
       });
@@ -3586,6 +3701,107 @@
     }, 0);
   }
 
+  const BACKUP_FIELDS = ["title", "summary", "text", "kind", "author", "progress", "status", "wordGoal", "cover", "createdAt", "updatedAt"];
+
+  async function exportStory(storyId, type) {
+    const project = getProject();
+    const story = readStories(project).find(function (entry) { return entry.id === storyId; });
+    if (!story) return;
+    const name = safeManuscriptFilename(story.title);
+    if (type === "backup") {
+      const data = { tags: story.tags, chapterMeta: story.chapterMeta };
+      BACKUP_FIELDS.forEach(function (key) { data[key] = story[key]; });
+      downloadManuscript(JSON.stringify({ format: "fictiontale-story", version: 1, story: data }, null, 2),
+        name + ".story.json", "application/json");
+      showStatus("Story backup exported. Character and world links are not included.");
+      return;
+    }
+    const chapters = getChapterViews(story).filter(function (entry) { return entry.extracted; });
+    const sections = chapters.length ? chapters.map(function (entry) {
+      return { chapterId: entry.chapterId || "", title: entry.title || "", position: entry.index + 1,
+        body: splitEditorBody(entry.sectionText).text };
+    }) : [{ chapterId: "", title: "", position: 0, body: story.text }];
+    const options = { includeDescription: true, includeChapterTitles: true, includeAuthor: true, includeImages: true };
+    try {
+      if (type === "md") {
+        downloadManuscript(markdownExport(story, sections, options), name + ".md");
+      } else {
+        const html = standaloneReadingHtml(story, sections, options, project);
+        if (type === "pdf") {
+          showStatus(printReadingHtml(html, story.title)
+            ? "Choose Save as PDF in the print dialog."
+            : "The print window was blocked. Allow pop-ups, then try again.");
+          return;
+        }
+        const blob = await window.FictionTaleStoryExport[type](html, story.id);
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = name + "." + type;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+      }
+      showStatus(type.toUpperCase() + " exported.");
+    } catch (error) {
+      console.error(error);
+      showStatus("Export failed. Try another format.");
+    }
+  }
+
+  function openExportDialog(storyId) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "app-dialog story-create-dialog";
+    dialog.innerHTML = '<form method="dialog" class="story-create-dialog__content"><h2 class="dialog-title">Export story</h2>' +
+      [["pdf", "PDF"], ["docx", "Word (.docx)"], ["epub", "EPUB e-book"], ["md", "Markdown"]].map(function (item) {
+        return '<button class="button button-secondary" value="' + item[0] + '">' + item[1] + '</button>';
+      }).join("") + '<button class="button button-primary" value="">Cancel</button></form>';
+    dialog.addEventListener("close", function () {
+      if (dialog.returnValue) exportStory(storyId, dialog.returnValue);
+      dialog.remove();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  async function importStory(file) {
+    const project = getProject();
+    if (!project || !file) return;
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error("the file is larger than 10 MB.");
+      const data = JSON.parse(await file.text(), function (key, value) {
+        return key === "__proto__" || key === "constructor" || key === "prototype" ? undefined : value;
+      });
+      const source = data && data.format === "fictiontale-story" && data.version === 1 && data.story;
+      if (!source || typeof source.title !== "string" || typeof source.text !== "string") {
+        throw new Error("this is not a FictionTale story backup.");
+      }
+      const story = {};
+      BACKUP_FIELDS.forEach(function (key) {
+        if (typeof source[key] === "string") story[key] = source[key];
+      });
+      story.wordGoal = Number(source.wordGoal) > 0 ? Math.round(Number(source.wordGoal)) : 0;
+      story.cover = safeImageSource(story.cover || "");
+      story.tags = Array.isArray(source.tags) ? source.tags.filter(function (tag) { return typeof tag === "string"; }) : [];
+      story.chapterMeta = (Array.isArray(source.chapterMeta) ? source.chapterMeta : []).map(function (meta) {
+        return Object.fromEntries(Object.entries(meta || {}).filter(function (pair) {
+          return pair[1] === null || typeof pair[1] !== "object";
+        }));
+      });
+      story.id = createId();
+      story.characterIds = [];
+      story.placeIds = [];
+      const stories = readStories(project);
+      if (stories.some(function (entry) { return entry.title === story.title; })) story.title += " (imported)";
+      stories.push(normalizeStory(story));
+      if (!writeStories(project, stories)) throw new Error("browser storage could not save it.");
+      render();
+      showStatus('Imported "' + story.title + '".');
+    } catch (error) {
+      showStatus("Import failed: " + (error instanceof SyntaxError ? "the file is not valid JSON." : error.message));
+    }
+  }
+
   function createStory(event) {
     event.preventDefault();
     const project = getProject();
@@ -3769,6 +3985,8 @@
         '<div class="story-card-actions">' +
         '<a class="button button-primary" href="#project-stories/' + encodeURIComponent(story.id) + '">Open Story</a>' +
         '<button class="icon-button story-card-delete" type="button" data-delete-story="' + escapeHtml(story.id) + '" aria-label="Move ' + escapeHtml(story.title) + ' to Recently Deleted">×</button>' +
+        '<button class="button button-secondary" type="button" data-export-story="' + escapeHtml(story.id) + '" data-export-type="choose">Export</button>' +
+        '<button class="button button-secondary" type="button" data-export-story="' + escapeHtml(story.id) + '" data-export-type="backup">Backup</button>' +
         '</div>' +
         '</div>' +
         '</article>';
@@ -4179,6 +4397,18 @@
       openUnsavedChangesDialog(targetRoute);
     }, true);
 
+    document.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-export-story]");
+      if (button) {
+        if (button.dataset.exportType === "choose") openExportDialog(button.dataset.exportStory);
+        else exportStory(button.dataset.exportStory, button.dataset.exportType);
+      }
+      if (event.target.closest("#story-import-open")) document.querySelector("#story-import-file").click();
+    });
+    document.querySelector("#story-import-file")?.addEventListener("change", function (event) {
+      importStory(event.target.files[0]);
+      event.target.value = "";
+    });
     document.querySelectorAll("#story-create-open, #story-empty-create, [data-story-create]").forEach(function (button) {
       button.addEventListener("click", openCreateDialog);
     });

@@ -510,6 +510,9 @@
   }
 
   function safeImageSource(source) {
+    if (window.FictionTaleImagePolicy && typeof window.FictionTaleImagePolicy.safeImageSource === "function") {
+      return window.FictionTaleImagePolicy.safeImageSource(source, { allowRemote: true, allowDataUrl: true, allowBlob: false });
+    }
     if (typeof source !== "string" || !source.trim()) return "";
     try {
       const url = new URL(source.trim(), location.href);
@@ -644,11 +647,12 @@
       : [];
     const relationships = relationshipRecords();
     if (!characters.length) return '<section class="planning-empty"><h3>No characters to compare</h3></section>';
-    return '<div class="planning-relationship-matrix" role="region" aria-label="Character relationship matrix">' +
-      '<table><thead><tr><th>Character</th>' + characters.map(function (character) {
-        return '<th>' + escapeHtml(character.name || "Unnamed") + '</th>';
+    return '<p class="planning-matrix-hint" id="planning-matrix-hint">Scroll horizontally to compare all characters →</p>' +
+      '<div class="planning-relationship-matrix" role="region" aria-label="Character relationship matrix" aria-describedby="planning-matrix-hint" tabindex="0">' +
+      '<table><thead><tr><th scope="col">Character</th>' + characters.map(function (character) {
+        return '<th scope="col">' + escapeHtml(character.name || "Unnamed") + '</th>';
       }).join("") + '</tr></thead><tbody>' + characters.map(function (row) {
-        return '<tr><th>' + escapeHtml(row.name || "Unnamed") + '</th>' + characters.map(function (column) {
+        return '<tr><th scope="row">' + escapeHtml(row.name || "Unnamed") + '</th>' + characters.map(function (column) {
           if (row.id === column.id) return '<td>—</td>';
           const relationship = relationships.find(function (item) {
             return (item.characterA === row.id && item.characterB === column.id) ||
@@ -766,8 +770,8 @@
         '<label><span class="visually-hidden">Sort timeline</span><select id="planning-timeline-sort"><option value="chronological"' + (state.timelineSort === "chronological" ? " selected" : "") + '>Chronological</option><option value="title"' + (state.timelineSort === "title" ? " selected" : "") + '>Title A to Z</option><option value="updated"' + (state.timelineSort === "updated" ? " selected" : "") + '>Recently updated</option></select></label>' +
       '</div>' +
       '<div class="planning-view-controls planning-timeline-view" role="group" aria-label="Timeline presentation">' +
-        '<button type="button" data-planning-timeline-view="timeline" class="' + (state.timelineView === "timeline" ? "is-active" : "") + '>Timeline</button>' +
-        '<button type="button" data-planning-timeline-view="list" class="' + (state.timelineView === "list" ? "is-active" : "") + '>List</button></div>' +
+        '<button type="button" data-planning-timeline-view="timeline" class="' + (state.timelineView === "timeline" ? "is-active" : "") + '">Timeline</button>' +
+        '<button type="button" data-planning-timeline-view="list" class="' + (state.timelineView === "list" ? "is-active" : "") + '">List</button></div>' +
       (events.length
         ? (state.timelineView === "timeline" ? renderTimelineVisual(events) : renderTimelineList(events))
         : (all.length
@@ -826,8 +830,8 @@
       '<div class="planning-outline-toolbar"><label><span>Story</span><select id="planning-outline-story">' +
         storyOptions(storyId, false) + '</select></label>' +
         '<div class="planning-view-controls" role="group" aria-label="Outline presentation">' +
-          '<button type="button" data-planning-outline-view="structured" class="' + (state.outlineView === "structured" ? "is-active" : "") + '>Structured</button>' +
-          '<button type="button" data-planning-outline-view="list" class="' + (state.outlineView === "list" ? "is-active" : "") + '>List</button></div></div>' +
+          '<button type="button" data-planning-outline-view="structured" class="' + (state.outlineView === "structured" ? "is-active" : "") + '">Structured</button>' +
+          '<button type="button" data-planning-outline-view="list" class="' + (state.outlineView === "list" ? "is-active" : "") + '">List</button></div></div>' +
       (storyId
         ? (outline
           ? '<section class="planning-outline"><div class="planning-outline-summary">' +

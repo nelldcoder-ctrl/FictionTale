@@ -92,6 +92,9 @@
   }
 
   function safeImageSource(source) {
+    if (window.FictionTaleImagePolicy && typeof window.FictionTaleImagePolicy.safeImageSource === "function") {
+      return window.FictionTaleImagePolicy.safeImageSource(source, { allowRemote: true, allowDataUrl: true, allowBlob: false });
+    }
     if (typeof source !== "string" || !source.trim()) return "";
     try {
       const url = new URL(source.trim(), location.href);
