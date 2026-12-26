@@ -2,25 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+    >
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#fff3de">
-    <script>
-      (function () {
-        var key = "fictiontale-next-theme";
-        var saved = null;
-        try {
-          var raw = localStorage.getItem(key);
-          if (raw === "light" || raw === "dark") saved = raw;
-        } catch (e) {}
-        var csMeta = document.querySelector('meta[name="color-scheme"]');
-        if (csMeta) csMeta.content = saved || "light dark";
-        var resolved = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-        document.documentElement.dataset.theme = resolved;
-        var tcMeta = document.querySelector('meta[name="theme-color"]');
-        if (tcMeta) tcMeta.content = resolved === "dark" ? "#121110" : "#fff3de";
-      })();
-    </script>
+    <script src="js/head-bootstrap.js"></script>
     <meta
       name="description"
       content="Create original stories, memorable characters, and fictional worlds with FictionTale."
@@ -39,40 +28,6 @@
     <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 
-    <script>
-      // The web app manifest is only linked over HTTP(S). Browsers block
-      // manifest requests from file:// pages (CORS), which logs console
-      // errors when the project is opened by double-clicking index.html.
-      (function () {
-        if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return;
-        var manifest = document.createElement("link");
-        manifest.rel = "manifest";
-        manifest.href = "manifest.webmanifest";
-        document.head.appendChild(manifest);
-      })();
-    </script>
-
-    <script>
-      // Preload fonts only when served over HTTP(S). Firefox can otherwise
-      // report unused file:// font preloads while the project is opened locally.
-      (function () {
-        if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return;
-
-        [
-          "fonts/karla-600-normal.woff2",
-          "fonts/karla-400-normal.woff2",
-          "fonts/eb-garamond-400-italic.woff2"
-        ].forEach(function (fontUrl) {
-          var preload = document.createElement("link");
-          preload.rel = "preload";
-          preload.href = fontUrl;
-          preload.as = "font";
-          preload.type = "font/woff2";
-          preload.crossOrigin = "anonymous";
-          document.head.appendChild(preload);
-        });
-      })();
-    </script>
     <link rel="stylesheet" href="style.css">
 
     <script src="js/app-version.js" defer></script>
@@ -185,7 +140,7 @@
             <div class="accordion-item__content">
               <ol>
                 <li>Start a project and capture an idea as a story, character, or place.</li>
-                <li>Develop the project with writing, cast, worldbuilding, and planning tools.</li>
+                <li>Develop the project with writing, characters, world building, and planning tools.</li>
               </ol>
             </div>
           </details>
@@ -245,10 +200,11 @@
             <div class="accordion-item__content">
               <!-- Keep Latest Updates in sync with js/app-version.js, service-worker.js, and content/changelogs.md -->
               <div class="latest-update">
-                <p class="latest-update__meta"><span data-app-version>Version 2.1.7</span> — December 24, 2026</p>
+                <p class="latest-update__meta"><span data-app-version>Version 2.3.0</span> — December 26, 2026</p>
                 <ul class="update-list">
-                  <li>Formatting buttons clearly show on or off, Enter respects turned-off tools, and the heading menu was removed.</li>
-                  <li>Hardened import validation, storage write verification, editor paste sanitization, and service-worker caching.</li>
+                  <li><strong>Continue Writing</strong> opens the Writing Workspace directly at your last edited chapter, and Story Details hides the Story Library header.</li>
+                  <li>Phone editor: closeable chapter drawer that auto-closes on selection, always-visible <strong>Undo / Redo</strong>, edge-faded scrolling toolbar with 40px+ buttons, and hidden bottom nav while typing.</li>
+                  <li>Grouped Planning into <strong>Outline</strong>, <strong>Ideas</strong>, and <strong>Tracking</strong>; aligned view toggles, polished headers/buttons (including outlined <strong>Import story</strong>), added CSP &amp; remote image notices, and updated cache to <code>fictiontale-shell-v2.5.4</code>.</li>
                 </ul>
                 <p class="updates-empty" hidden>No project updates are available yet.</p>
                 <button class="text-link changelog-trigger" id="changelog-open-link" type="button">
@@ -446,9 +402,6 @@
               <span>Jump to…</span>
               <kbd>Ctrl K</kbd>
             </button>
-            <span class="workspace-avatar" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>
-            </span>
           </header>
 
           <section class="workspace-overview" id="workspace-overview-panel" aria-labelledby="workspace-project-title">
@@ -521,11 +474,6 @@
                   <a class="creative-tool-card" href="#project-planning" data-workspace-link="planning">
                     <span class="creative-tool-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 2.5a1 1 0 0 1 1 1V5h6V3.5a1 1 0 0 1 2 0V5h1a3 3 0 0 1 3 3v1H3V8a3 3 0 0 1 3-3h1V3.500a1 1 0 0 1 1-1zM3 10.500h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zm4 3V17h3.500v-3.500z"/></svg></span>
                     <span class="creative-tool-text"><strong>Planning</strong><small>Plan how your stories will unfold</small></span>
-                    <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
-                  </a>
-                  <a class="creative-tool-card" href="#project-settings" data-workspace-link="settings">
-                    <span class="creative-tool-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><path class="line" d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span>
-                    <span class="creative-tool-text"><strong>Settings</strong><small>Customize your project</small></span>
                     <span class="creative-tool-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></span>
                   </a>
                 </div>
@@ -615,13 +563,14 @@
           <section class="story-library" id="story-library" aria-labelledby="story-library-title" hidden>
             <header class="story-library-header">
               <div>
-                <p class="story-library-eyebrow">Creative writing</p>
                 <h1 id="story-library-title" tabindex="-1">Story Library</h1>
-                <p class="story-library-introduction">Shape your manuscripts, track each chapter, and return to the page already in progress.</p>
+                <p class="story-library-introduction">Your manuscripts and chapters.</p>
               </div>
-              <button class="button button-secondary" id="story-import-open" type="button">Import story</button>
-              <input id="story-import-file" type="file" accept=".json,application/json" hidden>
-              <button class="button button-primary" id="story-create-open" type="button">New story</button>
+              <div class="story-library-header-actions">
+                <button class="button button-secondary" id="story-import-open" type="button">Import story</button>
+                <input id="story-import-file" type="file" accept=".json,application/json" hidden>
+                <button class="button button-primary" id="story-create-open" type="button">New story</button>
+              </div>
             </header>
 
             <div id="story-library-content">
@@ -629,7 +578,7 @@
 
               <section class="story-active-section" aria-labelledby="story-active-title">
                 <div class="story-section-heading">
-                  <h2 id="story-active-title">Active Projects</h2>
+                  <h2 id="story-active-title">Active Stories</h2>
                   <div class="story-view-controls" aria-label="Story presentation">
                     <button class="story-view-button is-active" type="button" data-story-view="grid" aria-label="Grid view" aria-pressed="true">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -732,9 +681,9 @@
             </a>
             <a class="mobile-pill-item" href="#project-characters" data-workspace-page="characters" draggable="false">
               <span class="mobile-pill-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><circle cx="12" cy="7.8" r="4.3"/><path d="M4 20c.4-4.3 3.8-6.5 8-6.5s7.6 2.2 8 6.5q-8 1.8-16 0z"/></svg></span>
-              <span class="mobile-pill-label">Cast</span>
+              <span class="mobile-pill-label">Characters</span>
             </a>
-            <a class="mobile-pill-item" href="#project-worldbuilding" data-workspace-page="worldbuilding" draggable="false">
+            <a class="mobile-pill-item" href="#project-worldbuilding" data-workspace-page="worldbuilding" aria-label="World Building" draggable="false">
               <span class="mobile-pill-icon" aria-hidden="true"><svg class="nav-glyph" viewBox="0 0 24 24"><circle class="line" cx="12" cy="12" r="8.5"/><path class="line" d="M3.5 12h17M12 3.5c-4.6 4.8-4.6 12.2 0 17 4.6-4.8 4.6-12.2 0-17"/></svg></span>
               <span class="mobile-pill-label">World</span>
             </a>

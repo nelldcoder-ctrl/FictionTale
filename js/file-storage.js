@@ -515,6 +515,7 @@
         writes.set(key, pending);
       }
       window.dispatchEvent(new CustomEvent('fictiontale-storage-updated', { detail: { key } }));
+      requestPersistenceOnce();
       return true;
     } catch (error) {
       if (generations.get(key) === generation) {
@@ -596,6 +597,7 @@
       err.failures = failures;
       throw err;
     }
+    requestPersistenceOnce();
   }
 
   async function verify(key, expected) {
@@ -645,6 +647,18 @@
     } catch (error) {
       console.warn('Could not check persistent browser storage status.', error);
       return 'error';
+    }
+  }
+
+  let persistenceRequestedOnSave = false;
+
+  function requestPersistenceOnce() {
+    if (persistenceRequestedOnSave) return;
+    persistenceRequestedOnSave = true;
+    try {
+      Promise.resolve(requestPersistence()).catch(() => {});
+    } catch {
+      // Fail silently if the browser does not support or refuses persistent storage.
     }
   }
 

@@ -2,6 +2,8 @@
   "use strict";
 
   const STORIES_KEY = "FictionTales.stories.v1";
+  const CHARACTERS_KEY = "FictionTales.characters.v1";
+  const PLACES_KEY = "FictionTales.places.v1";
   const DELETED_KEY = "FictionTales.recently-deleted.v1";
   const WRITING_RECOVERY_KEY = "FictionTales.writing-recovery.v1";
   const WRITING_GOALS_KEY = "FictionTales.writing-goals.v1";
@@ -1646,7 +1648,7 @@
     const story = project && readStories(project).find(function (entry) { return entry.id === storyId; });
     if (!story) return;
     const count = getChapterViews(story).length + 1;
-    const title = "Untitled section " + count;
+    const title = "Untitled chapter " + count;
     const now = new Date().toISOString();
     const meta = { chapterId: createChapterId(), title: title, summary: "", status: "draft", position: count, updatedAt: now };
     const separator = !story.text ? "" : story.text.endsWith("\n") ? "\n" : "\n\n";
@@ -1654,7 +1656,7 @@
     story.chapterMeta = (Array.isArray(story.chapterMeta) ? story.chapterMeta : []).concat(meta);
     story.updatedAt = now;
     if (!replaceStory(project, story)) {
-      showStatus("The section could not be saved. Check browser storage.");
+      showStatus("The chapter could not be saved. Check browser storage.");
       return;
     }
     location.hash = writingWorkspaceRoute(story.id, meta.chapterId);
@@ -1934,6 +1936,30 @@
 
   function writingWorkspaceRoute(storyId, chapterId) {
     return "#project-stories/" + encodeURIComponent(storyId) + "/writing/" + encodeURIComponent(chapterId);
+  }
+
+  function continueWritingRoute(story) {
+    const chapterViews = getChapterViews(story);
+    if (!chapterViews.length) {
+      return "#project-stories/" + encodeURIComponent(story.id);
+    }
+    let lastEdited = null;
+    chapterViews.forEach(function (chapter) {
+      const updatedAt = chapter.meta && typeof chapter.meta.updatedAt === "string"
+        ? chapter.meta.updatedAt
+        : "";
+      if (!updatedAt || !chapter.chapterId) return;
+      if (!lastEdited || updatedAt > lastEdited.updatedAt) {
+        lastEdited = { chapterId: chapter.chapterId, updatedAt: updatedAt };
+      }
+    });
+    const targetChapterId = lastEdited
+      ? lastEdited.chapterId
+      : (chapterViews[0].chapterId || "");
+    if (!targetChapterId) {
+      return "#project-stories/" + encodeURIComponent(story.id);
+    }
+    return writingWorkspaceRoute(story.id, targetChapterId);
   }
 
   function storyPreviewRoute(storyId, mode, chapterId) {
@@ -3131,7 +3157,7 @@
       story.chapterMeta.length !== chapters.length)));
     const compactLayout = window.matchMedia("(max-width: 1100px)").matches;
     const tabletLayout = window.matchMedia("(max-width: 900px)").matches;
-    let navigationOpen = Boolean(pendingChapterFocus) || !tabletLayout;
+    let navigationOpen = !tabletLayout;
     let inspectorOpen = false;
     let focusMode = false;
     let restorePanels = { navigation: navigationOpen, inspector: inspectorOpen };
@@ -3213,7 +3239,7 @@
           storyPreviewRoute(story.id, "chapter", selected.chapterId) + '">Preview chapter</a>'
         : '<a class="button button-secondary" href="' + storyPreviewRoute(story.id, "story") +
           '">Preview story</a>') +
-      '<button class="button button-secondary writing-panel-toggle" type="button" data-writing-toggle="navigation" aria-controls="writing-chapter-nav" aria-expanded="' + navigationOpen + '">Sections</button>' +
+      '<button class="button button-secondary writing-panel-toggle" type="button" data-writing-toggle="navigation" aria-controls="writing-chapter-nav" aria-expanded="' + navigationOpen + '">Chapters</button>' +
       '<details class="writing-more"><summary class="button button-secondary">More</summary><div class="writing-more-menu">' +
       '<label>Font<select data-writing-view="font"><option value="serif">Serif</option><option value="sans">Sans</option><option value="mono">Typewriter</option></select></label>' +
       '<label>Text size<select data-writing-view="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>' +
@@ -3224,9 +3250,10 @@
       renderWritingToolsMarkup(project, story, selected, toolsSession) +
       '<div class="writing-workspace-grid">' +
       '<aside class="writing-chapter-nav" id="writing-chapter-nav" aria-label="Chapter navigation">' +
-      '<h2>Sections</h2>' +
+      '<div class="writing-chapter-nav-head"><h2>Chapters</h2>' +
+      '<button class="writing-drawer-close" type="button" data-writing-nav-close aria-label="Close chapters drawer">×</button></div>' +
       '<button class="button button-primary writing-add-section" type="button" data-writing-add' +
-      (boundaryMismatch ? ' disabled' : '') + '>+ New section</button>' +
+      (boundaryMismatch ? ' disabled' : '') + '>+ New chapter</button>' +
       '<a class="writing-back-to-management" href="' + storyRoute + '/chapters">Manage chapters</a>' +
       (chapters.length
         ? '<ol class="writing-chapter-list">' + chapterRows + '</ol>'
@@ -3237,8 +3264,9 @@
         ? '<div class="writing-page writing-editor-page" data-chapter-id="' + escapeHtml(selected.chapterId) + '">' +
           '<p class="writing-page-position">Chapter ' + String(selected.index + 1).padStart(2, "0") + '</p>' +
           '<h2 id="writing-chapter-title">' + escapeHtml(selected.title || "Untitled chapter") + '</h2>' +
-          '<button class="writing-rename" type="button" data-writing-rename>Rename section</button>' +
+          '<button class="writing-rename" type="button" data-writing-rename>Rename chapter</button>' +
           '<div class="writing-editor-toolbar" role="toolbar" aria-label="Manuscript formatting">' +
+        '<div class="writing-format-scroll">' +
         '<div class="writing-format-group" role="group" aria-label="Text emphasis"><span class="writing-format-group-label">Text emphasis</span>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-format="bold" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Control+B Meta+B" title="Bold (Ctrl/⌘+B)"' + (boundaryMismatch ? ' disabled' : '') + '><strong>B</strong></button>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-format="italic" aria-label="Italic" aria-pressed="false" aria-keyshortcuts="Control+I Meta+I" title="Italic (Ctrl/⌘+I)"' + (boundaryMismatch ? ' disabled' : '') + '><em>I</em></button>' +
@@ -3248,7 +3276,8 @@
             '" aria-label="' + tool[2] + '" title="' + tool[2] + '" aria-pressed="false"' + (boundaryMismatch ? ' disabled' : '') + '>' + tool[1] + '</button>';
         }).join("") +
         '<button class="button button-secondary writing-format-button" type="button" data-writing-format="scene-break" aria-label="Insert scene break" title="Insert scene break"' + (boundaryMismatch ? ' disabled' : '') + '>Scene break</button></div>' +
-        '<div class="writing-format-group" role="group" aria-label="Editing history"><span class="writing-format-group-label">History</span>' +
+        '</div>' +
+        '<div class="writing-format-group writing-format-history" role="group" aria-label="Editing history"><span class="writing-format-group-label">History</span>' +
           '<button class="button button-secondary writing-format-button" type="button" data-writing-undo aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl/⌘+Z)"' + (boundaryMismatch ? ' disabled' : '') + '>Undo</button>' +
         '<button class="button button-secondary writing-format-button" type="button" data-writing-redo aria-label="Redo" aria-keyshortcuts="Control+Y Meta+Shift+Z" title="Redo (Ctrl+Y / ⌘+Shift+Z)"' + (boundaryMismatch ? ' disabled' : '') + '>Redo</button></div>' +
         '</div>' +
@@ -3352,6 +3381,24 @@
       renameButton.disabled = boundaryMismatch;
       renameButton.addEventListener("click", function () { openChapterRenameDialog(selected.index); });
     }
+    const navCloseButton = details.querySelector("[data-writing-nav-close]");
+    if (navCloseButton) {
+      navCloseButton.addEventListener("click", function () {
+        navigationOpen = false;
+        updatePanels();
+        details.querySelector('[data-writing-toggle="navigation"]')?.focus();
+      });
+    }
+    navPanel.querySelectorAll(".writing-chapter-link").forEach(function (link) {
+      link.addEventListener("click", function () {
+        if (window.matchMedia("(max-width: 900px)").matches) {
+          navigationOpen = false;
+          pendingWritingFocusChapterId = "";
+          pendingWritingFocusRoute = "";
+          updatePanels();
+        }
+      });
+    });
     details.querySelectorAll("[data-writing-toggle]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (focusMode) {
@@ -3764,6 +3811,30 @@
     dialog.showModal();
   }
 
+  function filterExistingLinks(ids, records) {
+    if (!Array.isArray(ids) || !Array.isArray(records)) return [];
+    const existing = new Set();
+    records.forEach(function (record) {
+      if (record && typeof record.id === "string" && record.id) {
+        existing.add(record.id);
+      }
+    });
+    const seen = new Set();
+    return ids.filter(function (id) {
+      if (typeof id !== "string" || !existing.has(id) || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }
+
+  const REMOTE_IMAGE_NOTICE = " Note: This file includes remote image URLs that may reveal your IP address to external hosts when loaded.";
+
+  function storyHasRemoteImages(story) {
+    if (!story) return false;
+    if (typeof story.cover === "string" && /^https?:\/\//i.test(story.cover.trim())) return true;
+    return typeof story.text === "string" && /!\[[^\]]*\]\(\s*https?:\/\//i.test(story.text);
+  }
+
   async function importStory(file) {
     const project = getProject();
     if (!project || !file) return;
@@ -3789,14 +3860,17 @@
         }));
       });
       story.id = createId();
-      story.characterIds = [];
-      story.placeIds = [];
+      const library = window.FictionTaleProjectLibrary;
+      const characters = library ? library.readProject(project.id, CHARACTERS_KEY, []) : [];
+      const places = library ? library.readProject(project.id, PLACES_KEY, []) : [];
+      story.characterIds = filterExistingLinks(source.characterIds, characters);
+      story.placeIds = filterExistingLinks(source.placeIds, places);
       const stories = readStories(project);
       if (stories.some(function (entry) { return entry.title === story.title; })) story.title += " (imported)";
       stories.push(normalizeStory(story));
       if (!writeStories(project, stories)) throw new Error("browser storage could not save it.");
       render();
-      showStatus('Imported "' + story.title + '".');
+      showStatus('Imported "' + story.title + '".' + (storyHasRemoteImages(story) ? REMOTE_IMAGE_NOTICE : ""));
     } catch (error) {
       showStatus("Import failed: " + (error instanceof SyntaxError ? "the file is not valid JSON." : error.message));
     }
@@ -3954,7 +4028,7 @@
       (words ? '<span>' + words.toLocaleString() + ' words</span>' : "") +
       (story.updatedAt ? '<span>Edited ' + escapeHtml(dateLabel(story.updatedAt)) + '</span>' : "") +
       '</div>' +
-      '<a class="button button-primary" href="#project-stories/' + encodeURIComponent(story.id) + '">Continue Writing</a>' +
+      '<a class="button button-primary" href="' + continueWritingRoute(story) + '">Continue Writing</a>' +
       '</div>';
   }
 
@@ -3985,8 +4059,8 @@
         '<div class="story-card-actions">' +
         '<a class="button button-primary" href="#project-stories/' + encodeURIComponent(story.id) + '">Open Story</a>' +
         '<button class="icon-button story-card-delete" type="button" data-delete-story="' + escapeHtml(story.id) + '" aria-label="Move ' + escapeHtml(story.title) + ' to Recently Deleted">×</button>' +
-        '<button class="button button-secondary" type="button" data-export-story="' + escapeHtml(story.id) + '" data-export-type="choose">Export</button>' +
-        '<button class="button button-secondary" type="button" data-export-story="' + escapeHtml(story.id) + '" data-export-type="backup">Backup</button>' +
+        '<button class="button button-quiet" type="button" data-export-story="' + escapeHtml(story.id) + '" data-export-type="choose">Export</button>' +
+        '<button class="button button-quiet" type="button" data-export-story="' + escapeHtml(story.id) + '" data-export-type="backup">Backup</button>' +
         '</div>' +
         '</div>' +
         '</article>';
@@ -4021,11 +4095,16 @@
     if (!id) {
       clearWritingResizeHandler();
       library?.classList.remove("is-writing-workspace-route");
+      library?.classList.remove("is-story-details-route");
       details.hidden = true;
       content.hidden = false;
       return;
     }
     library?.classList.toggle("is-writing-workspace-route", isWritingWorkspaceRoute());
+    library?.classList.toggle(
+      "is-story-details-route",
+      !isChapterManagementRoute() && !isWritingWorkspaceRoute() && !isStoryPreviewRoute()
+    );
     if (!isWritingWorkspaceRoute()) clearWritingResizeHandler();
     if (isChapterManagementRoute()) {
       details.innerHTML =
@@ -4272,7 +4351,9 @@
   function render() {
     if (!isStoriesRoute()) {
       clearWritingResizeHandler();
-      document.querySelector("#story-library")?.classList.remove("is-story-preview-route");
+      const library = document.querySelector("#story-library");
+      library?.classList.remove("is-story-preview-route");
+      library?.classList.remove("is-story-details-route");
       return;
     }
     const project = getProject();
@@ -4280,6 +4361,7 @@
     if (!isStoryPreviewRoute()) library?.classList.remove("is-story-preview-route");
     if (library) library.hidden = false;
     if (!project) {
+      library?.classList.remove("is-story-details-route");
       const content = document.querySelector("#story-library-content");
       const details = document.querySelector("#story-details");
       if (content) content.hidden = true;
@@ -4309,6 +4391,7 @@
         details.setAttribute("aria-busy", "true");
         details.innerHTML = '<div class="chapter-load-state" role="status"><p>Loading saved manuscript…</p></div>';
       }
+      library?.classList.remove("is-story-details-route");
       library?.classList.add("is-writing-workspace-route");
       try {
         const story = readStories(project).find(function (entry) { return entry.id === selectedStoryId(); });
@@ -4342,6 +4425,7 @@
         details.setAttribute("aria-busy", "true");
       }
       library?.classList.remove("is-writing-workspace-route");
+      library?.classList.remove("is-story-details-route");
       library?.classList.add("is-story-preview-route");
       writingEditorState = null;
       try {

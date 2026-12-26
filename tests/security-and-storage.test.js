@@ -492,7 +492,7 @@ async function test(name, fn) {
       fetch: async () => { throw new Error("offline"); },
       caches: {
         open: async () => ({ addAll: async () => {}, put: async () => {} }),
-        keys: async () => ["fictiontale-shell-v2.1.8", "fictiontale-shell-v2.2.0", "other-app-cache-v1"],
+        keys: async () => ["fictiontale-shell-v2.1.8", "fictiontale-shell-v2.5.4", "other-app-cache-v1"],
         delete: async (k) => { deletedCaches.push(k); return true; },
         match: async (req) => matched.get(req) || null,
       },
@@ -544,6 +544,144 @@ async function test(name, fn) {
     assert.ok(phaseB.includes("@media (max-width: 360px)"));
     assert.ok(phaseB.includes(".planning-relationship-matrix th:first-child"));
     assert.ok(phaseB.includes("position: sticky"));
+  });
+
+  // === 6. Story backup link preservation ===
+  await test("story backup import keeps existing character/place links and drops missing ones", async () => {
+    const storyLibSrc = fs.readFileSync(path.join(ROOT, "js", "story-library.js"), "utf8");
+    const filterMatch = storyLibSrc.match(/function filterExistingLinks\([\s\S]*?\n  \}/);
+    const importMatch = storyLibSrc.match(/async function importStory\(file\) \{[\s\S]*?\n  \}/);
+    assert.ok(filterMatch, "filterExistingLinks helper found");
+    assert.ok(importMatch, "importStory function found");
+
+    const savedStories = [];
+    const mockProjectData = {
+      "FictionTales.stories.v1": [],
+      "FictionTales.characters.v1": [{ id: "char-1", name: "Alice" }, { id: "char-2", name: "Bob" }],
+      "FictionTales.places.v1": [{ id: "place-1", name: "Harbor" }],
+    };
+    const sandbox = {
+      Set, Array, Object, Number, JSON, SyntaxError, Error,
+      BACKUP_FIELDS: ["title", "summary", "text"],
+      CHARACTERS_KEY: "FictionTales.characters.v1",
+      PLACES_KEY: "FictionTales.places.v1",
+      window: {
+        FictionTaleProjectLibrary: {
+          readProject: (_pid, key, fallback) => mockProjectData[key] ?? fallback,
+        },
+      },
+      getProject: () => ({ id: "proj-1" }),
+      safeImageSource: (v) => v,
+      createId: () => "story-imported-1",
+      readStories: () => [],
+      normalizeStory: (s) => s,
+      writeStories: (_proj, list) => { savedStories.push(...list); return true; },
+      render: () => {},
+      showStatus: () => {},
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(filterMatch[0] + "\n" + importMatch[0], sandbox, { filename: "story-library.js" });
+
+    // Case 1: Mix of existing, duplicate, and missing links
+    const mixedBackup = JSON.stringify({
+      format: "fictiontale-story",
+      version: 1,
+      story: {
+        title: "Mixed Links",
+        text: "Chapter text",
+        characterIds: ["char-1", "char-missing", "char-1", "char-2"],
+        placeIds: ["place-missing", "place-1"],
+      },
+    });
+    await sandbox.importStory({ size: mixedBackup.length, text: async () => mixedBackup });
+    assert.deepEqual(savedStories[0].characterIds, ["char-1", "char-2"], "keeps existing character links, drops missing/duplicates");
+    assert.deepEqual(savedStories[0].placeIds, ["place-1"], "keeps existing place links, drops missing");
+
+    // Case 2: Only missing links
+    savedStories.length = 0;
+    const missingBackup = JSON.stringify({
+      format: "fictiontale-story",
+      version: 1,
+      story: {
+        title: "Missing Links",
+        text: "Chapter text",
+        characterIds: ["char-gone"],
+        placeIds: ["place-gone"],
+      },
+    });
+    await sandbox.importStory({ size: missingBackup.length, text: async () => missingBackup });
+    assert.deepEqual(savedStories[0].characterIds, [], "drops missing character links");
+    assert.deepEqual(savedStories[0].placeIds, [], "drops missing place links");
+  });
+
+  // === 7. Remote image privacy notice on import ===
+  await test("import notice warns on remote image URLs without removing images", async () => {
+    const projectLibSrc = fs.readFileSync(path.join(ROOT, "js", "project-library.js"), "utf8");
+    const hasRemoteMatch = projectLibSrc.match(/function hasRemoteImages\([\s\S]*?\n  \}/);
+    const keysMatch = projectLibSrc.match(/const IMAGE_FIELD_KEYS = new Set\(\[[\s\S]*?\]\);/);
+    assert.ok(hasRemoteMatch && keysMatch, "hasRemoteImages helper found");
+    const sb = { Set, Array, Object };
+    vm.createContext(sb);
+    vm.runInContext(keysMatch[0] + "\n" + hasRemoteMatch[0], sb, { filename: "project-library.js" });
+
+    assert.equal(sb.hasRemoteImages({ cover: "https://example.com/cover.jpg" }), true);
+    assert.equal(sb.hasRemoteImages({ data: { chars: [{ portrait: "http://example.com/p.png" }] } }), true);
+    assert.equal(sb.hasRemoteImages({ cover: "data:image/png;base64,AAAA", local: "assets/icons/icon-192.png" }), false);
+    assert.equal(sb.hasRemoteImages({ summary: "Visit https://example.com for info" }), false);
+
+    const storyLibSrc = fs.readFileSync(path.join(ROOT, "js", "story-library.js"), "utf8");
+    const storyRemoteMatch = storyLibSrc.match(/function storyHasRemoteImages\([\s\S]*?\n  \}/);
+    assert.ok(storyRemoteMatch, "storyHasRemoteImages helper found");
+    vm.runInContext(storyRemoteMatch[0], sb, { filename: "story-library.js" });
+    assert.equal(sb.storyHasRemoteImages({ cover: "https://example.com/c.jpg", text: "" }), true);
+    assert.equal(sb.storyHasRemoteImages({ cover: "", text: "![alt](https://example.com/img.png)" }), true);
+    assert.equal(sb.storyHasRemoteImages({ cover: "data:image/png;base64,AAAA", text: "Just text" }), false);
+  });
+
+  // === 8. Auto-request persistent storage once after first successful save ===
+  await test("requestPersistenceOnce calls requestPersistence once and fails silently", async () => {
+    const fileStorageSrc = fs.readFileSync(path.join(ROOT, "js", "file-storage.js"), "utf8");
+    const helperMatch = fileStorageSrc.match(/let persistenceRequestedOnSave = false;[\s\S]*?function requestPersistenceOnce\(\) \{[\s\S]*?\n  \}/);
+    assert.ok(helperMatch, "requestPersistenceOnce helper found");
+    let calls = 0;
+    const sb = {
+      Promise,
+      requestPersistence: () => { calls += 1; return Promise.reject(new Error("denied")); },
+    };
+    vm.createContext(sb);
+    vm.runInContext(helperMatch[0], sb, { filename: "file-storage.js" });
+
+    sb.requestPersistenceOnce();
+    sb.requestPersistenceOnce();
+    await Promise.resolve();
+    assert.equal(calls, 1, "requests persistent storage only once per session");
+  });
+
+  // === 9. Image URL normalization & validation ===
+  await test("image URL inputs do not truncate and validate www., data:, and >2048 links", () => {
+    const charSrc = fs.readFileSync(path.join(ROOT, "js", "character-management.js"), "utf8");
+    const worldSrc = fs.readFileSync(path.join(ROOT, "js", "worldbuilding.js"), "utf8");
+    assert.ok(!charSrc.includes('id="character-portrait" name="character-portrait" type="text" maxlength="2048"'), "character portrait has no silent maxlength");
+    assert.ok(!worldSrc.includes('id="place-image" type="text" maxlength="2048"'), "place image has no silent maxlength");
+    assert.ok(!worldSrc.includes('id="entry-image" type="text" maxlength="2048"'), "entry image has no silent maxlength");
+    assert.ok(!worldSrc.includes('id="worldbuilding-resource-image" maxlength="2048"'), "world resource dialog image has no silent maxlength");
+    assert.ok(charSrc.includes('/^www\\./i.test(rawPortrait) ? "https://" + rawPortrait : rawPortrait'), "character portrait prefixes www.");
+    assert.ok(worldSrc.includes('/^www\\./i.test(rawImage) ? "https://" + rawImage : rawImage'), "world image prefixes www.");
+    assert.ok(charSrc.includes("2,048 characters") && worldSrc.includes("2,048 characters"), "clear error for >2048 char links");
+    assert.ok(charSrc.includes("data:") && worldSrc.includes("data:"), "clear error for data: links");
+  });
+
+  await test("unchanged saved images are not blocked by the new link limits", () => {
+    const charSrc = fs.readFileSync(path.join(ROOT, "js", "character-management.js"), "utf8");
+    const worldSrc = fs.readFileSync(path.join(ROOT, "js", "worldbuilding.js"), "utf8");
+    assert.ok(charSrc.includes("if (newPortrait && /^data:/i.test(portrait))"));
+    assert.ok(worldSrc.includes("image !== entryImage(record)") && worldSrc.includes("image !== placeImage(record)") && worldSrc.includes("image === placeImage(current)"));
+  });
+
+  await test("project import accepts version history saved as a list and re-links it", async () => {
+    const src = fs.readFileSync(path.join(ROOT, "js", "project-library.js"), "utf8");
+    assert.ok(src.includes("LIST_HISTORY_KEYS.has(key)"));
+    assert.ok(src.includes("projectId: projectId } : record"));
   });
 
   console.log(`\nALL ${passed} TESTS PASSED`);

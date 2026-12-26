@@ -671,20 +671,42 @@
   };
   const LONG_TEXT_KEYS = new Set(["text", "draft", "content", "body", "manuscript", "sectionText"]);
   const IMAGE_FIELD_KEYS = new Set(["portrait", "avatar", "portraitSource", "profilePicture", "image", "cover", "coverSource", "thumbnail"]);
+  const REMOTE_IMAGE_NOTICE = " Note: This file includes remote image URLs that may reveal your IP address to external hosts when loaded.";
+
+  function hasRemoteImages(value, seen) {
+    if (!value || typeof value !== "object") return false;
+    const visited = seen || new Set();
+    if (visited.has(value)) return false;
+    visited.add(value);
+    if (Array.isArray(value)) {
+      return value.some(function (item) { return hasRemoteImages(item, visited); });
+    }
+    return Object.keys(value).some(function (key) {
+      const entry = value[key];
+      if (typeof entry === "string" && IMAGE_FIELD_KEYS.has(key)) {
+        return /^https?:\/\//i.test(entry.trim());
+      }
+      if (entry && typeof entry === "object") return hasRemoteImages(entry, visited);
+      return false;
+    });
+  }
   const OBJECT_DATA_KEYS = new Set([
     "FictionTales.planning.v1",
     "FictionTales.writing-goals.v1",
     "FictionTales.writing-recovery.v1",
     "FictionTales.story-drafts.v1",
+    "FictionTales.place-draft.v1",
+    "FictionTales.project-extensions.v1"
+  ]);
+  // History and development records are saved as lists. An empty or earlier object value is still accepted.
+  const LIST_HISTORY_KEYS = new Set([
     "FictionTales.story-versions.v1",
     "FictionTales.character-versions.v1",
     "FictionTales.character-timeline.v1",
     "FictionTales.character-snapshots.v1",
     "FictionTales.character-arcs.v1",
     "FictionTales.relationship-history.v1",
-    "FictionTales.character-custom-sections.v1",
-    "FictionTales.place-draft.v1",
-    "FictionTales.project-extensions.v1"
+    "FictionTales.character-custom-sections.v1"
   ]);
   const ARRAY_DATA_KEYS = new Set([
     "FictionTales.characters.v1",
@@ -800,6 +822,9 @@
           return "Record " + path + "[" + i + "] must be an object.";
         }
       }
+    } else if (LIST_HISTORY_KEYS.has(key)) {
+      const validList = Array.isArray(value) ? value.every(isPlainObject) : isPlainObject(value);
+      if (!validList) return "Collection " + path + " must be a list of records.";
     } else if (OBJECT_DATA_KEYS.has(key)) {
       if (!isPlainObject(value)) return "Collection " + path + " must be an object.";
     }
@@ -908,7 +933,11 @@
       if (val === null || val === undefined) return;
       const key = suffix.startsWith(STORAGE_PREFIX) ? suffix : STORAGE_PREFIX + suffix;
       if (PROJECT_DATA_KEYS.includes(key)) {
-        writesList.push([scopedKey(projectId, key), val]);
+        // Imports get a new project ID, so history records must point to it or they stay hidden.
+        const incoming = LIST_HISTORY_KEYS.has(key) && Array.isArray(val)
+          ? val.map(function (record) { return record.projectId ? { ...record, projectId: projectId } : record; })
+          : val;
+        writesList.push([scopedKey(projectId, key), incoming]);
       } else {
         preservedExtensions[suffix] = val;
       }
@@ -1047,7 +1076,8 @@
       ok: true,
       mode: "replace",
       projectCount: nextProjects.length,
-      message: "Full backup restored (" + nextProjects.length + " project" + (nextProjects.length === 1 ? "" : "s") + ")."
+      message: "Full backup restored (" + nextProjects.length + " project" + (nextProjects.length === 1 ? "" : "s") + ")." +
+        (hasRemoteImages(parsed) ? REMOTE_IMAGE_NOTICE : "")
     };
   }
 
@@ -1295,7 +1325,11 @@
         throw new Error("The imported project could not be added to the library.");
       }
       await storage().flush();
-      return { ok: true, projectName: project.name, message: "“" + project.name + "” was imported." };
+      return {
+        ok: true,
+        projectName: project.name,
+        message: "“" + project.name + "” was imported." + (hasRemoteImages(parsed) ? REMOTE_IMAGE_NOTICE : "")
+      };
     } catch (error) {
       stagedWrites.forEach(function (entry) { remove(entry[0]); });
       try { await storage().flush(); } catch {}
@@ -1371,7 +1405,7 @@
       if (!verified) throw new Error("Backup verification failed after writing records.");
       if (!saveProjects(next)) throw new Error("Could not commit imported backup metadata.");
       await storage().flush();
-      showStatus("Library backup imported.");
+      showStatus("Library backup imported." + (hasRemoteImages(parsed) ? REMOTE_IMAGE_NOTICE : ""));
       return true;
     } catch (error) {
       stagedWrites.forEach(function (entry) { remove(entry[0]); });
