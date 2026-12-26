@@ -251,7 +251,7 @@
       '</div>' +
       '<div class="settings-grid">' +
         '<article class="settings-card">' +
-          '<div class="settings-card-head"><h3>Theme</h3><span class="settings-scope-badge">Application-wide</span></div>' +
+          '<div class="settings-card-head"><h3>Theme</h3></div>' +
           '<p class="settings-hint">Currently rendering <strong>' + escapeHtml(resolvedTheme) + '</strong> mode.</p>' +
           '<div class="settings-choice-row" role="radiogroup" aria-label="Interface theme">' +
             ['light', 'dark', 'system'].map(function (mode) {
@@ -262,7 +262,7 @@
           '</div>' +
         '</article>' +
         '<article class="settings-card">' +
-          '<div class="settings-card-head"><h3>Interface text size</h3><span class="settings-scope-badge">Application-wide</span></div>' +
+          '<div class="settings-card-head"><h3>Interface text size</h3></div>' +
           '<p class="settings-hint">Scales navigation, cards, forms, and dialogs across the workspace without altering manuscript export formatting.</p>' +
           '<label class="settings-field"><span>Text scale</span>' +
             '<select data-app-setting="uiTextSize">' +
@@ -273,7 +273,7 @@
           '</label>' +
         '</article>' +
         '<article class="settings-card">' +
-          '<div class="settings-card-head"><h3>Visual effects</h3><span class="settings-scope-badge">Application-wide</span></div>' +
+          '<div class="settings-card-head"><h3>Visual effects</h3></div>' +
           '<p class="settings-hint">Reduce shadows, translucent blurs, and decorative elevation effects.</p>' +
           '<label class="settings-toggle-row">' +
             '<input type="checkbox" data-app-setting-bool="reducedEffects"' + (settings.reducedEffects ? ' checked' : '') + '>' +
@@ -291,7 +291,7 @@
       '</div>' +
       '<div class="settings-grid">' +
         '<article class="settings-card">' +
-          '<div class="settings-card-head"><h3>Writing Editor Display</h3><span class="settings-scope-badge">Application-wide</span></div>' +
+          '<div class="settings-card-head"><h3>Writing Editor Display</h3></div>' +
           '<p class="settings-hint">Applies visually to the Prose Writing Editor surface without changing stored manuscript text or formatting.</p>' +
           '<div class="settings-form-grid">' +
             '<label class="settings-field"><span>Editor font</span>' +
@@ -365,7 +365,7 @@
       '</div>' +
       '<div class="settings-grid">' +
         '<article class="settings-card">' +
-          '<div class="settings-card-head"><h3>Motion &amp; Transitions</h3><span class="settings-scope-badge">Application-wide</span></div>' +
+          '<div class="settings-card-head"><h3>Motion &amp; Transitions</h3></div>' +
           '<p class="settings-hint">System preference currently reports <strong>' + (reducedMotionQuery.matches ? 'Reduced motion' : 'Standard motion') + '</strong>.</p>' +
           '<label class="settings-field"><span>Motion behavior</span>' +
             '<select data-app-setting="reducedMotion">' +
@@ -376,7 +376,7 @@
           '</label>' +
         '</article>' +
         '<article class="settings-card">' +
-          '<div class="settings-card-head"><h3>Contrast &amp; Legibility</h3><span class="settings-scope-badge">Application-wide</span></div>' +
+          '<div class="settings-card-head"><h3>Contrast &amp; Legibility</h3></div>' +
           '<p class="settings-hint">Increases border definition, focus ring visibility, and text contrast in both light and dark themes.</p>' +
           '<label class="settings-toggle-row">' +
             '<input type="checkbox" data-app-setting-bool="highContrast"' + (settings.highContrast ? ' checked' : '') + '>' +
@@ -468,7 +468,7 @@
       '<div class="settings-grid">' +
         '<article class="settings-card">' +
           '<div class="settings-card-head"><h3>Export Backups</h3></div>' +
-          '<p class="settings-hint">Full backups include all projects, stories, characters, worldbuilding, planning, deleted-record bins, and global preferences.</p>' +
+          '<p class="settings-hint">Full backups include all projects, stories, characters, World Building, planning, deleted-record bins, and global preferences.</p>' +
           '<div class="settings-inline-actions">' +
             '<button type="button" class="button button-primary" id="settings-export-full">Download full backup (.json)</button>' +
             (project
@@ -628,10 +628,23 @@
         '<article class="settings-card">' +
           '<div class="settings-card-head"><h3>Changelog</h3></div>' +
           '<div class="settings-changelog">' +
+            '<h4>Version 2.3.0 <small>2026/12/26</small></h4>' +
+            '<ul>' +
+              '<li>Continue Writing opens the Writing Workspace directly at the last edited chapter; Story Details hides the Story Library header.</li>' +
+              '<li>Phone editor: closeable chapter drawer that auto-closes on selection, always-visible Undo/Redo, edge-faded scrolling toolbar with 40px+ buttons, and hidden bottom nav while typing.</li>' +
+              '<li>Grouped Planning into Outline, Ideas, and Tracking; aligned view toggles, outlined Import story button, fixed CSS variables, and polished headers/buttons across pages.</li>' +
+              '<li>Added a Content Security Policy, remote image import notices, automatic persistent storage requests, and preserved valid story backup links.</li>' +
+              '<li>Portrait and world image URL fields now add https:// for www. links, reject data: or over-2,048-character links with clear messages instead of truncating, and open dialogs close on route changes while keeping unsaved-changes warnings.</li>' +
+              '<li>Service worker cache: <code>fictiontale-shell-v2.5.4</code>.</li>' +
+            '</ul>' +
+            '<h4>Version 2.2.0 <small>2026/12/24</small></h4>' +
+            '<ul>' +
+              '<li>Export stories as PDF, Word, EPUB or Markdown, with single-tab editing protection.</li>' +
+            '</ul>' +
             '<h4>Version 2.1 <small>2026/12/02</small></h4>' +
             '<ul>' +
-              '<li>Added versioned application-shell caching so updates are installed consistently.</li>' +
-              '<li>Added optional offline copies of tutorials, changelogs, manifest artwork, and screenshots.</li>' +
+              '<li>Added versioned application-shell caching and offline navigation fallback via <code>service-worker.js</code>.</li>' +
+              '<li>Added local Quick Start, Detailed Guide, and Changelog links on the landing page.</li>' +
             '</ul>' +
             '<h4>Version 0.1 <small>2026/10/27</small></h4>' +
             '<ul><li>Project OC Creation started.</li></ul>' +
@@ -676,9 +689,8 @@
     workspace.innerHTML =
       '<header class="settings-header">' +
         '<div>' +
-          '<p class="settings-eyebrow">Workspace &amp; Application</p>' +
           '<h1 id="settings-title" tabindex="-1">Settings</h1>' +
-          '<p class="settings-subtitle">Manage appearance, writing defaults, accessibility, local storage, backups, and deleted records.</p>' +
+          '<p class="settings-subtitle">Appearance, writing defaults, and backups.</p>' +
         '</div>' +
       '</header>' +
       '<div class="settings-status-banner" id="settings-status-banner" role="status" aria-live="polite" data-tone="' + escapeHtml(statusTone) + '"' + (statusMessage ? '' : ' hidden') + '>' + escapeHtml(statusMessage) + '</div>' +
@@ -867,13 +879,13 @@
 
     if (scope === "app") {
       title.textContent = "Reset entire application";
-      summary.textContent = "This permanently deletes ALL projects, stories, characters, worldbuilding, planning data, backup history, and preferences on this device.";
+      summary.textContent = "This permanently deletes ALL projects, stories, characters, World Building, planning data, backup history, and preferences on this device.";
       if (phraseWrap) phraseWrap.hidden = false;
       if (phraseInput) phraseInput.value = "";
       if (confirmBtn) confirmBtn.disabled = true;
     } else if (project) {
       title.textContent = "Clear active project data";
-      summary.textContent = 'This permanently removes all stories, characters, worldbuilding, and planning inside "' + project.name + '". Other projects and global preferences will not be touched.';
+      summary.textContent = 'This permanently removes all stories, characters, World Building, and planning inside "' + project.name + '". Other projects and global preferences will not be touched.';
       if (phraseWrap) phraseWrap.hidden = true;
       if (confirmBtn) confirmBtn.disabled = false;
     }

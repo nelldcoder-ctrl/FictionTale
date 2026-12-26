@@ -1,5 +1,20 @@
 # FictionTale Changelog
 
+## Version 2.3.0 — December 26, 2026
+
+- **Continue Writing & Story Details:** The **Continue Writing** button now opens the Writing Workspace directly at the last edited chapter (falling back to the first chapter, or Story Details if a story has no chapters). On the Story Details page, the Story Library header, **Import story**, and **New story** are hidden while **← Back to Story Library** remains visible.
+- **Consistent labels:** Updated visible headings, labels, navigation, and `aria-label`s to use **Characters** (instead of **Character Management** / phone **Cast** tab), **World Building** (keeping **World** on the phone dock with `aria-label="World Building"`), **Chapter** (instead of **Section** in the Writing Workspace), and **Active Stories** (instead of **Active Projects** in the Story Library). Data keys, IDs, and routes were not renamed.
+- **Phone editor & chapter drawer:** Added a visible close button (`×`) to the phone chapter drawer and auto-closed it after selecting a chapter. Kept **Undo** and **Redo** always visible outside the horizontally scrolling formatting toolbar, added a subtle right-edge fade hint on the scrolling toolbar, kept toolbar buttons at least `40px` tall, tightened title/header spacing, and hid the bottom navigation dock while the editor has focus (`:focus` / `:focus-within`).
+- **Backup links & header cleanup:** Story backup imports now keep `characterIds` and `placeIds` links that exist in the current project and drop missing or duplicate ones (with unit tests). Removed the inert top-right profile icon from the workspace header.
+- **Security & storage:** Moved inline `<head>` scripts to `js/head-bootstrap.js`, added a Content Security Policy meta tag without `'unsafe-inline'` for scripts, added a remote image IP-address privacy notice on project, library, and story imports without removing images, and added one-time silent persistent storage requests after the first successful save (`requestPersistenceOnce()`).
+- **Planning navigation:** Grouped the 11 Planning views into **Outline** (Start Here, Plot Outline, Master Timeline, Scene Cards), **Ideas** (Prompts, Moodboards, What If?), and **Tracking** (Relationships, Writing Goals, Notes & Tasks, Continuity), remembering the last-visited view per group while keeping all existing routes working and all tabs reachable at `390px`.
+- **Visual cleanup & follow-up fixes:** Styled **Import story** as a light outlined button aligned with **New story**; removed eyebrow labels (`Creative Studio`, `Creative writing`, `Workspace & Application`) and `Application-wide` badges; shortened subtitles; added quiet text buttons (`.button-quiet`) and outlined square delete icon buttons; hid zero counters on Planning (**Start Here**, **Plot Outline**, and **Continuity** tabs); fixed dark-mode white container fallbacks in **Planning → Tracking** (`--surface` / `--border` / `--muted` / `--accent` → `--color-*`); fixed spacing and theme styling on filter controls in **Planning → Tracking** and **Ideas → What If?**; aligned **World Building** and **Planning** view toggles to match the **Characters** segmented toggle; made **Settings** tabs scroll on one row with a right-edge fade hint on phones; removed the duplicate **Settings** card from **Project Overview** and balanced the 4 remaining cards as a 2 × 2 grid.
+- **CSS cleanup & fixes:** Defined `:root` font-size and corner-radius tokens (including previously undefined `--radius-control`, `--radius-pill`, and `--color-danger`), fixed undefined `--color-bg`, `--color-primary`, and `--color-primary-contrast` variables, added standard `line-clamp: 3`, replaced near-duplicate values across Project Overview, Stories/Writing Workspace, Characters, World Building, Planning, and Settings, and aligned movable media queries to `1100px`, `900px`, `768px`, and `640px` (keeping `480px` and `360px` for the mobile pill dock).
+- **Image URL validation & dialogs:** Portrait and world image URL fields now prepend `https://` when a link starts with `www.`, no longer truncate long links silently, and show clear error messages for links over `2,048` characters or starting with `data:`. Open dialogs now close on route changes (including browser Back) while preserving unsaved-changes warnings and the single-tab lock dialog.
+- **Saved pictures:** Characters, places and world entries that already hold an embedded or long image (for example, from an older backup) can be edited and saved without removing it. The new limits apply only to newly entered links.
+- **Backup import fix:** Project files and library backups that contain version history or character development records can be imported again, and the history stays attached to the imported project.
+- **Caching & versioning:** Updated application version to **2.3.0** and `service-worker.js` cache to `fictiontale-shell-v2.5.4`. Synced the landing page **Latest Updates** accordion, full changelog modal (including **Version 0.1**), **Settings → About & Help** changelog card, and `README.md`.
+
 ## Version 2.2.0 — December 24, 2026
 
 - Export stories as PDF, Word, EPUB or Markdown.
@@ -42,11 +57,18 @@
 - Added manual installation guidance for iOS, Firefox on Android, and Safari on macOS; unsupported desktop browsers keep the install button hidden.
 - Updated the service-worker cache version so deployed browsers fetch the corrected installation script.
 
+## Version 2.1.1 — December 19, 2026
+
+- Added a conditional PWA installation button for supported desktop and mobile browsers, with Safari-specific installation guidance.
+- Added installed-app detection so the install action stays hidden when FictionTale is already running as an installed app.
+- Activated a versioned service worker with app-shell caching and offline navigation fallback.
+- Updated the application version to 2.1.1.
+
 ## Version 2.1
 Release date: 2026/12/02
 
 ### Changes made
-- Prepared versioned application-shell caching metadata and optional offline asset support (note: `sw.js` is not yet included in this repository, so offline caching is currently inactive).
+- Prepared versioned application-shell caching metadata and offline asset support. `service-worker.js` is now included and registered by `js/pwa-install.js` on HTTPS and localhost origins, providing active app-shell caching and offline navigation fallback.
 - Added local Quick Start, Detailed Guide, and Changelog links on the landing page.
 
 ### Fixed bugs
@@ -58,10 +80,3 @@ Release date: 2026/10/27
 
 ### Changes made
 - Project OC Creation started
-
-## Version 2.1.1 — December 19, 2026
-
-- Added a conditional PWA installation button for supported desktop and mobile browsers, with Safari-specific installation guidance.
-- Added installed-app detection so the install action stays hidden when FictionTale is already running as an installed app.
-- Activated a versioned service worker with app-shell caching and offline navigation fallback.
-- Updated the application version to 2.1.1.

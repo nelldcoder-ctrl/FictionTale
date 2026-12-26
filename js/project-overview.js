@@ -164,7 +164,7 @@
     const milestones = [
       { name: "Story Outline", condition: "At least one story exists with an outline", complete: storyRecords.length > 0 && planningRecords > 0 },
       { name: "Characters", condition: "At least one character exists", complete: hasCharacters },
-      { name: "Worldbuilding", condition: "At least one place, world entry, or lore entry exists", complete: hasWorldbuilding },
+      { name: "World Building", condition: "At least one place, world entry, or lore entry exists", complete: hasWorldbuilding },
       { name: "Draft Complete", condition: "A defined story completion condition is met", complete: draftComplete }
     ];
     const percent = Math.round((milestones.filter(function (item) { return item.complete; }).length / milestones.length) * 100);

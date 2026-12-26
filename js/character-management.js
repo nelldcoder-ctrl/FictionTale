@@ -217,9 +217,9 @@
   function renderShell() {
     root.innerHTML =
       '<header class="character-management-header">' +
-        '<div><p class="story-library-eyebrow">Creative Studio</p>' +
-          '<h1 id="character-management-title" tabindex="-1">Character Management</h1>' +
-          '<p class="story-library-introduction">Keep your cast easy to find. Start with a name and build each profile over time.</p></div>' +
+        '<div>' +
+          '<h1 id="character-management-title" tabindex="-1">Characters</h1>' +
+          '<p class="story-library-introduction">Profiles, cast groups, and relationships.</p></div>' +
         '<button class="button button-primary" type="button" data-character-action="create">Create character</button>' +
       '</header>' +
       '<nav class="character-management-nav" aria-label="Character sections">' +
@@ -431,9 +431,9 @@
               '<option value="">No group</option>' + state.groups.map(function (entry) {
                 return '<option value="' + escapeHtml(entry.id) + '"' + (group && group.id === entry.id ? " selected" : "") + '>' + escapeHtml(entry.name || "Unnamed group") + '</option>';
               }).join("") + '</select></label>' +
-            '<div class="character-card-actions"><button class="button button-secondary" type="button" data-character-action="view-profile" data-character-id="' + escapeHtml(character.id) + '">View profile</button>' +
-              '<a class="button button-secondary" href="#project-characters/edit/' + encodeURIComponent(character.id) + '">Edit profile</a>' +
-              '<button class="button button-secondary" type="button" data-character-action="add-relationship" data-character-id="' + escapeHtml(character.id) + '">Add relationship</button></div>' +
+            '<div class="character-card-actions"><button class="button button-quiet" type="button" data-character-action="view-profile" data-character-id="' + escapeHtml(character.id) + '">View profile</button>' +
+              '<a class="button button-quiet" href="#project-characters/edit/' + encodeURIComponent(character.id) + '">Edit profile</a>' +
+              '<button class="button button-quiet" type="button" data-character-action="add-relationship" data-character-id="' + escapeHtml(character.id) + '">Add relationship</button></div>' +
           '</div></article>';
       }).join("") + '</div>' :
       '<section class="character-empty"><h2>' + (state.characters.length ? "No characters match this view" : "Your cast is ready for its first character") +
@@ -468,9 +468,9 @@
                 '<span class="character-avatar-fallback" aria-hidden="true"' + (image ? ' hidden' : '') + '>' + initials(character.name) + '</span></span>' +
               '<span>' + escapeHtml(character.name || "Unnamed character") + '</span></a>';
           }).join("") + '</div>' : '<p class="character-muted">This group has no members.</p>') +
-          '<div class="cast-group-actions"><button class="button button-secondary" type="button" data-character-action="assign-group" data-group-id="' + escapeHtml(group.id) + '">Assign characters</button>' +
-            '<button class="button button-secondary" type="button" data-character-action="edit-group" data-group-id="' + escapeHtml(group.id) + '">Edit</button>' +
-            '<button class="button button-secondary" type="button" data-character-action="delete-group" data-group-id="' + escapeHtml(group.id) + '">Delete</button></div>' +
+          '<div class="cast-group-actions"><button class="button button-quiet" type="button" data-character-action="assign-group" data-group-id="' + escapeHtml(group.id) + '">Assign characters</button>' +
+            '<button class="button button-quiet" type="button" data-character-action="edit-group" data-group-id="' + escapeHtml(group.id) + '">Edit</button>' +
+            '<button class="button button-quiet" type="button" data-character-action="delete-group" data-group-id="' + escapeHtml(group.id) + '">Delete</button></div>' +
         '</article>';
       }).join("") + '</div>' :
       '<section class="character-empty"><h2>Create a group for this cast</h2><p>Groups organize existing characters without changing their profiles.</p>' +
@@ -528,9 +528,9 @@
       return '<article class="relationship-list-item"><div><h3>' + escapeHtml(first.name) + ' · ' + escapeHtml(second.name) + '</h3>' +
         '<p><strong>' + escapeHtml(relationshipTypeLabel(relationship)) + '</strong> · ' + escapeHtml(relationshipStatusLabel(relationship)) + '</p>' +
         '<p class="character-muted">' + escapeHtml(relationship.description || "No description added.") + '</p></div>' +
-        '<div class="relationship-list-actions"><a class="button button-secondary" href="#project-characters/profile/' + encodeURIComponent(first.id) + '">Open ' + escapeHtml(first.name) + '</a>' +
-          '<a class="button button-secondary" href="#project-characters/profile/' + encodeURIComponent(second.id) + '">Open ' + escapeHtml(second.name) + '</a>' +
-          '<button class="button button-primary" type="button" data-character-action="edit-relationship" data-relationship-id="' + escapeHtml(relationship.id) + '">Edit</button></div></article>';
+        '<div class="relationship-list-actions"><a class="button button-quiet" href="#project-characters/profile/' + encodeURIComponent(first.id) + '">Open ' + escapeHtml(first.name) + '</a>' +
+          '<a class="button button-quiet" href="#project-characters/profile/' + encodeURIComponent(second.id) + '">Open ' + escapeHtml(second.name) + '</a>' +
+          '<button class="button button-quiet" type="button" data-character-action="edit-relationship" data-relationship-id="' + escapeHtml(relationship.id) + '">Edit</button></div></article>';
     }).join("") + '</div>';
   }
 
@@ -581,8 +581,8 @@
         '<p class="character-card-description">' + escapeHtml(character.description || "No description yet.") + '</p>' +
         (metadata ? '<div class="character-tag-list">' + metadata + '</div>' : '') +
         '<div class="character-card-actions">' +
-          (id ? '<button class="button button-secondary" type="button" data-character-action="view-profile" data-character-id="' + escapeHtml(id) + '">View profile</button>' +
-            '<a class="button button-secondary" href="#project-characters/edit/' + encodeURIComponent(id) + '">Edit profile</a>' :
+          (id ? '<button class="button button-quiet" type="button" data-character-action="view-profile" data-character-id="' + escapeHtml(id) + '">View profile</button>' +
+            '<a class="button button-quiet" href="#project-characters/edit/' + encodeURIComponent(id) + '">Edit profile</a>' :
             '<button class="button button-secondary" type="button" disabled>Profile unavailable</button>') +
         '</div>' +
       '</div></article>';
@@ -716,7 +716,7 @@
           '<span class="character-avatar-fallback" aria-hidden="true"' + (image ? ' hidden' : '') + '>' +
           initials(character && character.name) + '</span></div>' +
         '<div><label for="character-portrait">Portrait image URL <small>Optional</small></label>' +
-          '<input id="character-portrait" name="character-portrait" type="text" maxlength="2048" value="' +
+          '<input id="character-portrait" name="character-portrait" type="text" value="' +
           escapeHtml(image) + '" placeholder="https://...">' +
           '<div class="character-portrait-actions"><button class="button button-secondary" type="button" data-character-action="remove-portrait">Remove image</button></div></div>' +
       '</div>' +
@@ -1151,13 +1151,25 @@
     const name = get("character-name");
     const description = get("character-description");
     const role = get("character-role");
-    const portrait = get("character-portrait");
+    const rawPortrait = get("character-portrait");
+    const portrait = /^www\./i.test(rawPortrait) ? "https://" + rawPortrait : rawPortrait;
     const listValue = function (id) {
       return get(id).split(",").map(function (item) { return item.trim(); }).filter(Boolean);
     };
+    // A picture already saved on this character (for example, from an older backup) stays valid until changed.
+    const current = state.characters.find(function (character) { return character.id === state.editingId; });
+    const newPortrait = Boolean(portrait) && !(current && portrait === String(imageFor(current)).trim());
     if (!name) {
       showFormError("Enter a character name.");
       root.querySelector("#character-name").focus();
+      return;
+    }
+    if (newPortrait && /^data:/i.test(portrait)) {
+      showFormError("Data image links (starting with \"data:\") are not supported here. Paste an http:// or https:// image URL instead.");
+      return;
+    }
+    if (newPortrait && portrait.length > 2048) {
+      showFormError("This image link is too long (maximum 2,048 characters). Use a shorter http:// or https:// URL.");
       return;
     }
     if (portrait && !safeImageSource(portrait)) {

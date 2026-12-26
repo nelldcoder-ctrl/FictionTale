@@ -168,6 +168,62 @@
     root.addEventListener("keydown", handleKeydown);
   }
 
+  const PLANNING_GROUPS = [
+    {
+      id: "outline",
+      label: "Outline",
+      sections: [
+        { id: "start", label: "Start Here" },
+        { id: "outline", label: "Plot Outline" },
+        { id: "timeline", label: "Master Timeline" },
+        { id: "scenes", label: "Scene Cards" }
+      ]
+    },
+    {
+      id: "ideas",
+      label: "Ideas",
+      sections: [
+        { id: "prompts", label: "Prompts" },
+        { id: "moodboards", label: "Moodboards" },
+        { id: "what-if", label: "What If?" }
+      ]
+    },
+    {
+      id: "tracking",
+      label: "Tracking",
+      sections: [
+        { id: "relationships", label: "Relationships" },
+        { id: "goals", label: "Writing Goals" },
+        { id: "notes", label: "Notes & Tasks" },
+        { id: "continuity", label: "Continuity" }
+      ]
+    }
+  ];
+  const lastSectionByGroup = {};
+
+  function planningGroupForSection(sectionId) {
+    return PLANNING_GROUPS.find(function (group) {
+      return group.sections.some(function (section) { return section.id === sectionId; });
+    }) || PLANNING_GROUPS[0];
+  }
+
+  function renderPlanningNav() {
+    const activeGroup = planningGroupForSection(state.section);
+    lastSectionByGroup[activeGroup.id] = state.section;
+    const groupButtons = PLANNING_GROUPS.map(function (group) {
+      const active = group.id === activeGroup.id;
+      return '<button type="button" data-planning-group="' + group.id + '" class="' + (active ? "is-active" : "") + '" aria-pressed="' + (active ? "true" : "false") + '">' + escapeHtml(group.label) + '</button>';
+    }).join("");
+    const sectionButtons = activeGroup.sections.map(function (section) {
+      const active = section.id === state.section;
+      return '<button type="button" data-planning-section="' + section.id + '" class="' + (active ? "is-active" : "") + '" aria-current="' + (active ? "page" : "false") + '">' + escapeHtml(section.label) + '</button>';
+    }).join("");
+    return '<nav class="planning-nav-shell" aria-label="Planning sections">' +
+      '<div class="planning-group-nav" role="group" aria-label="Planning categories">' + groupButtons + '</div>' +
+      '<div class="planning-nav" role="group" aria-label="' + escapeHtml(activeGroup.label) + ' views">' + sectionButtons + '</div>' +
+    '</nav>';
+  }
+
   function render() {
     setupListeners();
     if (!state.projectId) {
@@ -180,22 +236,11 @@
     }
 
     root.innerHTML =
-      '<header class="planning-header"><div><p class="story-library-eyebrow">Creative Studio</p>' +
+      '<header class="planning-header"><div>' +
         '<h1 id="planning-title" tabindex="-1">Planning</h1>' +
-        '<p>Turn story ideas into clear next steps before they reach the manuscript.</p></div></header>' +
-      '<nav class="planning-nav" aria-label="Planning sections">' +
-        '<button type="button" data-planning-section="start" class="' + (state.section === "start" ? "is-active" : "") + '" aria-current="' + (state.section === "start" ? "page" : "false") + '">Start Here</button>' +
-        '<button type="button" data-planning-section="outline" class="' + (state.section === "outline" ? "is-active" : "") + '" aria-current="' + (state.section === "outline" ? "page" : "false") + '">Plot Outline</button>' +
-        '<button type="button" data-planning-section="timeline" class="' + (state.section === "timeline" ? "is-active" : "") + '" aria-current="' + (state.section === "timeline" ? "page" : "false") + '">Master Timeline</button>' +
-        '<button type="button" data-planning-section="prompts" class="' + (state.section === "prompts" ? "is-active" : "") + '" aria-current="' + (state.section === "prompts" ? "page" : "false") + '">Prompts</button>' +
-        '<button type="button" data-planning-section="scenes" class="' + (state.section === "scenes" ? "is-active" : "") + '" aria-current="' + (state.section === "scenes" ? "page" : "false") + '">Scene Cards</button>' +
-        '<button type="button" data-planning-section="moodboards" class="' + (state.section === "moodboards" ? "is-active" : "") + '" aria-current="' + (state.section === "moodboards" ? "page" : "false") + '">Moodboards</button>' +
-        '<button type="button" data-planning-section="what-if" class="' + (state.section === "what-if" ? "is-active" : "") + '" aria-current="' + (state.section === "what-if" ? "page" : "false") + '">What If?</button>' +
-        '<button type="button" data-planning-section="relationships" class="' + (state.section === "relationships" ? "is-active" : "") + '" aria-current="' + (state.section === "relationships" ? "page" : "false") + '">Relationships</button>' +
-        '<button type="button" data-planning-section="goals" class="' + (state.section === "goals" ? "is-active" : "") + '" aria-current="' + (state.section === "goals" ? "page" : "false") + '">Writing Goals</button>' +
-        '<button type="button" data-planning-section="notes" class="' + (state.section === "notes" ? "is-active" : "") + '" aria-current="' + (state.section === "notes" ? "page" : "false") + '">Notes &amp; Tasks</button>' +
-        '<button type="button" data-planning-section="continuity" class="' + (state.section === "continuity" ? "is-active" : "") + '" aria-current="' + (state.section === "continuity" ? "page" : "false") + '">Continuity</button>' +
-      '</nav><div id="planning-content" class="planning-content"></div>' +
+        '<p>Outlines, ideas, and story tracking.</p></div></header>' +
+      renderPlanningNav() +
+      '<div id="planning-content" class="planning-content"></div>' +
       '<dialog class="planning-dialog" id="planning-prompt-dialog"><form id="planning-prompt-form">' +
         '<div class="planning-dialog-heading"><p class="story-library-eyebrow">Planning prompt</p><h2 id="planning-prompt-title">Create prompt</h2></div>' +
         '<div class="planning-field-grid">' +
@@ -276,11 +321,8 @@
   function renderSection() {
     const content = root.querySelector("#planning-content");
     if (!content) return;
-    root.querySelectorAll("[data-planning-section]").forEach(function (button) {
-      const active = button.dataset.planningSection === state.section;
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-current", active ? "page" : "false");
-    });
+    const navShell = root.querySelector(".planning-nav-shell");
+    if (navShell) navShell.outerHTML = renderPlanningNav();
     if (state.section === "timeline") renderTimeline(content);
     else if (state.section === "moodboards") renderMoodboards(content);
     else if (state.section === "what-if") renderWhatIf(content);
@@ -611,7 +653,7 @@
     const relationships = relationshipRecords();
     content.innerHTML =
       '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Character planning</p><h2>Character Relationships</h2>' +
-        '<p>View existing Character Management relationships without creating duplicate records.</p></div></div>' +
+        '<p>View existing Characters relationships without creating duplicate records.</p></div></div>' +
       '<div class="planning-view-controls"><button type="button" data-planning-relationship-view="map" class="is-active">Map</button>' +
         '<button type="button" data-planning-relationship-view="matrix">Matrix</button></div>' +
       '<div id="planning-relationship-view">' +
@@ -619,7 +661,7 @@
           ? renderRelationshipMapGrid(characters, relationships)
           : renderRelationshipMapGrid(characters, [])) +
       '</div>' +
-      (relationships.length ? '' : '<section class="planning-empty"><h3>No character relationships yet</h3><p>Create relationships in Character Management; they will appear here automatically.</p>' +
+      (relationships.length ? '' : '<section class="planning-empty"><h3>No character relationships yet</h3><p>Create relationships in Characters; they will appear here automatically.</p>' +
         '<a class="button button-secondary" href="#project-characters/cast">Open Cast</a></section>');
   }
 
@@ -676,21 +718,29 @@
     const activeGoalsCount = goals.filter(function (g) { return g && g.status === "active"; }).length;
     const openTasksCount = tasks.filter(function (t) { return t && (t.status === "todo" || t.status === "in_progress"); }).length;
     const openIssuesCount = issues.filter(function (i) { return i && (i.status === "open" || i.status === "reviewing"); }).length;
+    const summaryItems = [
+      [prompts.length, "Planning prompts"],
+      [cards.length, "Scene cards"],
+      [Array.isArray(planning.outline) ? planning.outline.length : 0, "Outline beats"],
+      [Array.isArray(planning.events) ? planning.events.length : 0, "Timeline events"],
+      [activeGoalsCount, "Active goals"],
+      [openTasksCount, "Open tasks"],
+      [openIssuesCount, "Continuity issues"]
+    ].filter(function (item) { return item[0] > 0; });
+    const summaryMarkup = summaryItems.length
+      ? '<div class="planning-summary-grid">' +
+          summaryItems.map(function (item) {
+            return '<article><strong>' + item[0] + '</strong><span>' + item[1] + '</span></article>';
+          }).join("") +
+        '</div>'
+      : '';
     content.innerHTML =
       '<div class="planning-start-heading"><div><p class="story-library-eyebrow">Start Here</p><h2>Planning workspace</h2>' +
         '<p>Capture decisions, explore scene ideas, and prepare the next step without adding it to the manuscript.</p></div></div>' +
-      '<div class="planning-summary-grid">' +
-        '<article><strong>' + prompts.length + '</strong><span>Planning prompts</span></article>' +
-        '<article><strong>' + cards.length + '</strong><span>Scene cards</span></article>' +
-        '<article><strong>' + (Array.isArray(planning.outline) ? planning.outline.length : 0) + '</strong><span>Outline beats</span></article>' +
-        '<article><strong>' + (Array.isArray(planning.events) ? planning.events.length : 0) + '</strong><span>Timeline events</span></article>' +
-        '<article><strong>' + activeGoalsCount + '</strong><span>Active goals</span></article>' +
-        '<article><strong>' + openTasksCount + '</strong><span>Open tasks</span></article>' +
-        '<article><strong>' + openIssuesCount + '</strong><span>Continuity issues</span></article>' +
-      '</div>' +
+      summaryMarkup +
       '<section class="planning-start-actions"><h2>Quick actions</h2><div>' +
         '<button class="button button-primary" type="button" data-planning-action="create-prompt">Create a planning prompt</button>' +
-        '<button class="button button-secondary" type="button" data-planning-action="create-scene">Add a scene card</button>' +
+        '<button class="button button-quiet" type="button" data-planning-action="create-scene">Add a scene card</button>' +
         '<button class="button button-secondary" type="button" data-planning-action="open-timeline">Open Master Timeline</button>' +
         '<a class="button button-secondary" href="#project-planning/goals">Writing Goals</a>' +
         '<a class="button button-secondary" href="#project-planning/notes">Notes &amp; Tasks</a>' +
@@ -834,11 +884,22 @@
           '<button type="button" data-planning-outline-view="list" class="' + (state.outlineView === "list" ? "is-active" : "") + '">List</button></div></div>' +
       (storyId
         ? (outline
-          ? '<section class="planning-outline"><div class="planning-outline-summary">' +
-              '<article><strong>' + acts.length + '</strong><span>Acts</span></article>' +
-              '<article><strong>' + sequences + '</strong><span>Sequences</span></article>' +
-              '<article><strong>' + beats + '</strong><span>Plot beats</span></article>' +
-              '<article><strong>' + linkedCards + '</strong><span>Linked scene cards</span></article></div>' +
+          ? (function () {
+              const outlineCounts = [
+                [acts.length, "Acts"],
+                [sequences, "Sequences"],
+                [beats, "Plot beats"],
+                [linkedCards, "Linked scene cards"]
+              ].filter(function (item) { return item[0] > 0; });
+              return '<section class="planning-outline">' +
+                (outlineCounts.length
+                  ? '<div class="planning-outline-summary">' +
+                      outlineCounts.map(function (item) {
+                        return '<article><strong>' + item[0] + '</strong><span>' + item[1] + '</span></article>';
+                      }).join("") +
+                    '</div>'
+                  : '');
+            })() +
               '<div class="planning-outline-actions"><button class="button button-secondary" type="button" data-planning-action="add-act">Add act</button></div>' +
               (state.outlineView === "list" ? renderBeatList(outline) : renderStructuredOutline(outline)) + '</section>'
           : '<section class="planning-empty"><h3>No plot outline yet</h3><p>Create an outline for ' + escapeHtml(storyName(storyId)) + ' and start with a single act or beat.</p>' +
@@ -1297,6 +1358,21 @@
     if (outlineView) {
       state.outlineView = outlineView.dataset.planningOutlineView;
       renderSection();
+      return;
+    }
+    const groupNav = event.target.closest("[data-planning-group]");
+    if (groupNav) {
+      const group = PLANNING_GROUPS.find(function (entry) { return entry.id === groupNav.dataset.planningGroup; });
+      if (group) {
+        const target = lastSectionByGroup[group.id] || group.sections[0].id;
+        const route = target === "start" ? "#project-planning" : "#project-planning/" + target;
+        if (location.hash !== route) {
+          location.hash = route;
+        } else {
+          state.section = target;
+          renderSection();
+        }
+      }
       return;
     }
     const nav = event.target.closest("[data-planning-section]");
@@ -2364,9 +2440,9 @@
     let html = '<section class="planning-section-header">' +
       '<div><h2>Continuity</h2><p class="planning-muted">Record established story facts, track potential inconsistencies, and review structured conflicts.</p></div>' +
       '<div class="planning-header-actions">' +
-        '<button type="button" class="button ' + (tab === "facts" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="facts">Facts (' + facts.length + ')</button>' +
-        '<button type="button" class="button ' + (tab === "issues" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="issues">Issues (' + issues.length + ')</button>' +
-        '<button type="button" class="button ' + (tab === "review" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="review">Needs Review (' + conflicts.length + ')</button>' +
+        '<button type="button" class="button ' + (tab === "facts" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="facts">Facts' + (facts.length ? ' (' + facts.length + ')' : '') + '</button>' +
+        '<button type="button" class="button ' + (tab === "issues" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="issues">Issues' + (issues.length ? ' (' + issues.length + ')' : '') + '</button>' +
+        '<button type="button" class="button ' + (tab === "review" ? "button-primary" : "button-secondary") + '" data-p95-action="continuity-tab" data-tab="review">Needs Review' + (conflicts.length ? ' (' + conflicts.length + ')' : '') + '</button>' +
         '<button type="button" class="button button-primary" data-p95-action="open-fact-dialog">Add Fact</button>' +
         '<button type="button" class="button button-secondary" data-p95-action="open-issue-dialog">Report Issue</button>' +
       '</div>' +

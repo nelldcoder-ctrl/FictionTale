@@ -163,6 +163,15 @@
       });
     });
 
+    window.addEventListener("hashchange", function () {
+      document.querySelectorAll("dialog[open]").forEach(function (dialog) {
+        if (dialog.hasAttribute("data-writing-unsaved-dialog") || dialog.hasAttribute("data-lock-dialog")) {
+          return;
+        }
+        closeDialog(dialog);
+      });
+    });
+
     if (!("closedBy" in HTMLDialogElement.prototype)) {
       const outside = function (event, dialog) {
         const rect = dialog.getBoundingClientRect();
@@ -623,14 +632,57 @@
 
     const CHANGELOG_ENTRIES = [
       {
+        version: "Version 2.3.0",
+        date: "December 26, 2026",
+        sections: [
+          {
+            heading: "Changes",
+            items: [
+              "Continue Writing opens the Writing Workspace directly at the last edited chapter (or first chapter if none recorded); Story Details hides the Story Library header.",
+              "Consistent labels: Characters, World Building, Chapter (instead of Section in the Writing Workspace), and Active Stories.",
+              "Phone editor: chapter drawer now has a visible close button and auto-closes when a chapter is selected; Undo and Redo stay visible outside the edge-faded scrolling toolbar with 40px+ buttons; bottom nav hides while editing.",
+              "Import story now uses a light outlined button aligned with New story; removed the inert top-right profile icon; preserved existing character and place links on story backup import.",
+              "Security & storage: moved inline head scripts to js/head-bootstrap.js, added a Content Security Policy, warned on remote image URLs during import, and requested persistent storage once after the first save.",
+              "Grouped the 11 Planning views into Outline, Ideas, and Tracking; cleaned up headers, buttons, zero counters, dark-mode Tracking cards, filter controls, view toggles, Settings scrolling tabs, and Project Overview's 2 × 2 card grid.",
+              "Fixed undefined CSS variables and missing line-clamp rules, defined shared font-size/radius tokens, aligned movable media queries, and updated service-worker cache to fictiontale-shell-v2.5.4.",
+              "Portrait and world image URL fields now add https:// for links starting with www., show clear errors for links over 2,048 characters or starting with data: instead of truncating, and open dialogs close on route changes (including browser Back) while keeping unsaved-changes warnings."
+            ]
+          }
+        ]
+      },
+      {
+        version: "Version 2.2.0",
+        date: "December 24, 2026",
+        sections: [
+          {
+            heading: "Changes",
+            items: [
+              "Export stories as PDF, Word, EPUB or Markdown.",
+              "Editing is now limited to one open tab, to stop tabs overwriting each other."
+            ]
+          }
+        ]
+      },
+      {
+        version: "Version 2.1.8",
+        date: "December 24, 2026",
+        sections: [
+          {
+            heading: "Changes",
+            items: [
+              "Story Library can export a story as a reading copy or backup file, and import a story backup as a new story."
+            ]
+          }
+        ]
+      },
+      {
         version: "Version 2.1.7",
         date: "December 24, 2026",
         sections: [
           {
             heading: "Changes",
             items: [
-              "Formatting buttons now clearly show on or off, Enter respects the tools you turned off, and the heading menu was removed.",
-              "Hardened import validation, storage write verification, editor paste sanitization, and service-worker caching."
+              "Formatting buttons now clearly show on or off, Enter respects the tools you turned off, and the heading menu was removed."
             ]
           }
         ]
@@ -655,6 +707,18 @@
             heading: "Changes",
             items: [
               "Simplified the writing workspace with a sections sidebar, quick section creation, autosave, and font and text size options."
+            ]
+          }
+        ]
+      },
+      {
+        version: "Version 0.1",
+        date: "October 27, 2026",
+        sections: [
+          {
+            heading: "Where it all began",
+            items: [
+              "Project OC Creation started."
             ]
           }
         ]
@@ -815,6 +879,7 @@ if (navigator.locks) {
     const block = function () {
       const dialog = document.createElement("dialog");
       dialog.className = "app-dialog story-create-dialog";
+      dialog.setAttribute("data-lock-dialog", "");
       dialog.innerHTML = '<div class="story-create-dialog__content"><h2 class="dialog-title">FictionTale is open in another tab</h2><p>Close the other tab, then reload this one.</p><button class="button button-primary" type="button">Reload</button></div>';
       dialog.addEventListener("cancel", function (event) { event.preventDefault(); });
       dialog.addEventListener("keydown", function (event) { if (event.key === "Escape") event.preventDefault(); });

@@ -104,6 +104,7 @@
   --color-text: var(--text-light);
   --color-muted: var(--muted-light);
   --color-accent: var(--accent-light);
+  --color-danger: #b42318;
   --color-border: var(--border-light);
   --color-border-strong: var(--border-strong-light);
   --color-focus: var(--focus-light);
@@ -166,10 +167,20 @@
 
   --font-body: Karla, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --font-display: "EB Garamond", Garamond, Georgia, "Times New Roman", serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.85rem;
+  --fs-base: 0.92rem;
+  --fs-md: 1.05rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.5rem;
   --space-page: clamp(1rem, 4vw, 3.25rem);
   --space-section: clamp(1.5rem, 3vw, 2.35rem);
   --content-width: 84rem;
+  --radius-sm: 0.5rem;
+  --radius-control: 0.65rem;
+  --radius-md: 0.75rem;
   --radius-card: 1.25rem;
+  --radius-pill: 999px;
   --transition-short: 170ms cubic-bezier(0.22, 1, 0.36, 1);
 
   @media (prefers-color-scheme: dark) {
@@ -264,6 +275,7 @@
   --color-text: var(--text-light);
   --color-muted: var(--muted-light);
   --color-accent: var(--accent-light);
+  --color-danger: #b42318;
   --color-border: var(--border-light);
   --color-border-strong: var(--border-strong-light);
   --color-focus: var(--focus-light);
@@ -1533,8 +1545,7 @@ select:focus-visible {
     overflow-x: auto;
   }
 
-  .worldbuilding-nav button,
-  .worldbuilding-view-controls button {
+  .worldbuilding-nav button {
     min-height: 44px;
     border: 0;
     border-bottom: 2px solid transparent;
@@ -1547,8 +1558,7 @@ select:focus-visible {
     cursor: pointer;
   }
 
-  .worldbuilding-nav button.is-active,
-  .worldbuilding-view-controls button.is-active {
+  .worldbuilding-nav button.is-active {
     border-bottom-color: var(--color-accent);
     color: var(--color-text);
   }
@@ -1605,14 +1615,30 @@ select:focus-visible {
   }
 
   .worldbuilding-view-controls {
-    display: flex;
-    gap: 0.35rem;
+    display: inline-flex;
+    width: fit-content;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
   }
 
   .worldbuilding-view-controls button {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-pill);
-    background: var(--color-surface);
+    min-height: 2.2rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    padding: 0.35rem 0.75rem;
+    background: transparent;
+    color: var(--color-muted);
+    font: 600 0.8rem var(--font-body);
+    cursor: pointer;
+  }
+
+  .worldbuilding-view-controls button.is-active {
+    background: var(--color-elevated);
+    color: var(--color-text);
+    box-shadow: var(--shadow-elevated);
   }
 
   .worldbuilding-card-grid {
@@ -1935,9 +1961,9 @@ select:focus-visible {
   }
 
   .place-editor-sidebar nav button.is-active {
-    border-color: var(--color-primary);
-    background: var(--color-primary);
-    color: var(--color-primary-contrast);
+    border-color: var(--color-card-cta);
+    background: var(--color-card-cta);
+    color: var(--color-card-cta-text);
   }
 
   .place-mobile-section {
@@ -2042,7 +2068,7 @@ select:focus-visible {
   .place-connection-list input {
     width: 18px;
     height: 18px;
-    accent-color: var(--color-primary);
+    accent-color: var(--color-card-cta);
   }
 
   .place-connection-list span {
@@ -2328,9 +2354,9 @@ select:focus-visible {
 }
 
 .character-development-nav button.is-active {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
+  border-color: var(--color-card-cta);
+  background: var(--color-card-cta);
+  color: var(--color-card-cta-text);
 }
 
 .development-timeline {
@@ -2443,7 +2469,7 @@ select:focus-visible {
   width: 20px;
   min-height: 20px;
   margin: 0;
-  accent-color: var(--color-primary);
+  accent-color: var(--color-card-cta);
 }
 
 .development-export-options .development-private-option {
@@ -2525,7 +2551,7 @@ select:focus-visible {
   margin-top: 0.75rem;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .character-development-header,
   .development-section-heading,
   .development-arc-heading,
@@ -2793,6 +2819,7 @@ select:focus-visible {
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .character-tag-list {
@@ -3750,11 +3777,11 @@ select:focus-visible {
   background: transparent;
   color: var(--color-accent);
   padding: 0;
-  font: 600 0.84rem var(--font-body);
+  font: 600 var(--fs-sm) var(--font-body);
   cursor: pointer;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 900px) {
   .cast-group-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4000,6 +4027,7 @@ select:focus-visible {
   font-size: 0.88rem;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .project-card-actions {
@@ -4621,27 +4649,6 @@ dialog.app-dialog::backdrop {
   pointer-events: none;
 }
 
-.workspace-avatar {
-  display: grid;
-  flex: none;
-  width: 2.6rem;
-  height: 2.6rem;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--color-card-cta);
-  color: var(--color-card-cta-text);
-}
-
-.workspace-avatar svg {
-  width: 1.45rem;
-  height: 1.45rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .workspace-overview {
   display: grid;
   gap: 1.5rem;
@@ -4992,7 +4999,7 @@ dialog.app-dialog::backdrop {
   width: 2.65rem;
   height: 2.65rem;
   place-items: center;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--ws-gold-icon);
 }
@@ -5436,12 +5443,84 @@ dialog.app-dialog::backdrop {
   display: none;
 }
 
+.story-library.is-story-details-route > .story-library-header {
+  display: none;
+}
+
 .story-library-header {
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   gap: 1.25rem;
   margin-bottom: 1.35rem;
+}
+
+.story-library-header-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+#story-import-open {
+  border-color: var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+#story-import-open:hover,
+#story-import-open:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--ws-hover);
+  color: var(--color-text);
+}
+
+.writing-chapter-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.writing-chapter-nav-head h2 {
+  margin: 0;
+}
+
+.writing-drawer-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.writing-drawer-close:hover,
+.writing-drawer-close:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--ws-hover);
+}
+
+.writing-format-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.writing-format-history {
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .story-library-eyebrow,
@@ -5771,6 +5850,7 @@ dialog.app-dialog::backdrop {
   line-height: 1.42;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .story-card-meta {
@@ -5796,8 +5876,34 @@ dialog.app-dialog::backdrop {
   margin-left: auto;
   width: 2.35rem;
   height: 2.35rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
   font-family: var(--font-body);
   font-size: 1.1rem;
+}
+
+.story-card-delete:hover,
+.story-card-delete:focus-visible {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+  background: var(--ws-hover);
+}
+
+.button-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted);
+  box-shadow: none;
+  padding-inline: 0.55rem;
+}
+
+.button-quiet:hover,
+.button-quiet:focus-visible {
+  border-color: transparent;
+  background: var(--ws-hover);
+  color: var(--color-text);
 }
 
 .story-card-grid.is-list {
@@ -7655,6 +7761,10 @@ dialog.app-dialog::backdrop {
     box-shadow: var(--shadow-elevated);
   }
 
+  .writing-drawer-close {
+    display: inline-flex;
+  }
+
   .writing-workspace[data-nav-open="true"] .writing-chapter-nav,
   .writing-workspace[data-inspector-open="true"] .writing-inspector {
     display: block;
@@ -8048,11 +8158,6 @@ dialog.app-dialog::backdrop {
     max-width: 100%;
   }
 
-  .workspace-avatar {
-    width: 2.35rem;
-    height: 2.35rem;
-  }
-
   .workspace-content {
     padding-inline: 0.9rem;
   }
@@ -8277,13 +8382,44 @@ dialog.app-dialog::backdrop {
   color: var(--color-muted);
 }
 
-.planning-nav {
+.planning-nav-shell {
+  margin-bottom: 1.25rem;
+}
+
+.planning-group-nav {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.4rem;
   border-bottom: 1px solid var(--color-border);
-  margin-bottom: 1.25rem;
-  overflow-x: auto;
+  margin-bottom: 0.5rem;
+}
+
+.planning-group-nav button {
+  flex: 1 1 0;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  padding: 0.5rem 0.65rem;
+  font: 600 0.9rem var(--font-body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.planning-group-nav button.is-active {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.planning-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.25rem;
 }
 
 .planning-nav button {
@@ -8292,9 +8428,10 @@ dialog.app-dialog::backdrop {
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--color-muted);
-  padding: 0.55rem 0.8rem;
-  font: 600 0.88rem var(--font-body);
+  padding: 0.45rem 0.7rem;
+  font: 600 0.86rem var(--font-body);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .planning-nav button.is-active {
@@ -8442,7 +8579,7 @@ dialog.app-dialog::backdrop {
 .planning-card h3,
 .planning-scene-card h3 {
   margin: 0.25rem 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-lg);
   overflow-wrap: anywhere;
 }
 
@@ -8562,7 +8699,7 @@ dialog.app-dialog::backdrop {
 .planning-what-if-card h3 {
   margin: 0.25rem 0;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--fs-lg);
   font-weight: 500;
 }
 
@@ -8596,6 +8733,40 @@ dialog.app-dialog::backdrop {
 .planning-what-if-controls {
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   align-items: end;
+  margin-bottom: 1rem;
+}
+
+.planning-what-if-controls label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.planning-what-if-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  transition: border-color var(--transition-short), background-color var(--transition-short);
+}
+
+.planning-what-if-controls select:hover,
+.planning-what-if-controls select:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+  outline: none;
+}
+
+.planning-what-if-controls option {
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
 .planning-what-if-card,
@@ -8614,7 +8785,7 @@ dialog.app-dialog::backdrop {
 .planning-relationship-node h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 
@@ -8709,7 +8880,7 @@ dialog.app-dialog::backdrop {
 .planning-timeline-event h3 {
   margin: 0.25rem 0;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--fs-lg);
   font-weight: 500;
 }
 
@@ -8762,23 +8933,31 @@ dialog.app-dialog::backdrop {
 }
 
 .planning-view-controls {
-  display: flex;
-  gap: 0.35rem;
+  display: inline-flex;
+  width: fit-content;
+  gap: 0.25rem;
+  margin: 0.35rem 0 1rem;
+  padding: 0.2rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 
 .planning-view-controls button {
-  min-height: 44px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  min-height: 2.2rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.75rem;
+  background: transparent;
   color: var(--color-muted);
-  padding: 0.55rem 0.8rem;
-  font: 600 0.88rem var(--font-body);
+  font: 600 0.8rem var(--font-body);
+  cursor: pointer;
 }
 
 .planning-view-controls button.is-active {
-  border-color: var(--color-accent);
+  background: var(--color-elevated);
   color: var(--color-text);
+  box-shadow: var(--shadow-elevated);
 }
 
 .planning-outline-summary {
@@ -8874,7 +9053,7 @@ dialog.app-dialog::backdrop {
 .planning-beat h3 {
   margin: 0.25rem 0;
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 
@@ -9044,9 +9223,9 @@ dialog.app-dialog::backdrop {
 }
 
 .entry-editor-sidebar nav button.is-active {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
+  border-color: var(--color-card-cta);
+  background: var(--color-card-cta);
+  color: var(--color-card-cta-text);
 }
 
 .entry-mobile-section {
@@ -9273,7 +9452,7 @@ dialog.app-dialog::backdrop {
 
 .worldbuilding-connection-summary strong {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: var(--fs-xl);
 }
 
 .worldbuilding-connection-summary span {
@@ -9333,7 +9512,7 @@ dialog.app-dialog::backdrop {
 .worldbuilding-resource-connections h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--fs-lg);
 }
 
 @media (max-width: 640px) {
@@ -9458,9 +9637,9 @@ dialog.app-dialog::backdrop {
 }
 
 .planning-summary-card {
-  background: var(--surface, #ffffff);
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
-  border-radius: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 0.85rem 1rem;
   display: flex;
   flex-direction: column;
@@ -9469,7 +9648,7 @@ dialog.app-dialog::backdrop {
 
 .planning-summary-label {
   font-size: 0.8rem;
-  color: var(--muted, #666);
+  color: var(--color-muted);
 }
 
 .planning-summary-value {
@@ -9479,6 +9658,7 @@ dialog.app-dialog::backdrop {
 .planning-filter-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: end;
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
@@ -9486,8 +9666,37 @@ dialog.app-dialog::backdrop {
 .planning-filter-bar label {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.85rem;
+  gap: 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.planning-filter-bar input,
+.planning-filter-bar select {
+  min-width: 10.5rem;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  transition: border-color var(--transition-short), background-color var(--transition-short);
+}
+
+.planning-filter-bar input:hover,
+.planning-filter-bar select:hover,
+.planning-filter-bar input:focus-visible,
+.planning-filter-bar select:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+  outline: none;
+}
+
+.planning-filter-bar option {
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
 .planning-goals-grid,
@@ -9501,9 +9710,9 @@ dialog.app-dialog::backdrop {
 .planning-goal-card,
 .planning-note-card,
 .planning-empty-card {
-  background: var(--surface, #ffffff);
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
-  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -9519,7 +9728,7 @@ dialog.app-dialog::backdrop {
 
 .planning-card-top h3 {
   margin: 0.25rem 0 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
   word-break: break-word;
 }
 
@@ -9533,22 +9742,22 @@ dialog.app-dialog::backdrop {
 .planning-progress-wrap {
   width: 100%;
   height: 10px;
-  background: var(--border, rgba(0, 0, 0, 0.1));
-  border-radius: 999px;
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 
 .planning-progress-bar {
   height: 100%;
-  background: var(--accent, #4f46e5);
-  border-radius: 999px;
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
   transition: width 0.2s ease;
 }
 
 .planning-goal-stats {
   display: flex;
   justify-content: space-between;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   gap: 0.5rem;
   flex-wrap: wrap;
 }
@@ -9560,9 +9769,9 @@ dialog.app-dialog::backdrop {
 }
 
 .planning-task-row {
-  background: var(--surface, #ffffff);
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
-  border-radius: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 0.85rem 1rem;
   display: flex;
   justify-content: space-between;
@@ -9584,23 +9793,23 @@ dialog.app-dialog::backdrop {
 
 .planning-badge {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.15));
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
   text-transform: capitalize;
 }
 
 .planning-muted {
-  color: var(--muted, #666);
-  font-size: 0.85rem;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
   margin: 0;
 }
 
 .planning-card-body,
 .planning-card-note {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: var(--fs-base);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -9626,9 +9835,9 @@ dialog.app-dialog::backdrop {
 .planning-entity-link {
   display: inline-block;
   padding: 0.15rem 0.5rem;
-  border-radius: 6px;
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.15));
-  color: var(--accent, #4f46e5);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  color: var(--color-accent);
   text-decoration: none;
   text-transform: capitalize;
 }
@@ -9775,7 +9984,7 @@ dialog.app-dialog::backdrop {
   border-radius: var(--ws-card-radius);
   background: var(--color-elevated);
   padding: 0.75rem 1rem;
-  font-size: 0.92rem;
+  font-size: var(--fs-base);
   font-weight: 600;
 }
 
@@ -9791,9 +10000,27 @@ dialog.app-dialog::backdrop {
   padding-bottom: 0.75rem;
 }
 
+@media (max-width: 640px) {
+  .settings-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-right: 2.25rem;
+    mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+  }
+
+  .settings-nav-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 2.5rem;
+  }
+}
+
 .settings-nav-tab {
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   padding: 0.45rem 0.95rem;
@@ -9817,7 +10044,7 @@ dialog.app-dialog::backdrop {
 .settings-section-header h2 {
   margin: 0 0 0.25rem;
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: var(--fs-xl);
   font-weight: 500;
 }
 
@@ -9863,7 +10090,7 @@ dialog.app-dialog::backdrop {
 
 .settings-card-head h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
 }
 
 .settings-scope-badge,
@@ -9872,7 +10099,7 @@ dialog.app-dialog::backdrop {
   align-items: center;
   gap: 0.35rem;
   border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.18rem 0.65rem;
   font-size: 0.76rem;
   font-weight: 700;
@@ -9895,7 +10122,7 @@ dialog.app-dialog::backdrop {
 
 .settings-choice-chip {
   border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   padding: 0.45rem 0.9rem;
@@ -9941,7 +10168,7 @@ dialog.app-dialog::backdrop {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
-  font-size: 0.92rem;
+  font-size: var(--fs-base);
   font-weight: 600;
   cursor: pointer;
 }
@@ -10002,7 +10229,7 @@ dialog.app-dialog::backdrop {
   flex-wrap: wrap;
   gap: 0.6rem;
   border: 1px solid var(--color-border);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   background: var(--color-surface);
   padding: 0.65rem 0.85rem;
 }
@@ -10355,24 +10582,20 @@ svg.nav-glyph .line { fill: none !important; stroke: currentColor !important; st
 .writing-editor-surface ul { list-style: disc; padding-left: 1.5em; }
 .writing-editor-surface ol { list-style: decimal; padding-left: 1.5em; }
 .writing-editor-surface blockquote { border-left: 3px solid var(--color-accent); padding-left: 1em; margin-left: 0; }
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .writing-toolbar-actions { width: 100%; }
   .writing-more-menu { position: fixed; inset: auto 1rem 6rem 1rem; width: auto; }
   .writing-editor-toolbar .writing-format-button { padding-inline: 0.6rem; }
 }
-.writing-heading-select { min-height: 2.25rem; max-width: 100%; border: 1px solid var(--color-accent); border-radius: 999px; padding: 0 0.6rem; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 0.8rem; }
+.writing-heading-select { min-height: 2.25rem; max-width: 100%; border: 1px solid var(--color-accent); border-radius: var(--radius-pill); padding: 0 0.6rem; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 0.8rem; }
 .writing-editor-surface h4 { font-size: 1.05em; }
 
 /* ---- 2.1.6: overview cards ---- */
 .creative-tool-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 1fr; align-content: start; gap: 0.75rem; }
-.creative-tool-card { grid-column: span 2; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 0; align-items: center; padding: 1rem; }
+.creative-tool-card { grid-column: span 3; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 0; align-items: center; padding: 1rem; }
 .creative-tool-arrow { position: static; }
 .creative-tool-icon svg.nav-glyph { width: 1.5rem; height: 1.5rem; }
-@media (max-width: 1280px) {
-  .creative-tool-card { grid-column: span 3; }
-  .creative-tool-card:last-child { grid-column: 1 / -1; }
-}
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .creative-tool-grid { grid-auto-rows: auto; }
   .creative-tool-card { grid-column: 1 / -1; }
 }
@@ -10487,21 +10710,141 @@ svg.nav-glyph .line { fill: none !important; stroke: currentColor !important; st
   }
 }
 
+@media (max-width: 640px) {
+  .writing-toolbar {
+    gap: 0.45rem;
+    padding: 0.15rem 0 0.55rem;
+  }
+
+  .writing-toolbar-context .story-back-link {
+    margin-bottom: 0.2rem;
+    min-height: 2.5rem;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .writing-toolbar-context h1 {
+    font-size: 1.25rem;
+    line-height: 1.15;
+  }
+
+  .writing-toolbar-actions {
+    width: 100%;
+    gap: 0.35rem;
+  }
+
+  .writing-toolbar-actions .button,
+  .writing-toolbar-actions .writing-more summary {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.65rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .writing-page {
+    padding: 0.85rem 0.75rem 1.25rem;
+  }
+
+  .writing-page-position {
+    margin-bottom: 0.2rem;
+  }
+
+  .writing-page h2 {
+    margin-bottom: 0.25rem;
+    font-size: 1.45rem;
+    line-height: 1.12;
+  }
+
+  .writing-rename {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .story-library-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .story-library-header-actions .button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .writing-editor-toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.35rem;
+    overflow: hidden;
+    margin: 0 0 0.65rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .writing-format-scroll {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.3rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-right: 1.75rem;
+    mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+  }
+
+  .writing-format-group {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.3rem;
+    border-left: 0;
+    padding: 0;
+  }
+
+  .writing-format-history {
+    flex: 0 0 auto;
+    padding-left: 0.35rem;
+    border-left: 1px solid var(--color-border);
+  }
+
+  .writing-editor-toolbar .writing-format-button {
+    flex: 0 0 auto;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 0.6rem;
+    white-space: nowrap;
+  }
+
+  .writing-heading-select,
+  .writing-heading-control {
+    flex: 0 0 auto;
+    min-height: 2.5rem;
+  }
+}
+
 /* B3: Compact bottom navigation dock on narrow phones */
 @media (max-width: 768px) {
   .writing-editor-surface {
     padding-bottom: max(5.5rem, calc(4.5rem + env(safe-area-inset-bottom)));
   }
 
-  body:has(.writing-editor-surface:focus) .mobile-pill-dock {
+  body:has(.writing-editor-surface:focus, .writing-editor-surface:focus-within) .mobile-pill-dock {
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transform: translateY(1rem);
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .mobile-pill-dock {
-      transition: opacity 160ms ease, transform 160ms ease;
+      transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
     }
   }
 }
@@ -10562,7 +10905,7 @@ button.changelog-trigger {
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  background: var(--color-bg);
+  background: var(--color-background);
   color: var(--color-text);
   overflow: hidden;
   animation: none !important;
@@ -10631,7 +10974,7 @@ button.changelog-trigger {
   height: 2.5rem;
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: var(--color-bg);
+  background: var(--color-background);
   color: var(--color-text);
   cursor: pointer;
 }

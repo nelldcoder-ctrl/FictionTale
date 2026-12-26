@@ -120,18 +120,18 @@
     state.loadError = "";
     parseRoute();
     if (!state.projectId) {
-      state.loadError = "Open a project to view its worldbuilding resources.";
+      state.loadError = "Open a project to view its World Building resources.";
       return;
     }
     try {
       const places = read(PLACES_KEY, []);
       const entries = read(WORLD_ENTRIES_KEY, []);
       if (!Array.isArray(places) || !Array.isArray(entries)) {
-        throw new Error("Saved worldbuilding data has an unexpected format. Existing records were left untouched.");
+        throw new Error("Saved World Building data has an unexpected format. Existing records were left untouched.");
       }
       if (places.some(function (item) { return !item || typeof item !== "object" || Array.isArray(item); }) ||
         entries.some(function (item) { return !item || typeof item !== "object" || Array.isArray(item); })) {
-        throw new Error("Saved worldbuilding data contains invalid entries. Existing records were left untouched.");
+        throw new Error("Saved World Building data contains invalid entries. Existing records were left untouched.");
       }
       state.places = places;
       state.entries = entries;
@@ -139,7 +139,7 @@
       state.characters = Array.isArray(read(CHARACTERS_KEY, [])) ? read(CHARACTERS_KEY, []) : [];
       state.connections = Array.isArray(read(CONNECTIONS_KEY, [])) ? read(CONNECTIONS_KEY, []) : [];
     } catch (error) {
-      state.loadError = error instanceof Error ? error.message : "Worldbuilding could not be loaded.";
+      state.loadError = error instanceof Error ? error.message : "World Building could not be loaded.";
     }
   }
 
@@ -188,11 +188,11 @@
     }
 
     root.innerHTML =
-      '<header class="worldbuilding-header"><div><p class="story-library-eyebrow">Creative Studio</p>' +
+      '<header class="worldbuilding-header"><div>' +
       '<h1 id="worldbuilding-title" tabindex="-1">World Building</h1>' +
-      '<p>Organize the places and ideas that make this fictional world feel coherent.</p></div>' +
+      '<p>Places, lore, and connections.</p></div>' +
       '<button class="button button-primary" type="button" data-world-action="create">' + (state.section === "places" ? "Create place" : state.section === "entries" ? "Create world entry" : "Add connection") + '</button></header>' +
-      '<nav class="worldbuilding-nav" aria-label="Worldbuilding sections">' +
+      '<nav class="worldbuilding-nav" aria-label="World Building sections">' +
       '<button type="button" data-world-section="overview" class="' + (state.section === "overview" ? "is-active" : "") + '" aria-current="' + (state.section === "overview" ? "page" : "false") + '">Connections Overview</button>' +
       '<button type="button" data-world-section="places" class="' + (state.section === "places" ? "is-active" : "") + '" aria-current="' + (state.section === "places" ? "page" : "false") + '">Places</button>' +
       '<button type="button" data-world-section="entries" class="' + (state.section === "entries" ? "is-active" : "") + '" aria-current="' + (state.section === "entries" ? "page" : "false") + '">World Entries</button>' +
@@ -324,8 +324,8 @@
             (targetRoute ? '</a>' : '</span>') + '</h3>' +
             '<p>' + escapeHtml(connection.context || "No context added.") + '</p>' +
             (connection.privateNote ? '<p class="worldbuilding-private-note">Private author note recorded</p>' : '') + '</div>' +
-            '<div class="worldbuilding-detail-actions"><button class="button button-secondary" type="button" data-world-action="edit-connection" data-connection-id="' + escapeHtml(connection.id) + '">Edit</button>' +
-            '<button class="button button-secondary" type="button" data-world-action="remove-connection" data-connection-id="' + escapeHtml(connection.id) + '">Remove</button></div></article>';
+            '<div class="worldbuilding-detail-actions"><button class="button button-quiet" type="button" data-world-action="edit-connection" data-connection-id="' + escapeHtml(connection.id) + '">Edit</button>' +
+            '<button class="button button-quiet" type="button" data-world-action="remove-connection" data-connection-id="' + escapeHtml(connection.id) + '">Remove</button></div></article>';
         }).join("") + '</div>'
         : '<section class="worldbuilding-empty"><h3>No connections found</h3><p>Add a relationship to help the project understand how its world is connected.</p>' +
         '<button class="button button-primary" type="button" data-world-action="add-connection">Add connection</button></section>') +
@@ -527,7 +527,7 @@
       '<p>' + escapeHtml(place.summary || place.description || "No description yet.") + '</p>' +
       '<p class="worldbuilding-card-count">' + stories + (stories === 1 ? " story" : " stories") + " · " + characters + (characters === 1 ? " character" : " characters") + '</p>' +
       (labels(place.tags).length ? '<div class="worldbuilding-tag-list">' + labels(place.tags).slice(0, 4).map(function (tag) { return '<span>' + escapeHtml(tag) + '</span>'; }).join("") + '</div>' : '') +
-      '<a class="button button-secondary" href="' + escapeRoute("place", place.id) + '">Open place</a></div></article>';
+      '<a class="button button-quiet" href="' + escapeRoute("place", place.id) + '">Open place</a></div></article>';
   }
 
   function renderEntries(content) {
@@ -562,7 +562,7 @@
     return '<article class="worldbuilding-card worldbuilding-entry-card"><div class="worldbuilding-card-body"><p class="worldbuilding-card-meta">' + escapeHtml(canonicalEntryCategory(entry.category || entry.type || "World Entry")) +
       '</p><h3>' + escapeHtml(entry.name || entry.title || "Unnamed entry") + '</h3><p>' + escapeHtml(entry.summary || entry.description || "No description yet.") + '</p>' +
       (labels(entry.tags).length ? '<div class="worldbuilding-tag-list">' + labels(entry.tags).slice(0, 4).map(function (tag) { return '<span>' + escapeHtml(tag) + '</span>'; }).join("") + '</div>' : '') +
-      '<a class="button button-secondary" href="' + escapeRoute("entry", entry.id) + '">Open entry</a></div></article>';
+      '<a class="button button-quiet" href="' + escapeRoute("entry", entry.id) + '">Open entry</a></div></article>';
   }
 
   function renderEmpty(kind) {
@@ -709,7 +709,7 @@
         }).join("") + '</select></label>' +
         placeTextField("place-summary", "One-line summary", record.summary, { wide: true, maxLength: 240, optional: true }) +
         placeField("place-description", "Main description", record.description, { wide: true, rows: 7, maxLength: 12000, optional: true }) +
-        '<label class="place-field place-field-wide"><span>Primary image URL <small>Optional</small></span><input id="place-image" type="text" maxlength="2048" value="' + escapeHtml(placeImage(record)) + '" placeholder="https://..."></label>' +
+        '<label class="place-field place-field-wide"><span>Primary image URL <small>Optional</small></span><input id="place-image" type="text" value="' + escapeHtml(placeImage(record)) + '" placeholder="https://..."></label>' +
         placeTextField("place-tags", "Tags", labels(record.tags).join(", "), { wide: true, maxLength: 300, optional: true }) +
         placeField("place-location-context", "Location context", record.locationContext, { wide: true, rows: 3, maxLength: 2000, optional: true })) +
       placePanel("atmosphere", "Description and Atmosphere", "Capture what the location looks, sounds, smells, and feels like.",
@@ -947,7 +947,7 @@
         entryTextField("entry-custom-category", "Custom category label", record.customCategory, { optional: true }) +
         entryTextField("entry-summary", "One-line summary", record.summary, { wide: true, maxLength: 240, optional: true }) +
         entryTextField("entry-description", "Main description", record.description, { wide: true, textarea: true, rows: 7, optional: true }) +
-        '<label class="entry-field entry-field-wide"><span>Reference image URL <small>Optional</small></span><input id="entry-image" type="text" maxlength="2048" value="' + escapeHtml(entryImage(record)) + '" placeholder="https://..."></label>' +
+        '<label class="entry-field entry-field-wide"><span>Reference image URL <small>Optional</small></span><input id="entry-image" type="text" value="' + escapeHtml(entryImage(record)) + '" placeholder="https://..."></label>' +
         entryTextField("entry-tags", "Tags", labels(record.tags).join(", "), { wide: true, optional: true })) +
       entryPanel("lore", "Description and Lore", "Detailed world information and contextual explanations.",
         entryTextField("entry-detailed-lore", "Detailed lore", record.detailedLore || record.lore, { wide: true, textarea: true, rows: 10, optional: true }) +
@@ -993,8 +993,17 @@
     const category = get("entry-category");
     if (!name) { showEntryError("Enter an entry name."); return; }
     if (!category) { showEntryError("Choose a category."); return; }
-    const image = get("entry-image");
-    if (image) {
+    const rawImage = get("entry-image");
+    const image = /^www\./i.test(rawImage) ? "https://" + rawImage : rawImage;
+    if (image && image !== entryImage(record)) {
+      if (/^data:/i.test(image)) {
+        showEntryError("Data image links (starting with \"data:\") are not supported here. Paste an http:// or https:// image URL instead.");
+        return;
+      }
+      if (image.length > 2048) {
+        showEntryError("This image link is too long (maximum 2,048 characters). Use a shorter http:// or https:// URL.");
+        return;
+      }
       try {
         const url = new URL(image, location.href);
         if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Invalid");
@@ -1110,7 +1119,7 @@
       '<label>Place type<select id="worldbuilding-resource-kind"><option value="">Choose a type</option>' + placeTypes().map(function (type) { return '<option value="' + escapeHtml(type) + '">' + escapeHtml(type) + '</option>'; }).join("") + '</select></label>' +
       '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200" placeholder="What is this place known for?"></textarea></label>' +
       '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" placeholder="Separate tags with commas"></label>' +
-      '<label>Cover image URL<input id="worldbuilding-resource-image" maxlength="2048" placeholder="https://..."></label>'
+      '<label>Cover image URL<input id="worldbuilding-resource-image" placeholder="https://..."></label>'
       : '<label>Entry name<input id="worldbuilding-resource-name" required maxlength="160" placeholder="For example, The Tide Council"></label>' +
       '<label>Category<select id="worldbuilding-resource-kind" required><option value="">Choose a category</option>' + entryCategories().map(function (category) { return '<option value="' + escapeHtml(category) + '">' + escapeHtml(category) + '</option>'; }).join("") + '</select></label>' +
       '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200" placeholder="Describe this part of the world."></textarea></label>' +
@@ -1135,7 +1144,7 @@
       '<label>Place type<select id="worldbuilding-resource-kind"><option value="">Choose a type</option>' + placeTypes().map(function (type) { return '<option value="' + escapeHtml(type) + '"' + ((record.kind || record.type || "") === type ? " selected" : "") + '>' + escapeHtml(type) + '</option>'; }).join("") + '</select></label>' +
       '<label>Short description<textarea id="worldbuilding-resource-description" rows="3" maxlength="1200">' + escapeHtml(record.summary || record.description || "") + '</textarea></label>' +
       '<label>Tags<input id="worldbuilding-resource-tags" maxlength="300" value="' + escapeHtml(labels(record.tags).join(", ")) + '"></label>' +
-      '<label>Cover image URL<input id="worldbuilding-resource-image" maxlength="2048" value="' + escapeHtml(placeImage(record)) + '" placeholder="https://..."></label>'
+      '<label>Cover image URL<input id="worldbuilding-resource-image" value="' + escapeHtml(placeImage(record)) + '" placeholder="https://..."></label>'
       : '<label>Entry name<input id="worldbuilding-resource-name" required maxlength="160" value="' + escapeHtml(record.name || record.title || "") + '"></label>' +
       '<label>Category<select id="worldbuilding-resource-kind" required><option value="">Choose a category</option>' +
       Array.from(new Set(entryCategories().concat(record.category || record.type ? [record.category || record.type] : []))).map(function (category) {
@@ -1166,13 +1175,22 @@
       if (error) { error.textContent = "Enter a place name."; error.hidden = false; }
       return;
     }
-    const image = get("place-image");
-    if (image) {
+    const rawImage = get("place-image");
+    const image = /^www\./i.test(rawImage) ? "https://" + rawImage : rawImage;
+    if (image && image !== placeImage(record)) {
+      const formError = root.querySelector("#place-form-error");
+      if (/^data:/i.test(image)) {
+        if (formError) { formError.textContent = "Data image links (starting with \"data:\") are not supported here. Paste an http:// or https:// image URL instead."; formError.hidden = false; }
+        return;
+      }
+      if (image.length > 2048) {
+        if (formError) { formError.textContent = "This image link is too long (maximum 2,048 characters). Use a shorter http:// or https:// URL."; formError.hidden = false; }
+        return;
+      }
       try {
         const url = new URL(image, location.href);
         if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Invalid");
       } catch (error) {
-        const formError = root.querySelector("#place-form-error");
         if (formError) { formError.textContent = "Use an http or https image URL."; formError.hidden = false; }
         return;
       }
@@ -1267,8 +1285,18 @@
     const now = new Date().toISOString();
     let updated;
     if (kind === "place") {
-      const image = root.querySelector("#worldbuilding-resource-image").value.trim();
-      if (image) {
+      const rawImage = root.querySelector("#worldbuilding-resource-image").value.trim();
+      const image = /^www\./i.test(rawImage) ? "https://" + rawImage : rawImage;
+      const current = state.places.find(function (place) { return place.id === editingId; });
+      if (image && !(current && image === placeImage(current))) {
+        if (/^data:/i.test(image)) {
+          showCreateError("Data image links (starting with \"data:\") are not supported here. Paste an http:// or https:// image URL instead.");
+          return;
+        }
+        if (image.length > 2048) {
+          showCreateError("This image link is too long (maximum 2,048 characters). Use a shorter http:// or https:// URL.");
+          return;
+        }
         try {
           const url = new URL(image, location.href);
           if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Invalid");
@@ -1319,7 +1347,7 @@
 
   function persist(key, value) {
     if (write(key, value)) return true;
-    showCreateError("Browser storage rejected the save. Existing worldbuilding data was left unchanged.");
+    showCreateError("Browser storage rejected the save. Existing World Building data was left unchanged.");
     return false;
   }
 
