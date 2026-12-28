@@ -1,2 +1,3 @@
-# Ignore every folder (and everything inside them)
-/fictiontale/
+*.log
+node_modules/
+.env
