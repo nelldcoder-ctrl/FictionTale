@@ -6,7 +6,7 @@ js/extras.js
 js/file-storage.js
 js/head-bootstrap.js
 js/image-frame.js
-js/image.upload.js
+js/image-upload.js
 js/planning.js
 js/project-library.js
 js/project-overview.js
@@ -18,3 +18,11 @@ js/story-export.js
 js/story-library.js
 js/world-export.js
 js/worldbuilding.js
+index.html
+manifest.webmanifest
+serviceworker.js
+style.css
+tutorial/creativestudio-detailed-guide.md
+tutorial/creativestudio-quick-start.md
+changelogs.md
+design-system-reference.md
