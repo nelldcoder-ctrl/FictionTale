@@ -1,0 +1,5 @@
+# Ignore specific files
+.index.html
+.style.css
+.service-worker.js
+.manifest.webmanifest
