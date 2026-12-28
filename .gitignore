@@ -1,6 +1,8 @@
-*.log
-node_modules/
+# Ignore all folders
+*/Fictiontale
+*/assets
+js/app-version.js
+
+# Ignore .env files
 .env
-tests/features.test.js
-tests/security-and-storage.test.js
-tests/storage-failure-harness.html
+.env.*
