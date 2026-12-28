@@ -4,24 +4,7 @@ base/style.css
 base/manifest.webmanifest
 base/service-worker.js
 
-#js
+# js
+js/*.js
 js/app-version.js
 js/script.js
-js/settings.js
-js/story-export.js
-js/story-library.js
-js/world-export.js
-js/worldbuilding.js
-js/character-development.js
-js/character-management.js
-js/drag.js
-js/extra.js
-js/file-storage.js
-js/head-bootstrap.js
-js/image-frame.js
-js/image-upload.js
-js/planning.js
-js/project-library.js
-js/project-overview.js
-js/qol.js
-js/pwa-install.js
