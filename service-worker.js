@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "fictiontale-shell-v2.5.38";
+const CACHE_NAME = "fictiontale-shell-v2.6.0";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -44,6 +44,10 @@ const APP_SHELL = [
 const APP_SHELL_PATHS = new Set(APP_SHELL.map(function (path) {
   return new URL(path, self.location.href).pathname;
 }));
+// Only these addresses may refresh the offline copy of the app page.
+const APP_PAGE_PATHS = new Set(["./", "./index.html"].map(function (path) {
+  return new URL(path, self.location.href).pathname;
+}));
 const STATIC_ASSET_PREFIXES = [
   new URL("./assets/", self.location.href).pathname,
   new URL("./fonts/", self.location.href).pathname,
@@ -66,7 +70,10 @@ function isCacheableResponse(response) {
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE_NAME).then(function (cache) {
-    return cache.addAll(APP_SHELL);
+    // Skip the browser's HTTP cache so a new release never mixes in old files.
+    return cache.addAll(APP_SHELL.map(function (path) {
+      return new Request(path, { cache: "reload" });
+    }));
   }).then(function () {
     return self.skipWaiting();
   }));
@@ -89,7 +96,7 @@ self.addEventListener("fetch", function (event) {
 
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then(function (response) {
-      if (isCacheableResponse(response)) {
+      if (APP_PAGE_PATHS.has(url.pathname) && isCacheableResponse(response)) {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(function (cache) { cache.put("./index.html", copy); });
       }

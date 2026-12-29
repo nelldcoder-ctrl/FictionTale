@@ -11264,3 +11264,11 @@ select:not([multiple]):not([size]):not(#workspace-project-select):focus-visible 
   select:not(#workspace-project-select) option:checked { font-weight: 700; }
 }
 .accordion-list .accordion-item summary:hover { background: transparent; }
+
+/* ---- 2.6.0: card actions, empty pictures ---- */
+.worldbuilding-card-grid:not(.is-list) .worldbuilding-card-media:has(> .worldbuilding-card-fallback:not([hidden])) { min-height: 5rem; }
+@media (max-width: 640px) {
+  .character-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .character-card-actions .button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .character-card-actions .button { border: 1px solid var(--color-border); }
+}

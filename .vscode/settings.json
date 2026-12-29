@@ -1,0 +1,9 @@
+{
+  "files.exclude": {
+    "assets": true,
+    "content": true,
+    "fonts": true,
+    "tests": true,
+    "service-worker.js": true
+  }
+}

@@ -75,8 +75,10 @@
       '<li class="activity-empty">Your writing and edits will appear here.</li>';
     document.querySelector("#backup-reminder")?.remove();
     const history = window.FictionTaleSettings?.getBackupHistory?.();
-    if (location.hash !== "#project-overview" || dismissed || !list.length || !backupDue(history, Date.now(),
-      library().getProjects().find((p) => p.id === library().getActiveProjectId())?.name)) return;
+    const project = library().getProjects().find((p) => p.id === library().getActiveProjectId());
+    // Wait for the user's own edits: a fresh sample copy or import has nothing new to back up.
+    const edited = list.some((r) => Date.parse(r.at) > Date.parse(project?.createdAt) + 60000);
+    if (location.hash !== "#project-overview" || dismissed || !edited || !backupDue(history, Date.now(), project?.name)) return;
     // Once per calendar day on this device; re-renders during the same visit keep it.
     const today = new Date().toDateString();
     try {

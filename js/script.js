@@ -677,6 +677,7 @@
     if (!trigger || !dialog || !body || !closeBtn) return;
 
     const CHANGELOG_ENTRIES = [
+      { version: "Version 2.6.0", date: "December 29, 2026", sections: [{ heading: "Changes", items: ["Book series, Research board and Tags on Project Overview.", "Story templates, character and place templates, and a relationship graph.", "Master Timeline plotlines and filtering, and Scene Cards grouped by act.", "Chapter mentions and connections on place and entry pages, and wider Jump to search.", "New dropdown styles, page fades and smoother mobile navigation.", "The backup reminder waits for your edits and shows at most once a day.", "Fixes for updates, the offline copy, page flicker, light mode buttons and small phones."] }] },
       { version: "Version 2.5.0", date: "December 28, 2026", sections: [{ heading: "Changes", items: ["Drag to reorder chapters and to move characters between groups.", "Upload pictures from your device, then zoom and position them.", "Search stories, chapters, characters, places and world entries from Jump to (Ctrl+K).", "Writing Workspace improvements: toolbar stays in view, find and replace, and word counts."] }] },
       {
         version: "Version 2.4.0",

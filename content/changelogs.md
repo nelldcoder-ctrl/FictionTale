@@ -1,7 +1,10 @@
 # FictionTale Changelog
 
-## Unreleased
+## Version 2.6.0 — December 29, 2026
 
+- The backup reminder waits until you have edited something.
+- Tidier character card buttons on phones and shorter empty picture boxes.
+- Fixed: updates fetch fresh files, and opening another file on the site no longer replaces the offline copy of the app.
 - Book series can be edited and have a logline and description.
 - New dropdown and landing page section styles; smoother mobile navigation dragging.
 - Fixed: page flicker, Overview buttons in light mode, writing buttons on small phones, and the backup alert now shows once a day.

@@ -492,7 +492,7 @@ async function test(name, fn) {
       fetch: async () => { throw new Error("offline"); },
       caches: {
         open: async () => ({ addAll: async () => {}, put: async () => {} }),
-        keys: async () => ["fictiontale-shell-v2.1.8", "fictiontale-shell-v2.5.38", "other-app-cache-v1"],
+        keys: async () => ["fictiontale-shell-v2.1.8", "fictiontale-shell-v2.6.0", "other-app-cache-v1"],
         delete: async (k) => { deletedCaches.push(k); return true; },
         match: async (req) => matched.get(req) || null,
       },
