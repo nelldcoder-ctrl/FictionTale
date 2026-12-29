@@ -16,8 +16,9 @@
 
   function addPicker(nameId) {
     const name = document.getElementById(nameId);
-    if (!name || name.value || !name.form || name.form.querySelector(".template-picker")) return;
     const prefix = nameId.split("-")[0] + "-";
+    const main = document.getElementById(prefix + (prefix === "place-" ? "atmosphere" : "strengths"));
+    if (!name || !main || main.value || !name.form || name.form.querySelector(".template-picker")) return;
     const label = document.createElement("label");
     label.className = "template-picker " + prefix + "field " + prefix + "field-wide";
     label.innerHTML = "<span>Start from a template <small>Optional</small></span><select><option value=\"\">Blank</option>" +

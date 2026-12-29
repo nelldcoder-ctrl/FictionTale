@@ -12,6 +12,7 @@
     "FictionTales.stories.v1",
     "FictionTales.story-drafts.v1",
     "FictionTales.writing-recovery.v1",
+    "FictionTales.research.v1",
     "FictionTales.book-series.v1",
     "FictionTales.recently-deleted.v1",
     "FictionTales.writing-goals.v1",
@@ -715,6 +716,7 @@
   const ARRAY_DATA_KEYS = new Set([
     "FictionTales.characters.v1",
     "FictionTales.stories.v1",
+    "FictionTales.research.v1",
     "FictionTales.book-series.v1",
     "FictionTales.recently-deleted.v1",
     "FictionTales.cast-groups.v1",

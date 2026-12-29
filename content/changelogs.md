@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Pages and pop-up windows open with a short fade, which is off when reduced motion is set.
+- Project Overview now has Book series, Research board and Tags.
+- Fixed: the Project Library and Jump to buttons now have screen reader names on phones.
+- Fixed: chapter mentions and connections now show on the place and entry pages, and the date note shows on timeline cards.
+- Fixed: the template choice now appears when editing a new place.
+- Planning Prompts has a Random idea button that fills a new prompt for you to edit or discard.
 - New characters and places can start from a template. Only empty fields are filled.
 - Master Timeline: plotlines, filtering by character or plotline, Duplicate, and a note when an end date is before its start.
 - Character profiles list the chapters, places, timeline events and scenes that include them.

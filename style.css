@@ -11195,3 +11195,19 @@ body.is-dragging { cursor: grabbing; }
 
 .character-appearances { margin-top: 1.5rem; }
 .character-appearances h4 { margin: 1rem 0 .25rem; }
+
+.collections-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.collections-dialog { width: min(46rem, 94vw); max-height: 88vh; padding: 1.25rem; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: inherit; }
+.collections-dialog::backdrop { background: rgb(0 0 0 / .5); }
+.collections-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.collections-dialog label { display: block; margin: .5rem 0; }
+.collections-dialog input, .collections-dialog textarea, .collections-dialog select { display: block; width: 100%; padding: .5rem; font: inherit; color: inherit; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.collections-dialog a { color: inherit; }
+.research-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: .75rem; }
+.research-grid article { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: .75rem; overflow-wrap: anywhere; }
+.tag-cloud { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tag-cloud [aria-pressed="true"] { outline: 2px solid currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: ftPageFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+}

@@ -8,6 +8,7 @@
     "FictionTales.stories.v1",
     "FictionTales.story-drafts.v1",
     "FictionTales.writing-recovery.v1",
+    "FictionTales.research.v1",
     "FictionTales.book-series.v1",
     "FictionTales.places.v1",
     "FictionTales.world-entries.v1",

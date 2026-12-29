@@ -658,6 +658,7 @@
         '<button class="button button-secondary" type="button" data-world-action="entry-archive" data-entry-id="' + escapeHtml(record.id) + '">Archive</button>') +
       '</div>' +
       '</div></article>' +
+      renderResourceConnections(isPlace ? "place" : "entry", record.id) +
       '<dialog class="worldbuilding-dialog" id="worldbuilding-create-dialog"><form id="worldbuilding-create-form">' +
       '<div class="worldbuilding-dialog-heading"><p class="story-library-eyebrow" id="worldbuilding-create-eyebrow">World resource</p><h2 id="worldbuilding-create-title">Edit resource</h2></div>' +
       '<div id="worldbuilding-create-fields"></div><p class="worldbuilding-form-error" id="worldbuilding-create-error" role="alert" hidden></p>' +
@@ -708,7 +709,7 @@
       '<div class="place-detail-actions"><button class="button button-secondary" type="button" data-world-action="export-one">Export</button><button class="button button-primary" type="button" data-world-action="place-edit" data-place-id="' + escapeHtml(record.id) + '">Edit place</button>' +
       '<button class="button button-secondary" type="button" data-world-action="place-preview" data-place-id="' + escapeHtml(record.id) + '">Preview</button>' +
       '<button class="button button-secondary" type="button" data-world-action="place-archive" data-place-id="' + escapeHtml(record.id) + '">Archive</button><button class="button button-secondary" type="button" data-duplicate-id="' + escapeHtml(record.id) + '">Duplicate</button></div>' +
-      '</div></article>';
+      '</div></article>' + renderResourceConnections("place", record.id);
   }
 
   function renderPlaceEditor(record) {

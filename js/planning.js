@@ -887,7 +887,8 @@
   function timelineEventCard(event, visual) {
     const dateLabel = timelineEventDate(event);
     return '<li class="planning-timeline-event"><article><span class="planning-card-meta">' + escapeHtml(dateLabel) + ' · ' + escapeHtml(event.category || "Other") + '</span>' +
-      '<h3>' + escapeHtml(event.title || "Untitled event") + '</h3><p>' + escapeHtml(event.summary || "No summary.") + '</p>' +
+      '<h3>' + escapeHtml(event.title || "Untitled event") + '</h3><p>' + escapeHtml(event.summary || "No summary.") + '</p>' + dateWarning(event) +
+      (event.plotline ? '<p>Plotline: ' + escapeHtml(event.plotline) + '</p>' : '') +
       '<div class="planning-card-actions"><button class="button button-secondary" type="button" data-planning-action="edit-timeline-event" data-event-id="' + escapeHtml(event.id) + '">View and edit</button>' +
       '<button class="button button-secondary" type="button" data-planning-action="duplicate-timeline-event" data-event-id="' + escapeHtml(event.id) + '">Duplicate</button>' +
       '<button class="button button-secondary" type="button" data-planning-action="delete-timeline-event" data-event-id="' + escapeHtml(event.id) + '">Delete</button></div></article></li>';
@@ -1022,7 +1023,8 @@
     const categories = Array.from(new Set(all.map(function (prompt) { return prompt.category; }).filter(Boolean))).sort();
     content.innerHTML =
       '<div class="planning-section-heading"><div><p class="story-library-eyebrow">Planning tools</p><h2>Planning Prompts</h2><p>Questions and creative prompts that help shape a story.</p></div>' +
-        '<button class="button button-primary" type="button" data-planning-action="create-prompt">Create prompt</button></div>' +
+        '<button class="button button-primary" type="button" data-planning-action="create-prompt">Create prompt</button>' +
+        '<button class="button button-secondary" type="button" data-planning-action="random-prompt">Random idea</button></div>' +
       '<div class="planning-controls">' +
         '<label><span class="visually-hidden">Search prompts</span><input id="planning-prompt-search" type="search" placeholder="Search prompts..." value="' + escapeHtml(state.promptQuery) + '"></label>' +
         '<label><span class="visually-hidden">Filter prompt category</span><select id="planning-prompt-category"><option value="">All categories</option>' +
@@ -1088,6 +1090,29 @@
             '<button class="button button-secondary" type="button" data-planning-action="delete-scene" data-card-id="' + escapeHtml(card.id) + '">Delete</button></div></li>';
       }).join("") + '</ol>' :
       '<section class="planning-empty"><h3>No scene cards found</h3><p>Create a lightweight scene idea for your planning notes.</p><button class="button button-primary" type="button" data-planning-action="create-scene">Create scene card</button></section>');
+  }
+
+  // Fills the new-prompt form. Nothing is saved until the writer saves it.
+  const IDEAS = [
+    ["A secret surfaces", "Someone learns what your main character hoped would stay hidden. Who tells them, and why now?"],
+    ["The wrong ally", "Your character can only succeed with help from a person they distrust. What is the price?"],
+    ["A rule breaks", "Something everyone in your world takes for granted stops working. Who notices first?"],
+    ["Two promises", "Keeping one promise means breaking another. Which does your character choose?"],
+    ["Return home", "Your character goes back to a familiar place that has changed. What is missing?"],
+    ["The quiet scene", "Two characters wait for something together. What do they avoid saying?"],
+    ["Getting it wrong", "Your character is certain about someone and mistaken. What did they overlook?"],
+    ["An object with history", "A small possession turns out to matter. Who owned it before?"],
+    ["The other side", "Retell a key moment from the point of view of the person opposing your character."],
+    ["One hour left", "A deadline moves much closer. What gets abandoned?"]
+  ];
+  let lastIdea = -1;
+  function openRandomPrompt() {
+    let next = Math.floor(Math.random() * (IDEAS.length - 1));
+    if (next >= lastIdea && lastIdea >= 0) next += 1;
+    lastIdea = next;
+    openPromptEditor(null);
+    root.querySelector("#planning-prompt-name").value = IDEAS[next][0];
+    root.querySelector("#planning-prompt-content").value = IDEAS[next][1];
   }
 
   function openPromptEditor(prompt) {
@@ -1512,6 +1537,7 @@
     if (name === "save-what-if") saveWhatIfPrompt(action.dataset.prompt);
     if (name === "edit-timeline-event") openTimelineEditor((state.planning.events || []).find(function (event) { return event.id === action.dataset.eventId; }));
     if (name === "delete-timeline-event") deleteTimelineEvent(action.dataset.eventId);
+    if (name === "random-prompt") openRandomPrompt();
     if (name === "duplicate-timeline-event") duplicateTimelineEvent(action.dataset.eventId);
     if (name === "close-timeline-event") root.querySelector("#planning-timeline-event-dialog")?.close();
     if (name === "open-timeline") {
