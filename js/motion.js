@@ -2,20 +2,17 @@
 (function () {
   "use strict";
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Moving between sections already animates. This covers tabs inside one section, which did not.
   let last = location.hash;
-  function play() {
-    if (calm.matches) return;
-    const main = document.querySelector("#project-library:not([hidden])");
-    const panels = main ? [main] : [...document.querySelectorAll("main section[id], main div[id$='-workspace']")]
-      .filter((el) => el.getClientRects().length && !el.parentElement.closest("section[id], div[id$='-workspace']"));
-    panels.forEach((el) => el.animate(
-      [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
-      { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }));
-  }
-  // Two frames let the router show the new page first.
   window.addEventListener("hashchange", () => {
-    if (location.hash === last) return;
+    const before = last.split("/")[0];
     last = location.hash;
-    requestAnimationFrame(() => requestAnimationFrame(play));
+    if (calm.matches || before !== last.split("/")[0]) return;
+    requestAnimationFrame(() => {
+      document.querySelectorAll("#planning-content, #character-management-content, #worldbuilding-content").forEach((el) => {
+        if (el.getClientRects().length) el.animate([{ opacity: 0.4, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+          { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      });
+    });
   });
 })();

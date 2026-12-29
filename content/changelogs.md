@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Book series can be edited and have a logline and description.
+- New dropdown and landing page section styles; smoother mobile navigation dragging.
+- Fixed: page flicker, Overview buttons in light mode, writing buttons on small phones, and the backup alert now shows once a day.
 - Pages and pop-up windows open with a short fade, which is off when reduced motion is set.
 - Project Overview now has Book series, Research board and Tags.
 - Fixed: the Project Library and Jump to buttons now have screen reader names on phones.

@@ -65,6 +65,7 @@
   }
 
   let dismissed = false;
+  let alertShowing = false;
   function renderOverview(container) {
     const list = records(load());
     container.innerHTML = activity(list).map((r) =>
@@ -76,6 +77,13 @@
     const history = window.FictionTaleSettings?.getBackupHistory?.();
     if (location.hash !== "#project-overview" || dismissed || !list.length || !backupDue(history, Date.now(),
       library().getProjects().find((p) => p.id === library().getActiveProjectId())?.name)) return;
+    // Once per calendar day on this device; re-renders during the same visit keep it.
+    const today = new Date().toDateString();
+    try {
+      if (!alertShowing && localStorage.getItem("FictionTales.backup-alert-day.v1") === today) return;
+      localStorage.setItem("FictionTales.backup-alert-day.v1", today);
+    } catch (error) { /* without storage, "Later" still hides it */ }
+    alertShowing = true;
     const note = document.createElement("div");
     note.id = "backup-reminder";
     note.setAttribute("role", "status");
@@ -137,7 +145,7 @@
   window.addEventListener("hashchange", () => document.querySelector("#reference-panel")?.close());
   // The alert floats, so remove it when leaving the Overview.
   window.addEventListener("hashchange", () => {
-    if (location.hash !== "#project-overview") document.querySelector("#backup-reminder")?.remove();
+    if (location.hash !== "#project-overview") { alertShowing = false; document.querySelector("#backup-reminder")?.remove(); }
   });
   window.FictionTaleExtras = { renderOverview };
 })();

@@ -429,17 +429,7 @@
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const shouldAnimate = animatePanel !== false && !reducedMotion;
 
-    if (shouldAnimate && leavingPanel && targetPanel && leavingPanel !== targetPanel) {
-      leavingPanel.classList.remove("is-page-entering");
-      leavingPanel.classList.add("is-page-leaving");
-      panelTransitionTimer = window.setTimeout(function () {
-        if (token !== panelTransitionToken) return;
-        panelTransitionTimer = 0;
-        showTargetPanel(true);
-      }, 110);
-      return;
-    }
-
+    // The new panel animates in on its own; fading the old one out first caused a blank flash.
     showTargetPanel(shouldAnimate && leavingPanel !== targetPanel);
   }
 

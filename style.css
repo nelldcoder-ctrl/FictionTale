@@ -9499,8 +9499,8 @@ dialog.app-dialog::backdrop {
    ========================================================================== */
 @keyframes ftPageFadeIn {
   from {
-    opacity: 0;
-    transform: translateY(4px);
+    opacity: 0.35;
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -9543,7 +9543,7 @@ dialog.app-dialog::backdrop {
   }
 
   .is-page-entering {
-    animation: ftPageFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: ftPageFadeIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
     will-change: opacity, transform;
   }
 }
@@ -11211,3 +11211,56 @@ body.is-dragging { cursor: grabbing; }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: ftPageFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1); }
 }
+
+/* Project Overview buttons sit on the dark hero in both themes */
+.collections-buttons .button { margin: 0; min-height: 2.5rem; color: #fff3de; background: rgb(255 255 255 / .1); border: 1px solid rgb(244 195 40 / .45); }
+.collections-buttons .button:hover { color: #09164f; background: #f4c328; }
+
+/* Writing toolbar wraps instead of squeezing labels into each other */
+@media (max-width: 760px) {
+  .writing-toolbar-actions .button { flex: 1 1 auto; min-width: max-content; white-space: nowrap; }
+}
+
+/* Mobile navigation gesture */
+.mobile-pill-track, .mobile-pill-item { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; }
+#mobile-pill-app .mobile-pill-track.is-following::before,
+#mobile-pill-workspace .mobile-pill-track.is-following::before {
+  left: var(--drag-x) !important; right: auto !important; width: var(--drag-w) !important;
+  transition: transform 160ms ease !important; transform: scale(1.08, 1.14);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-pill-item .mobile-pill-icon { transition: transform 260ms cubic-bezier(.34, 1.56, .64, 1); }
+  .mobile-pill-item.is-drag-target .mobile-pill-icon { transform: translateY(-3px) scale(1.18); }
+}
+
+/* Landing page sections */
+.accordion-list .accordion-item { border: 1px solid var(--color-border); border-radius: 1rem; background: var(--color-surface); margin-bottom: .75rem; padding-inline: 1rem; overflow: hidden; }
+.accordion-list .accordion-item:hover, .accordion-list .accordion-item[open] { border-color: #c89b10; box-shadow: 0 8px 24px -14px rgb(9 22 79 / .4); }
+.accordion-list .accordion-item summary { min-height: 3.5rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .accordion-list .accordion-item { interpolate-size: allow-keywords; transition: border-color .2s, box-shadow .2s; }
+  .accordion-list .accordion-item::details-content { block-size: 0; overflow: clip; transition: block-size .3s ease, content-visibility .3s allow-discrete; }
+  .accordion-list .accordion-item[open]::details-content { block-size: auto; }
+}
+
+/* One dropdown style everywhere */
+select:not([multiple]):not([size]):not(#workspace-project-select) {
+  appearance: none !important; -webkit-appearance: none !important; cursor: pointer;
+  min-height: 2.75rem; padding-right: 2.5rem !important; border-radius: .85rem !important; border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c89b10' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right .85rem center !important; background-size: 1rem !important;
+}
+select:not([multiple]):not([size]):not(#workspace-project-select):hover { border-color: #c89b10; }
+select:not([multiple]):not([size]):not(#workspace-project-select):focus-visible { outline: 2px solid #c89b10; outline-offset: 2px; }
+/* Browsers that can style the opened list get the same look there; others keep their own list */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]):not(#workspace-project-select), select:not([multiple]):not([size]):not(#workspace-project-select)::picker(select) { appearance: base-select !important; }
+  select:not([multiple]):not([size]):not(#workspace-project-select) { background-image: none !important; padding-right: .85rem !important; align-items: center; }
+  select:not(#workspace-project-select)::picker-icon { content: "▾"; color: #c89b10; margin-inline-start: auto; }
+  select:not(#workspace-project-select)::picker(select) { border: 1px solid var(--color-border); border-radius: .85rem; background: var(--color-surface); padding: .35rem; margin-block: .25rem; box-shadow: 0 16px 32px -16px rgb(0 0 0 / .45); max-height: min(20rem, 60vh); }
+  select:not(#workspace-project-select) option { padding: .6rem .75rem; border-radius: .55rem; }
+  select:not(#workspace-project-select) option:hover, select:not(#workspace-project-select) option:focus { background: rgb(200 155 16 / .18); }
+  select:not(#workspace-project-select) option:checked { font-weight: 700; }
+}
+.accordion-list .accordion-item summary:hover { background: transparent; }

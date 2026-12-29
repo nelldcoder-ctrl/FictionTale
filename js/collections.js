@@ -19,19 +19,27 @@
   // Series saved before books could be listed only name their books on events.
   const booksOf = (s) => (Array.isArray(s.storyIds) ? s.storyIds : [...new Set(arr(s.events).map((e) => e.bookId).filter(Boolean))]);
 
+  function seriesForm() {
+    const item = read("book-series").find((s) => s.id === editing) || {};
+    return '<form data-form="series"><label>Series name <input name="name" required maxlength="120" value="' + esc(item.name) + '"></label>' +
+      '<label>Logline <input name="logline" maxlength="240" value="' + esc(item.logline) + '" placeholder="The series in one sentence"></label>' +
+      '<label>Description <textarea name="summary" rows="3" maxlength="3000">' + esc(item.summary) + "</textarea></label>" +
+      '<button class="button button-primary" type="submit">' + (item.id ? "Save changes" : "Create series") + "</button> " +
+      (item.id ? button("cancel", "", "Cancel") : "") + "</form>";
+  }
+
   function seriesView() {
     const stories = read("stories");
     const title = (id) => (stories.find((s) => s.id === id) || {}).title || "Untitled story";
-    return "<p>Put the books of a series in reading order. Each book is a story in this project, so they share its characters and world.</p>" +
-      '<form data-form="series"><label>New series name <input name="name" required maxlength="120"></label><button class="button button-primary" type="submit">Create series</button></form>' +
+    return "<p>Put the books of a series in reading order. Each book is a story in this project, so they share its characters and world.</p>" + seriesForm() +
       read("book-series").map((s) => {
         const books = booksOf(s).filter((id) => stories.some((x) => x.id === id));
         const rest = stories.filter((x) => !books.includes(x.id));
-        return "<section><h3>" + esc(s.name || "Untitled series") + "</h3>" + (s.summary ? "<p>" + esc(s.summary) + "</p>" : "") + "<ol>" +
+        return "<section><h3>" + esc(s.name || "Untitled series") + "</h3>" + (s.logline ? "<p><em>" + esc(s.logline) + "</em></p>" : "") + (s.summary ? "<p>" + esc(s.summary) + "</p>" : "") + "<ol>" +
           books.map((id, i) => '<li><a href="#project-stories/' + encodeURIComponent(id) + '">' + esc(title(id)) + "</a> " +
             (i ? button("up", s.id, "Move up", ' data-book="' + esc(id) + '"') : "") + button("drop", s.id, "Remove", ' data-book="' + esc(id) + '"') + "</li>").join("") + "</ol>" +
           (rest.length ? '<label>Add a book <select data-add="' + esc(s.id) + '"><option value="">Choose a story</option>' + rest.map((x) => '<option value="' + esc(x.id) + '">' + esc(x.title || "Untitled story") + "</option>").join("") + "</select></label> " : "") +
-          button("delete-series", s.id, "Delete series") + "</section>";
+          button("edit", s.id, "Edit details") + button("delete-series", s.id, "Delete series") + "</section>";
       }).join("");
   }
 
@@ -97,6 +105,7 @@
       if (act === "delete-research") write("research", read("research").filter((r) => r.id !== id));
       if (act === "edit") editing = id;
       if (act === "tag") tag = id;
+      if (act === "cancel") editing = "";
       render();
     });
     dialog.addEventListener("change", (e) => {
@@ -115,7 +124,11 @@
       const data = Object.fromEntries(new FormData(e.target));
       const now = new Date().toISOString();
       if (e.target.dataset.form === "series") {
-        write("book-series", read("book-series").concat({ id: newId("series"), name: data.name.trim(), summary: "", storyIds: [], events: [], updatedAt: now }));
+        const all = read("book-series");
+        const fields = { name: data.name.trim(), logline: data.logline.trim(), summary: data.summary.trim(), updatedAt: now };
+        const saved = editing ? all.map((s) => (s.id === editing ? { ...s, ...fields } : s))
+          : all.concat({ id: newId("series"), storyIds: [], events: [], ...fields });
+        if (write("book-series", saved)) editing = "";
       } else {
         const all = read("research");
         const record = { id: editing || newId("research"), title: data.title.trim(), url: data.url.trim(), notes: data.notes.trim(), tags: tagList(data.tags), updatedAt: now };
@@ -144,6 +157,8 @@
       });
       row.append(b);
     });
+    const guide = after.nextElementSibling;
     after.after(row);
+    if (guide && guide.textContent === "How this project works") row.append(guide);
   });
 })();

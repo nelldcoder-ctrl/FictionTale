@@ -294,7 +294,7 @@
       }
 
       function clearDragState() {
-        track.classList.remove("is-dragging");
+        track.classList.remove("is-dragging", "is-following");
         track.querySelectorAll(".is-drag-target").forEach(function (el) {
           el.classList.remove("is-drag-target");
         });
@@ -332,6 +332,15 @@
           } else {
             return;
           }
+        }
+
+        const active = track.querySelector(".mobile-pill-item.is-drag-target, .mobile-pill-item.is-active");
+        if (active) {
+          const width = active.offsetWidth;
+          const x = event.clientX - track.getBoundingClientRect().left - width / 2;
+          track.style.setProperty("--drag-w", width + "px");
+          track.style.setProperty("--drag-x", Math.max(0, Math.min(x, track.clientWidth - width)) + "px");
+          track.classList.add("is-following");
         }
 
         const candidate = itemAtClientX(event.clientX);

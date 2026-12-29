@@ -1890,12 +1890,13 @@
     }
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (routeChanged && !reducedMotion && typeof document.startViewTransition === "function") {
+    const withinWorkspace = routeKind === "workspace" && !document.querySelector("#project-workspace")?.hidden;
+    if (routeChanged && !reducedMotion && !withinWorkspace && typeof document.startViewTransition === "function") {
       const transition = document.startViewTransition(applyRoute);
       transition.finished.finally(routeFocus);
     } else {
       applyRoute();
-      if (routeChanged && !reducedMotion) {
+      if (routeChanged && !reducedMotion && !withinWorkspace) {
         const enteringRoot = routeKind === "workspace"
           ? document.querySelector("#project-workspace")
           : routeKind === "library"

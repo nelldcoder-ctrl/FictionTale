@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "fictiontale-shell-v2.5.37";
+const CACHE_NAME = "fictiontale-shell-v2.5.38";
 const APP_SHELL = [
   "./",
   "./index.html",
