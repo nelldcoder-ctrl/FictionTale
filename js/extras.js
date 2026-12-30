@@ -132,17 +132,31 @@
         "<p>Add characters, places or scene cards to see them here.</p>");
     panel.show();
   }
+  const phoneToolbarQuery = window.matchMedia("(max-width: 640px)");
   function addReferenceButton() {
     const actions = document.querySelector(".writing-toolbar-actions");
-    if (!actions || actions.querySelector("[data-reference]")) return;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "button button-secondary";
-    button.dataset.reference = "";
-    button.textContent = "Reference";
-    button.addEventListener("click", openReference);
-    actions.append(button);
+    if (!actions) return;
+    const moreMenu = actions.querySelector(".writing-more-menu");
+    const target = phoneToolbarQuery.matches && moreMenu ? moreMenu : actions;
+    let button = actions.querySelector("[data-reference]");
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "button button-secondary";
+      button.dataset.reference = "";
+      button.textContent = "Reference";
+      button.addEventListener("click", () => {
+        const more = button.closest("details.writing-more");
+        if (more) more.open = false;
+        openReference();
+      });
+    }
+    if (button.parentElement !== target) {
+      target.append(button);
+    }
   }
+  if (phoneToolbarQuery.addEventListener) phoneToolbarQuery.addEventListener("change", addReferenceButton);
+  else if (phoneToolbarQuery.addListener) phoneToolbarQuery.addListener(addReferenceButton);
   new MutationObserver(addReferenceButton).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("hashchange", () => document.querySelector("#reference-panel")?.close());
   // The alert floats, so remove it when leaving the Overview.

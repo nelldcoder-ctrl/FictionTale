@@ -1,6 +1,7 @@
 "use strict";
 
-const CACHE_NAME = "fictiontale-shell-v2.6.0";
+const CACHE_NAME = "fictiontale-shell-v2.7.0";
+const LEGACY_BRIDGE_CACHE = "fictiontale-shell-v2.6.0";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -32,6 +33,7 @@ const APP_SHELL = [
   "./js/extras.js",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
+  "./assets/images/banner.svg",
   "./assets/images/icon.svg",
   "./fonts/eb-garamond-400-italic.woff2",
   "./fonts/eb-garamond-400-normal.woff2",
@@ -75,8 +77,17 @@ self.addEventListener("install", function (event) {
       return new Request(path, { cache: "reload" });
     }));
   }).then(function () {
-    return self.skipWaiting();
+    // One-time bridge: visitors on 2.6.0 have no update notice code.
+    return caches.has(LEGACY_BRIDGE_CACHE);
+  }).then(function (hasLegacyCache) {
+    if (hasLegacyCache) return self.skipWaiting();
   }));
+});
+
+self.addEventListener("message", function (event) {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", function (event) {
@@ -95,15 +106,16 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then(function (response) {
-      if (APP_PAGE_PATHS.has(url.pathname) && isCacheableResponse(response)) {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(function (cache) { cache.put("./index.html", copy); });
-      }
-      return response;
-    }).catch(function () {
-      return caches.match("./index.html");
-    }));
+    if (APP_PAGE_PATHS.has(url.pathname)) {
+      event.respondWith(caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match("./index.html");
+      }).then(function (cached) {
+        if (cached) return cached;
+        return fetch(request);
+      }));
+      return;
+    }
+    event.respondWith(fetch(request));
     return;
   }
 

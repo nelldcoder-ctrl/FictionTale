@@ -187,6 +187,17 @@
       return;
     }
 
+    const existingNav = root.querySelector(".worldbuilding-nav");
+    const existingContent = root.querySelector("#worldbuilding-content");
+    if (existingNav && existingContent) {
+      const createBtn = root.querySelector('[data-world-action="create"]');
+      if (createBtn) {
+        createBtn.textContent = state.section === "places" ? "Create place" : state.section === "entries" ? "Create world entry" : "Add connection";
+      }
+      renderLibrary();
+      return;
+    }
+
     root.innerHTML =
       '<header class="worldbuilding-header"><div>' +
       '<h1 id="worldbuilding-title" tabindex="-1">World Building</h1>' +
@@ -1447,12 +1458,16 @@
       state.placeTag = "";
       state.entryCategory = "";
       state.entryTag = "";
-      location.hash = state.section === "places"
+      const targetHash = state.section === "places"
         ? "#project-worldbuilding/places"
         : state.section === "entries"
           ? "#project-worldbuilding/entries"
           : "#project-worldbuilding/overview";
-      renderLibrary();
+      if (location.hash !== targetHash) {
+        location.hash = targetHash;
+      } else {
+        renderLibrary();
+      }
       return;
     }
     const view = event.target.closest("[data-world-view]");

@@ -474,13 +474,16 @@ async function test(name, fn) {
   });
 
   // === 4. Service worker checks ===
-  await test("service worker caches approved shell, ignores dynamic/stateful, cleans old caches, falls back on offline nav", async () => {
+  await test("service worker caches approved shell, ignores dynamic/stateful, cleans old caches, waits for SKIP_WAITING, bridges v2.6.0, and serves app page cache-first", async () => {
     const swCode = fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8");
     const deletedCaches = [];
-    const matched = new Map([["./index.html", { body: "offline-shell" }]]);
+    const putCalls = [];
+    const matched = new Map([["./index.html", { body: "cached-shell-v2.7.0" }]]);
+    let skipWaitingCalls = 0;
+    const existingCaches = new Set(["fictiontale-shell-v2.1.8", "fictiontale-shell-v2.6.0", "other-app-cache-v1"]);
     const swSelf = createEventTarget();
     swSelf.location = { href: "https://fictiontale.test/service-worker.js", origin: "https://fictiontale.test" };
-    swSelf.skipWaiting = () => Promise.resolve();
+    swSelf.skipWaiting = () => { skipWaitingCalls += 1; return Promise.resolve(); };
     swSelf.clients = { claim: () => Promise.resolve() };
     const listeners = {};
     swSelf.addEventListener = (type, fn) => { listeners[type] = fn; };
@@ -489,10 +492,16 @@ async function test(name, fn) {
       URL,
       Set,
       Promise,
-      fetch: async () => { throw new Error("offline"); },
+      Request: class Request { constructor(url, init) { this.url = url; this.init = init; } },
+      fetch: async (req) => ({ body: "network:" + (typeof req === "string" ? req : req.url), ok: true, type: "basic", headers: { get: () => "" }, clone() { return this; } }),
       caches: {
-        open: async () => ({ addAll: async () => {}, put: async () => {} }),
-        keys: async () => ["fictiontale-shell-v2.1.8", "fictiontale-shell-v2.6.0", "other-app-cache-v1"],
+        has: async (k) => existingCaches.has(k),
+        open: async () => ({
+          addAll: async () => {},
+          put: async (k, v) => { putCalls.push([k, v]); },
+          match: async (req) => matched.get(req) || null,
+        }),
+        keys: async () => ["fictiontale-shell-v2.1.8", "fictiontale-shell-v2.6.0", "fictiontale-shell-v2.7.0", "other-app-cache-v1"],
         delete: async (k) => { deletedCaches.push(k); return true; },
         match: async (req) => matched.get(req) || null,
       },
@@ -500,6 +509,8 @@ async function test(name, fn) {
     vm.createContext(swSandbox);
     vm.runInContext(swCode, swSandbox, { filename: "service-worker.js" });
 
+    assert.equal(vm.runInContext('APP_SHELL.includes("./assets/images/banner.svg")', swSandbox), true, "banner.svg in APP_SHELL");
+    assert.equal(vm.runInContext('CACHE_NAME', swSandbox), "fictiontale-shell-v2.7.0");
     assert.equal(vm.runInContext('isCacheableStaticPath("/index.html")', swSandbox), true);
     assert.equal(vm.runInContext('isCacheableStaticPath("/fonts/karla-400-normal.woff2")', swSandbox), true);
     assert.equal(vm.runInContext('isCacheableStaticPath("/api/user")', swSandbox), false);
@@ -507,20 +518,49 @@ async function test(name, fn) {
     assert.equal(vm.runInContext('isCacheableResponse({ ok: true, type: "basic", headers: { get: () => "private" } })', swSandbox), false);
     assert.equal(vm.runInContext('isCacheableResponse({ ok: true, type: "opaque", headers: { get: () => "" } })', swSandbox), false);
 
-    // Activate cleanup test
+    // Install with v2.6.0 bridge present calls skipWaiting()
+    let installPromise;
+    listeners.install({ waitUntil: (p) => { installPromise = p; } });
+    await installPromise;
+    assert.equal(skipWaitingCalls, 1, "one-time v2.6.0 bridge calls skipWaiting");
+
+    // Install without v2.6.0 waits for SKIP_WAITING message
+    existingCaches.delete("fictiontale-shell-v2.6.0");
+    skipWaitingCalls = 0;
+    listeners.install({ waitUntil: (p) => { installPromise = p; } });
+    await installPromise;
+    assert.equal(skipWaitingCalls, 0, "new worker waits without v2.6.0 cache");
+
+    // Message handler ignores unknown messages and calls skipWaiting for SKIP_WAITING
+    listeners.message({ data: { type: "OTHER" } });
+    assert.equal(skipWaitingCalls, 0, "ignores unrelated message");
+    listeners.message({ data: { type: "SKIP_WAITING" } });
+    assert.equal(skipWaitingCalls, 1, "SKIP_WAITING message triggers skipWaiting");
+
+    // Activate cleanup test: v2.7.0 is kept; v2.1.8 and v2.6.0 are deleted
     let activatePromise;
     listeners.activate({ waitUntil: (p) => { activatePromise = p; } });
     await activatePromise;
-    assert.deepEqual(deletedCaches, ["fictiontale-shell-v2.1.8"], "only obsolete fictiontale-shell-* cache deleted");
+    assert.deepEqual(deletedCaches, ["fictiontale-shell-v2.1.8", "fictiontale-shell-v2.6.0"], "obsolete fictiontale-shell-* caches deleted");
 
-    // Offline navigation fallback test
+    // App page navigation serves from CACHE_NAME first and never overwrites index.html
     let navPromise;
     listeners.fetch({
       request: { method: "GET", url: "https://fictiontale.test/#projects", mode: "navigate" },
       respondWith: (p) => { navPromise = p; },
     });
     const navResp = await navPromise;
-    assert.deepEqual(navResp, { body: "offline-shell" });
+    assert.deepEqual(navResp, { body: "cached-shell-v2.7.0" });
+    assert.equal(putCalls.length, 0, "navigation never overwrites cached index.html");
+
+    // Non-app page navigation fetches normally and is not replaced by index.html
+    let otherNavPromise;
+    listeners.fetch({
+      request: { method: "GET", url: "https://fictiontale.test/other.html", mode: "navigate" },
+      respondWith: (p) => { otherNavPromise = p; },
+    });
+    const otherNavResp = await otherNavPromise;
+    assert.equal(otherNavResp.body, "network:https://fictiontale.test/other.html");
   });
 
   // === 5. Responsive CSS contract assertions ===

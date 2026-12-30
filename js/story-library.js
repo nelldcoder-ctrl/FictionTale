@@ -1542,8 +1542,26 @@
     }
   });
 
+  function formatChapterStatusLabel(index, title) {
+    const label = String(title || "Untitled chapter").trim() || "Untitled chapter";
+    if (/^chapter\s+\d+/i.test(label)) return label;
+    return "Chapter " + String(index + 1).padStart(2, "0") + " · " + label;
+  }
+
   window.FictionTaleStories = {
     continueRoute: continueWritingRoute,
+    saveActiveDraft: async function () {
+      const state = writingEditorState;
+      if (!state || !editorIsDirty(state)) return { ok: true };
+      const saved = await persistEditorDraft(state);
+      if (!saved) {
+        return {
+          ok: false,
+          message: state.errorMessage || "The manuscript could not be saved. Please try again before reloading."
+        };
+      }
+      return { ok: true };
+    },
     chapters: function (story) {
       return getChapterViews(story).map(function (c) {
         return { chapterId: c.chapterId, title: c.title, updatedAt: c.updatedAt,
@@ -3356,7 +3374,7 @@
           (writingEditorState.recoveryMessage ? '' : ' hidden') + '>' +
           escapeHtml(writingEditorState.recoveryMessage || "") + '</p>' +
           '<footer class="writing-status-bar" aria-label="Manuscript status">' +
-          '<span>Chapter ' + String(selected.index + 1).padStart(2, "0") + ' · ' + escapeHtml(selected.title || "Untitled chapter") + '</span>' +
+          '<span>' + escapeHtml(formatChapterStatusLabel(selected.index, selected.title)) + '</span>' +
           '<span><span data-writing-word-count>' + countManuscriptWords(writingEditorState.draft).toLocaleString() + '</span> words</span>' +
           '<span data-writing-save-status data-state="' + writingEditorState.status + '" role="status">' +
           (writingEditorState.status === "error" ? "Save failed — your changes are still here" :

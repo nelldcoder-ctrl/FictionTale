@@ -237,6 +237,14 @@
       return;
     }
 
+    const existingShell = root.querySelector(".planning-nav-shell");
+    const existingContent = root.querySelector("#planning-content");
+    if (existingShell && existingContent) {
+      syncPlanningNav(existingShell);
+      renderSection();
+      return;
+    }
+
     root.innerHTML =
       '<header class="planning-header"><div>' +
         '<h1 id="planning-title" tabindex="-1">Planning</h1>' +
@@ -323,11 +331,40 @@
     });
   }
 
+  function syncPlanningNav(navShell) {
+    if (!navShell) return;
+    const activeGroup = planningGroupForSection(state.section);
+    lastSectionByGroup[activeGroup.id] = state.section;
+    navShell.querySelectorAll("[data-planning-group]").forEach(function (btn) {
+      const active = btn.dataset.planningGroup === activeGroup.id;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    const subNav = navShell.querySelector(".planning-nav");
+    if (!subNav) return;
+    const expectedLabel = activeGroup.label + " views";
+    if (subNav.getAttribute("aria-label") !== expectedLabel) {
+      subNav.setAttribute("aria-label", expectedLabel);
+      const indicator = subNav.querySelector(":scope > .ft-tab-indicator");
+      subNav.innerHTML = activeGroup.sections.map(function (section) {
+        const active = section.id === state.section;
+        return '<button type="button" data-planning-section="' + section.id + '" class="' + (active ? "is-active" : "") + '" aria-current="' + (active ? "page" : "false") + '">' + escapeHtml(section.label) + '</button>';
+      }).join("");
+      if (indicator) subNav.prepend(indicator);
+    } else {
+      subNav.querySelectorAll("[data-planning-section]").forEach(function (btn) {
+        const active = btn.dataset.planningSection === state.section;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-current", active ? "page" : "false");
+      });
+    }
+  }
+
   function renderSection() {
     const content = root.querySelector("#planning-content");
     if (!content) return;
     const navShell = root.querySelector(".planning-nav-shell");
-    if (navShell) navShell.outerHTML = renderPlanningNav();
+    if (navShell) syncPlanningNav(navShell);
     if (state.section === "timeline") renderTimeline(content);
     else if (state.section === "moodboards") renderMoodboards(content);
     else if (state.section === "what-if") renderWhatIf(content);
@@ -339,10 +376,7 @@
     else if (state.section === "notes") renderNotesAndTasks(content);
     else if (state.section === "continuity") renderContinuity(content);
     else renderStart(content);
-    if (state.shownSection !== state.section) {
-      state.shownSection = state.section;
-      fadeInSection("#planning-content");
-    }
+    state.shownSection = state.section;
   }
 
   function storyName(storyId) {

@@ -1,5 +1,14 @@
 # FictionTale Changelog
 
+## Version 2.7.0 — December 30, 2026
+
+- Added a "New version ready" notice with Reload and Later buttons when an app update finishes downloading.
+- Updates wait until you tap Reload, save unsaved manuscript edits first, and warn if another form or dialog has unsaved input.
+- Added the header logo (`banner.svg`) to the offline cache.
+- Moved the Reference button into the More menu on phones so the Writing Workspace toolbar stays on one row.
+- Avoided repeating the chapter number in the writing status bar when a chapter title already starts with "Chapter" followed by a number.
+- Added spacing between the top divider line and the first dropdown on the landing page.
+
 ## Version 2.6.0 — December 29, 2026
 
 - The backup reminder waits until you have edited something.

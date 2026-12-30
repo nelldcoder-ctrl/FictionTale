@@ -166,11 +166,184 @@
   // Never attempt to register a service worker from file:// or another
   // unsupported origin. Browsers require an HTTPS URL (localhost is exempt).
   if (canUsePwaFeatures && "serviceWorker" in navigator) {
+    let waitingWorker = null;
+    let updateDismissed = false;
+    let userRequestedReload = false;
+    let reloading = false;
+    let updateNoticeEl = null;
+
+    function reloadOnce() {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    }
+
+    function hasUnsavedOtherForm() {
+      // Check Character, Planning, and Worldbuilding editors via their beforeunload guards.
+      const beforeUnloadEvent = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(beforeUnloadEvent);
+      if (beforeUnloadEvent.defaultPrevented) return true;
+
+      // Check for any open dialog containing unsaved form input.
+      const openDialogs = document.querySelectorAll("dialog[open]");
+      for (let i = 0; i < openDialogs.length; i += 1) {
+        const dialog = openDialogs[i];
+        if (dialog.id === "pwa-install-dialog" || dialog.id === "reference-panel" || dialog.id === "quick-switch-dialog") {
+          continue;
+        }
+        if (dialog.hasAttribute("data-writing-unsaved-dialog")) return true;
+        const fields = dialog.querySelectorAll("input, textarea, select");
+        for (let j = 0; j < fields.length; j += 1) {
+          const field = fields[j];
+          const type = (field.type || "").toLowerCase();
+          if (type === "hidden" || type === "submit" || type === "button" || type === "reset") continue;
+          if (type === "checkbox" || type === "radio") {
+            if (field.checked !== field.defaultChecked) return true;
+          } else if (field.tagName === "SELECT") {
+            const opts = field.options || [];
+            for (let k = 0; k < opts.length; k += 1) {
+              if (opts[k].selected !== opts[k].defaultSelected) return true;
+            }
+          } else if (field.value !== field.defaultValue) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function ensureUpdateNotice() {
+      if (updateNoticeEl) return updateNoticeEl;
+      const notice = document.createElement("div");
+      notice.id = "app-update-notice";
+      notice.className = "app-update-notice";
+      notice.setAttribute("role", "status");
+      notice.setAttribute("aria-live", "polite");
+      notice.hidden = true;
+
+      const message = document.createElement("p");
+      message.className = "app-update-notice__message";
+      message.textContent = "A new version is ready.";
+
+      const errorEl = document.createElement("p");
+      errorEl.className = "app-update-notice__error";
+      errorEl.hidden = true;
+
+      const actions = document.createElement("div");
+      actions.className = "app-update-notice__actions";
+
+      const reloadBtn = document.createElement("button");
+      reloadBtn.type = "button";
+      reloadBtn.className = "button button-primary";
+      reloadBtn.textContent = "Reload";
+
+      const laterBtn = document.createElement("button");
+      laterBtn.type = "button";
+      laterBtn.className = "button button-quiet";
+      laterBtn.textContent = "Later";
+
+      actions.appendChild(reloadBtn);
+      actions.appendChild(laterBtn);
+      notice.appendChild(message);
+      notice.appendChild(errorEl);
+      notice.appendChild(actions);
+      document.body.appendChild(notice);
+
+      laterBtn.addEventListener("click", function () {
+        updateDismissed = true;
+        errorEl.hidden = true;
+        errorEl.textContent = "";
+        notice.hidden = true;
+      });
+
+      reloadBtn.addEventListener("click", async function () {
+        if (reloadBtn.disabled) return;
+        reloadBtn.disabled = true;
+        errorEl.hidden = true;
+        errorEl.textContent = "";
+
+        try {
+          if (window.FictionTaleStories && typeof window.FictionTaleStories.saveActiveDraft === "function") {
+            const saveResult = await window.FictionTaleStories.saveActiveDraft();
+            if (!saveResult || !saveResult.ok) {
+              errorEl.textContent = (saveResult && saveResult.message) || "Could not save your manuscript. Please try again before reloading.";
+              errorEl.hidden = false;
+              reloadBtn.disabled = false;
+              return;
+            }
+          }
+
+          if (hasUnsavedOtherForm()) {
+            errorEl.textContent = "Finish or save your open form before reloading.";
+            errorEl.hidden = false;
+            reloadBtn.disabled = false;
+            return;
+          }
+
+          if (waitingWorker) {
+            userRequestedReload = true;
+            waitingWorker.postMessage({ type: "SKIP_WAITING" });
+          } else {
+            // Another tab already activated the update.
+            reloadOnce();
+          }
+        } catch (err) {
+          errorEl.textContent = (err && err.message) || "Could not save your work before reloading.";
+          errorEl.hidden = false;
+          reloadBtn.disabled = false;
+        }
+      });
+
+      updateNoticeEl = notice;
+      return notice;
+    }
+
+    function showUpdateNotice(worker) {
+      if (worker) waitingWorker = worker;
+      if (updateDismissed) return;
+      const notice = ensureUpdateNotice();
+      notice.hidden = false;
+    }
+
+    function trackInstallingWorker(worker, hadController) {
+      if (!worker) return;
+      worker.addEventListener("statechange", function () {
+        if (worker.state === "installed" && navigator.serviceWorker.controller && hadController) {
+          showUpdateNotice(worker);
+        }
+      });
+    }
+
     window.addEventListener("load", function () {
       const serviceWorkerUrl = new URL("service-worker.js", document.baseURI);
       const serviceWorkerScope = new URL("./", document.baseURI).pathname;
+      const hadController = Boolean(navigator.serviceWorker.controller);
+
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (userRequestedReload) {
+          reloadOnce();
+          return;
+        }
+        // Another tab activated the update: only show the notice here.
+        if (hadController) showUpdateNotice(null);
+      });
 
       navigator.serviceWorker.register(serviceWorkerUrl.href, { scope: serviceWorkerScope })
+        .then(function (registration) {
+          if (registration.waiting && hadController) {
+            showUpdateNotice(registration.waiting);
+          }
+
+          registration.addEventListener("updatefound", function () {
+            trackInstallingWorker(registration.installing, hadController);
+          });
+
+          document.addEventListener("visibilitychange", function () {
+            if (document.visibilityState === "visible") {
+              registration.update().catch(function () {});
+            }
+          });
+        })
         .catch(function (error) {
           console.warn("FictionTale service worker registration failed:", error);
         });

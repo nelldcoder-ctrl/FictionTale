@@ -11234,6 +11234,7 @@ body.is-dragging { cursor: grabbing; }
 }
 
 /* Landing page sections */
+.accordion-list { padding-top: .75rem; }
 .accordion-list .accordion-item { border: 1px solid var(--color-border); border-radius: 1rem; background: var(--color-surface); margin-bottom: .75rem; padding-inline: 1rem; overflow: hidden; }
 .accordion-list .accordion-item:hover, .accordion-list .accordion-item[open] { border-color: #c89b10; box-shadow: 0 8px 24px -14px rgb(9 22 79 / .4); }
 .accordion-list .accordion-item summary { min-height: 3.5rem; }
@@ -11271,4 +11272,346 @@ select:not([multiple]):not([size]):not(#workspace-project-select):focus-visible 
   .character-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .character-card-actions .button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .character-card-actions .button { border: 1px solid var(--color-border); }
+}
+
+/* ---- Modern Segmented Selection Tabs & Sliding Switch Transitions ---- */
+.character-management-nav,
+.worldbuilding-nav,
+.character-development-nav,
+.settings-nav,
+.planning-group-nav {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.15rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.85rem 0 1.25rem;
+  padding: 0.28rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-surface) 78%, var(--color-background));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-text) 5%, transparent);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.character-management-nav::-webkit-scrollbar,
+.worldbuilding-nav::-webkit-scrollbar,
+.character-development-nav::-webkit-scrollbar,
+.settings-nav::-webkit-scrollbar,
+.planning-group-nav::-webkit-scrollbar,
+.planning-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.character-management-nav .ft-tab-indicator,
+.worldbuilding-nav .ft-tab-indicator,
+.character-development-nav .ft-tab-indicator,
+.settings-nav .ft-tab-indicator,
+.planning-group-nav .ft-tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-card-cta);
+  box-shadow:
+    0 2px 10px -2px color-mix(in srgb, var(--color-card-cta) 38%, transparent),
+    0 1px 2px color-mix(in srgb, var(--color-text) 12%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+}
+
+.character-management-nav .ft-tab-indicator.is-ready,
+.worldbuilding-nav .ft-tab-indicator.is-ready,
+.character-development-nav .ft-tab-indicator.is-ready,
+.settings-nav .ft-tab-indicator.is-ready,
+.planning-group-nav .ft-tab-indicator.is-ready {
+  opacity: 1;
+}
+
+.character-management-nav a,
+.character-management-nav button,
+.worldbuilding-nav button,
+.character-development-nav button,
+.settings-nav .settings-nav-tab,
+.planning-group-nav button {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.35rem;
+  padding: 0.45rem 0.98rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-muted);
+  font-family: var(--font-body);
+  font-size: 0.87rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+/* Compact spacing for denser 7–8 item bars so they stay on one crisp line on desktop */
+.character-development-nav button,
+.settings-nav .settings-nav-tab {
+  min-height: 2.25rem;
+  padding: 0.42rem 0.78rem;
+  font-size: 0.83rem;
+}
+
+/* Subtle hover feedback on inactive tabs */
+.character-management-nav a:not(.is-active):hover,
+.character-management-nav button:not(.is-active):hover,
+.worldbuilding-nav button:not(.is-active):hover,
+.character-development-nav button:not(.is-active):hover,
+.settings-nav .settings-nav-tab:not(.is-active):hover,
+.planning-group-nav button:not(.is-active):hover {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+/* Focus ring tailored to rounded capsule tabs */
+.character-management-nav a:focus-visible,
+.character-management-nav button:focus-visible,
+.worldbuilding-nav button:focus-visible,
+.character-development-nav button:focus-visible,
+.settings-nav .settings-nav-tab:focus-visible,
+.planning-group-nav button:focus-visible,
+.planning-nav button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Active tab styling — pill background fallback before JS initializes .has-ft-indicator */
+.character-management-nav a.is-active,
+.character-management-nav button.is-active,
+.worldbuilding-nav button.is-active,
+.character-development-nav button.is-active,
+.settings-nav .settings-nav-tab.is-active,
+.planning-group-nav button.is-active {
+  border-color: transparent;
+  background: var(--color-card-cta);
+  color: var(--color-card-cta-text);
+  font-weight: 600;
+}
+
+.character-management-nav.has-ft-indicator a.is-active,
+.character-management-nav.has-ft-indicator button.is-active,
+.worldbuilding-nav.has-ft-indicator button.is-active,
+.character-development-nav.has-ft-indicator button.is-active,
+.settings-nav.has-ft-indicator .settings-nav-tab.is-active,
+.planning-group-nav.has-ft-indicator button.is-active {
+  background: transparent;
+}
+
+/* Planning dual-tier switcher: capsule primary groups + refined sliding-underline sub-views */
+.planning-nav-shell {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+  margin: 0.85rem 0 1.35rem;
+}
+
+.planning-group-nav {
+  margin: 0;
+}
+
+.planning-nav-shell .planning-nav {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.15rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.planning-nav-shell .planning-nav .ft-tab-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+}
+
+.planning-nav-shell .planning-nav .ft-tab-indicator.is-ready {
+  opacity: 1;
+}
+
+.planning-nav-shell .planning-nav button {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 2.55rem;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-bottom: 2.5px solid transparent;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+.planning-nav-shell .planning-nav button:not(.is-active):hover {
+  color: var(--color-text);
+}
+
+.planning-nav-shell .planning-nav button.is-active {
+  color: var(--color-text);
+  border-bottom-color: var(--color-accent);
+}
+
+.planning-nav-shell .planning-nav.has-ft-indicator button.is-active {
+  border-bottom-color: transparent;
+}
+
+/* Settings header polish to align with Characters / World Building / Planning */
+.settings-workspace {
+  gap: 0.5rem;
+}
+
+.settings-header {
+  padding-bottom: 0.15rem;
+}
+
+.settings-header h1 {
+  margin: 0 0 0.35rem;
+  font-size: clamp(2rem, 1.5rem + 1.6vw, 2.85rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+
+.settings-subtitle {
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+.settings-status-banner:not([hidden]) {
+  margin-top: 0.5rem;
+}
+
+/* Indicator motion is driven by WAAPI in js/motion.js to prevent CSS/JS race flicker. */
+.ft-tab-indicator {
+  transition: none !important;
+}
+
+@media (max-width: 640px) {
+  .character-management-nav,
+  .worldbuilding-nav,
+  .character-development-nav,
+  .settings-nav,
+  .planning-group-nav {
+    border-radius: 1.15rem;
+    padding: 0.24rem;
+    gap: 0.1rem;
+  }
+
+  .character-management-nav a,
+  .character-management-nav button,
+  .worldbuilding-nav button,
+  .character-development-nav button,
+  .settings-nav .settings-nav-tab,
+  .planning-group-nav button {
+    min-height: 2.3rem;
+    padding: 0.42rem 0.78rem;
+    font-size: 0.82rem;
+  }
+
+  .settings-nav {
+    mask-image: none;
+    -webkit-mask-image: none;
+    padding-right: 0.24rem;
+  }
+}
+
+/* ---- 2.7.0: New version ready notice ---- */
+.app-update-notice {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-accent);
+  border-radius: 0.85rem;
+  box-shadow: var(--shadow-elevated);
+}
+
+.app-update-notice[hidden] {
+  display: none;
+}
+
+.app-update-notice__message {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.app-update-notice__error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-danger, #b42318);
+}
+
+.app-update-notice__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.app-update-notice__actions .button {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .app-update-notice {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+  }
 }
